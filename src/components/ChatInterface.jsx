@@ -1,3 +1,5 @@
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { useState, useEffect, useRef } from 'react';
 import { GoogleGenAI } from '@google/genai';
 import supabase from '../supabaseClient';
@@ -615,8 +617,14 @@ function ChatInterface({ userId, onLogout, userEmail }) {
                     {msg.role === 'user' ? '👤' : '🤖'}
                   </div>
                   <div className="message-text">
-                    {msg.content}
-                  </div>
+                    {msg.role === 'assistant' ? (
+                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                        {msg.content}
+                      </ReactMarkdown>
+                      ) : (
+                      msg.content
+                      )}
+                    </div>
                 </div>
               ))}
               <div ref={messagesEndRef} />

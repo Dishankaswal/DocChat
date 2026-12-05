@@ -16,7 +16,9 @@
     "@supabase/supabase-js": "^2.78.0",
     "pdfjs-dist": "^5.4.296",
     "react": "^18.2.0",
-    "react-dom": "^18.2.0"
+    "react-dom": "^18.2.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.2.0",
