@@ -1,7 +1,7 @@
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useState, useEffect, useRef } from 'react';
-import { GoogleGenAI } from '@google/genai';
+import { generateGeminiStream } from '../utils/geminiClient';
 import supabase from '../supabaseClient';
 
 function ChatInterface({ userId, onLogout, userEmail }) {
@@ -218,14 +218,6 @@ function ChatInterface({ userId, onLogout, userEmail }) {
     setLoading(true);
 
     try {
-      const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY;
-
-      if (!GEMINI_API_KEY) {
-        throw new Error('Gemini API key not found');
-      }
-
-      const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
-      const model = 'gemini-3.5-flash-lite';
 
       // Build context from selected files
       const selectedFilesData = files.filter(f => selectedFiles.includes(f.id));
@@ -255,11 +247,8 @@ function ChatInterface({ userId, onLogout, userEmail }) {
           parts: [{ text: prompt }]
         }
       ];
-
-      const response = await ai.models.generateContentStream({
-        model,
-        contents,
-      });
+      
+      const response = generateGeminiStream(contents);
 
       let fullText = '';
       const assistantMessage = { role: 'assistant', content: '' };
@@ -334,69 +323,64 @@ function ChatInterface({ userId, onLogout, userEmail }) {
   };
 
   const analyzeWithLLM = async (fileData) => {
-    const GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY;
+  const parts = [];
 
-    if (!GEMINI_API_KEY) {
-      throw new Error('Gemini API key not found');
+  if (fileData.type === 'image' || fileData.type === 'pdf') {
+    const promptText = fileData.type === 'image'
+      ? 'Analyze this image and extract all relevant information including: objects, text, people, locations, dates, and any other important details. Provide a comprehensive structured summary.'
+      : 'Analyze this PDF document thoroughly and extract ALL information including: main topics, key points, important dates, names, locations, data, tables, and any other relevant details. Provide a comprehensive structured summary of the ENTIRE document.';
+
+    parts.push({ text: promptText });
+
+    const base64Data = fileData.base64.split(',')[1];
+
+    parts.push({
+      inlineData: {
+        mimeType: fileData.mimeType,
+        data: base64Data
+      }
+    });
+
+    const contents = [{
+      role: 'user',
+      parts: parts
+    }];
+
+    const response = generateGeminiStream(contents);
+
+    let fullText = '';
+
+    for await (const chunk of response) {
+      fullText += chunk.text;
     }
 
-    const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
-    const model = 'gemini-3.5-flash-lite';
+    return fullText;
 
-    const parts = [];
+  } else {
+    // For text documents, store the full content directly
+    const contentPreview = fileData.content.substring(0, 10000);
 
-    if (fileData.type === 'image' || fileData.type === 'pdf') {
-      // Send file directly to Gemini
-      const promptText = fileData.type === 'image'
-        ? 'Analyze this image and extract all relevant information including: objects, text, people, locations, dates, and any other important details. Provide a comprehensive structured summary.'
-        : 'Analyze this PDF document thoroughly and extract ALL information including: main topics, key points, important dates, names, locations, data, tables, and any other relevant details. Provide a comprehensive structured summary of the ENTIRE document.';
+    const prompt = `Provide a brief summary (2-3 sentences) of this document:\n\n${contentPreview}`;
 
-      parts.push({ text: promptText });
+    parts.push({ text: prompt });
 
-      const base64Data = fileData.base64.split(',')[1];
+    const contents = [{
+      role: 'user',
+      parts: parts
+    }];
 
-      parts.push({
-        inlineData: {
-          mimeType: fileData.mimeType,
-          data: base64Data
-        }
-      });
+    const response = generateGeminiStream(contents);
 
-      const contents = [{ role: 'user', parts: parts }];
+    let summary = '';
 
-      const response = await ai.models.generateContentStream({
-        model,
-        contents,
-      });
-
-      let fullText = '';
-      for await (const chunk of response) {
-        fullText += chunk.text;
-      }
-
-      return fullText;
-    } else {
-      // For text documents, store the full content directly
-      const contentPreview = fileData.content.substring(0, 10000);
-      const prompt = `Provide a brief summary (2-3 sentences) of this document:\n\n${contentPreview}`;
-      parts.push({ text: prompt });
-
-      const contents = [{ role: 'user', parts: parts }];
-
-      const response = await ai.models.generateContentStream({
-        model,
-        contents,
-      });
-
-      let summary = '';
-      for await (const chunk of response) {
-        summary += chunk.text;
-      }
-
-      // Return summary + full content
-      return `SUMMARY:\n${summary}\n\n---\n\nFULL CONTENT:\n${fileData.content}`;
+    for await (const chunk of response) {
+      summary += chunk.text;
     }
-  };
+
+    // Return summary + full content
+    return `SUMMARY:\n${summary}\n\n---\n\nFULL CONTENT:\n${fileData.content}`;
+  }
+};
 
   const handleFileUpload = async (e) => {
     const file = e.target.files[0];
