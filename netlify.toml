@@ -1,5 +1,5 @@
 [build]
-  command = "npm run build"
+  command = "pwd && ls -la && ls -la netlify || true; ls -la netlify/functions || true; npm run build"
   publish = "dist"
   functions = "netlify/functions"
 
