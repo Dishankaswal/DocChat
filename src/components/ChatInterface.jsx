@@ -223,7 +223,7 @@ function ChatInterface({ userId, onLogout, userEmail }) {
       }
 
       const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
-      const model = 'gemini-2.5-flash';
+      const model = 'gemini-3.5-flash-lite';
 
       // Build context from selected files
       const selectedFilesData = files.filter(f => selectedFiles.includes(f.id));
