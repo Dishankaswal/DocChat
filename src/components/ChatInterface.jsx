@@ -210,7 +210,7 @@ function ChatInterface({ userId, onLogout, userEmail }) {
   };
 
   const sendMessage = async () => {
-    if (!input.trim()) return;
+    if (!input.trim() || loading) return;
 
     const userMessage = { role: 'user', content: input };
     setMessages(prev => [...prev, userMessage]);
@@ -241,10 +241,20 @@ function ChatInterface({ userId, onLogout, userEmail }) {
 
       const prompt = context + '\nUser question: ' + input;
 
-      const contents = [{
-        role: 'user',
-        parts: [{ text: prompt }]
-      }];
+      // Include previous conversation messages
+      const contents = [
+        ...messages
+          .filter(msg => msg.content?.trim())
+          .slice(-20)
+          .map(msg => ({
+            role: msg.role === 'assistant' ? 'model' : 'user',
+            parts: [{ text: msg.content }]
+          })),
+        {
+          role: 'user',
+          parts: [{ text: prompt }]
+        }
+      ];
 
       const response = await ai.models.generateContentStream({
         model,
