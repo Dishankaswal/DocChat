@@ -329,7 +329,7 @@ function ChatInterface({ userId, onLogout, userEmail }) {
     }
 
     const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
-    const model = 'gemini-2.0-flash-exp';
+    const model = 'gemini-3.5-flash-lite';
 
     const parts = [];
 
