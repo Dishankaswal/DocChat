@@ -3,6 +3,24 @@ import remarkGfm from 'remark-gfm';
 import { useState, useEffect, useRef } from 'react';
 import { generateGeminiStream } from '../utils/geminiClient';
 import supabase from '../supabaseClient';
+import {
+  ACCEPTED_FILE_TYPES,
+  truncateStoredText,
+  validateFile,
+} from '../utils/fileValidation';
+import { indexDocument, retrieveSources } from '../utils/ragClient';
+import {
+  buildCitedContext,
+  extractCitationNumbers,
+  formatCitationSource,
+} from '../../shared/rag.mjs';
+
+const SAMPLE_PROMPTS = [
+  'Summarise the key points of my documents',
+  'What dates or deadlines are mentioned?',
+  'List the main names, amounts and obligations',
+  'What should I pay attention to or follow up on?',
+];
 
 function ChatInterface({ userId, onLogout, userEmail }) {
   const [files, setFiles] = useState([]);
@@ -15,6 +33,9 @@ function ChatInterface({ userId, onLogout, userEmail }) {
   const [currentChatId, setCurrentChatId] = useState(null);
   const [savingChat, setSavingChat] = useState(false);
   const [uploadProgress, setUploadProgress] = useState('');
+  const [copiedIndex, setCopiedIndex] = useState(null);
+  const [indexedIds, setIndexedIds] = useState([]);
+  const [indexingId, setIndexingId] = useState(null);
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
 
@@ -22,7 +43,7 @@ function ChatInterface({ userId, onLogout, userEmail }) {
 
   // Estimate tokens (rough: ~1 token per 4 characters)
   const estimateTokens = (text) => {
-    return Math.ceil(text.length / 4);
+    return Math.ceil((text || '').length / 4);
   };
 
   // Calculate total tokens for selected files
@@ -46,6 +67,8 @@ function ChatInterface({ userId, onLogout, userEmail }) {
   useEffect(() => {
     fetchUserFiles();
     fetchUserChats();
+    // Fetch helpers are recreated each render; refetch only per user.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
   useEffect(() => {
@@ -57,6 +80,9 @@ function ChatInterface({ userId, onLogout, userEmail }) {
     if (messages.length > 0 && !loading) {
       saveCurrentChat();
     }
+    // Auto-save is driven by message changes only; including the saver
+    // would retrigger saves in a loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages]);
 
   const scrollToBottom = () => {
@@ -66,9 +92,10 @@ function ChatInterface({ userId, onLogout, userEmail }) {
   const fetchUserFiles = async () => {
     const { data, error } = await supabase
       .from('file_uploads')
-      .select('*')
+      .select('id, file_name, file_type, file_size, extracted_info, created_at')
       .eq('user_id', userId)
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .limit(100);
 
     if (!error && data) {
       setFiles(data);
@@ -78,9 +105,10 @@ function ChatInterface({ userId, onLogout, userEmail }) {
   const fetchUserChats = async () => {
     const { data, error } = await supabase
       .from('chats')
-      .select('*')
+      .select('id, title, updated_at')
       .eq('user_id', userId)
-      .order('updated_at', { ascending: false });
+      .order('updated_at', { ascending: false })
+      .limit(50);
 
     if (!error && data) {
       setChats(data);
@@ -152,9 +180,10 @@ function ChatInterface({ userId, onLogout, userEmail }) {
       // Load messages
       const { data: messagesData, error: messagesError } = await supabase
         .from('chat_messages')
-        .select('*')
+        .select('role, content, created_at')
         .eq('chat_id', chatId)
-        .order('created_at', { ascending: true });
+        .order('created_at', { ascending: true })
+        .limit(500);
 
       if (messagesError) throw messagesError;
 
@@ -209,68 +238,132 @@ function ChatInterface({ userId, onLogout, userEmail }) {
     });
   };
 
-  const sendMessage = async () => {
-    if (!input.trim() || loading) return;
+  const sendMessage = async (questionOverride, { regenerate = false } = {}) => {
+    const question = (questionOverride ?? input).trim();
+    if (!question || loading) return;
 
-    const userMessage = { role: 'user', content: input };
-    setMessages(prev => [...prev, userMessage]);
-    setInput('');
+    // On regenerate, history excludes both the old answer and the
+    // question being re-asked (it is appended again as the prompt).
+    const history = regenerate ? messages.slice(0, -2) : messages;
+
+    if (!regenerate) {
+      setMessages((prev) => [...prev, { role: 'user', content: question }]);
+      setInput('');
+      if (textareaRef.current) textareaRef.current.style.height = 'auto';
+    } else {
+      // Drop the previous answer; a fresh one streams in its place.
+      setMessages((prev) => prev.slice(0, -1));
+    }
     setLoading(true);
 
     try {
-
-      // Build context from selected files
-      const selectedFilesData = files.filter(f => selectedFiles.includes(f.id));
-      let context = '';
+      // Grounded retrieval: semantic search when pgvector is enabled,
+      // local lexical ranking otherwise. Either way the model only sees
+      // the most relevant sections, numbered for citation, instead of
+      // whole documents. That keeps prompts small on free tiers.
+      const selectedFilesData = files.filter((f) =>
+        selectedFiles.includes(f.id)
+      );
+      let prompt = question;
+      let citations = [];
 
       if (selectedFilesData.length > 0) {
-        context = 'Context from uploaded files:\n\n';
-        selectedFilesData.forEach(file => {
-          context += `File: ${file.file_name}\n`;
-          context += `Information: ${file.extracted_info}\n\n`;
-        });
+        const { chunks } = await retrieveSources(question, selectedFilesData);
+        if (chunks.length > 0) {
+          const cited = buildCitedContext(chunks);
+          citations = cited.cited;
+          prompt = `${cited.context}
+
+Question: ${question}`;
+        } else {
+          // No section matched; fall back to document summaries so the
+          // assistant can still orient the user honestly.
+          const summaries = selectedFilesData
+            .map(
+              (file) =>
+                `File: ${file.file_name}
+${(file.extracted_info || '').slice(0, 4000)}`
+            )
+            .join('\n\n');
+          prompt = `Context from uploaded files:
+
+${summaries}
+
+User question: ${question}`;
+        }
       }
 
-      const prompt = context + '\nUser question: ' + input;
-
-      // Include previous conversation messages
       const contents = [
-        ...messages
-          .filter(msg => msg.content?.trim())
+        ...history
+          .filter((msg) => msg.content?.trim())
           .slice(-20)
-          .map(msg => ({
+          .map((msg) => ({
             role: msg.role === 'assistant' ? 'model' : 'user',
-            parts: [{ text: msg.content }]
+            parts: [{ text: msg.content }],
           })),
-        {
-          role: 'user',
-          parts: [{ text: prompt }]
-        }
+        { role: 'user', parts: [{ text: prompt }] },
       ];
-      
-      const response = generateGeminiStream(contents);
 
+      const response = generateGeminiStream(contents);
       let fullText = '';
-      const assistantMessage = { role: 'assistant', content: '' };
-      setMessages(prev => [...prev, assistantMessage]);
+      setMessages((prev) => [
+        ...prev,
+        { role: 'assistant', content: '', citations },
+      ]);
 
       for await (const chunk of response) {
         fullText += chunk.text;
-        setMessages(prev => {
-          const newMessages = [...prev];
-          newMessages[newMessages.length - 1].content = fullText;
-          return newMessages;
+        setMessages((prev) => {
+          const next = [...prev];
+          next[next.length - 1] = { ...next[next.length - 1], content: fullText };
+          return next;
         });
       }
     } catch (error) {
       console.error('Error:', error);
-      setMessages(prev => [...prev, {
-        role: 'assistant',
-        content: 'Error: ' + error.message
-      }]);
+      setMessages((prev) => [
+        ...prev,
+        { role: 'assistant', content: 'Error: ' + error.message },
+      ]);
     } finally {
       setLoading(false);
     }
+  };
+
+  const regenerateLastAnswer = () => {
+    const lastUser = [...messages].reverse().find((msg) => msg.role === 'user');
+    if (lastUser && !loading) {
+      sendMessage(lastUser.content, { regenerate: true });
+    }
+  };
+
+  const copyAnswer = async (content, index) => {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedIndex(index);
+      setTimeout(() => setCopiedIndex(null), 2000);
+    } catch {
+      setCopiedIndex(null);
+    }
+  };
+
+  const handleIndexDocument = async (fileId) => {
+    setIndexingId(fileId);
+    const result = await indexDocument(fileId);
+    setIndexingId(null);
+    if (result.indexed) {
+      setIndexedIds((prev) => [...new Set([...prev, fileId])]);
+      setUploadProgress(
+        `✓ Indexed ${result.chunks} sections for semantic search`
+      );
+    } else if (result.reason === 'rag_not_configured') {
+      setUploadProgress(
+        'Semantic search is not enabled yet; local search still works.'
+      );
+    } else {
+      setUploadProgress('Indexing unavailable right now; local search still works.');
+    }
+    setTimeout(() => setUploadProgress(''), 4000);
   };
 
   const handleKeyPress = (e) => {
@@ -386,6 +479,14 @@ function ChatInterface({ userId, onLogout, userEmail }) {
     const file = e.target.files[0];
     if (!file) return;
 
+    const validation = validateFile(file);
+    if (!validation.ok) {
+      setUploadProgress('✗ ' + validation.error);
+      setTimeout(() => setUploadProgress(''), 4000);
+      e.target.value = '';
+      return;
+    }
+
     setUploadProgress('Processing file...');
 
     try {
@@ -395,18 +496,29 @@ function ChatInterface({ userId, onLogout, userEmail }) {
 
       const analysis = await analyzeWithLLM(fileData);
 
-      const { error } = await supabase
+      const { data: inserted, error } = await supabase
         .from('file_uploads')
         .insert({
           user_id: userId,
           file_name: file.name,
           file_type: file.type,
           file_size: file.size,
-          extracted_info: analysis,
+          extracted_info: truncateStoredText(analysis),
           created_at: new Date().toISOString()
-        });
+        })
+        .select('id')
+        .single();
 
       if (error) throw error;
+
+      // Best-effort semantic indexing; chat works without it via
+      // local retrieval, so a failure here never blocks the upload.
+      if (inserted?.id) {
+        const result = await indexDocument(inserted.id);
+        if (result.indexed) {
+          setIndexedIds((prev) => [...new Set([...prev, inserted.id])]);
+        }
+      }
 
       setUploadProgress('✓ File uploaded successfully!');
       setTimeout(() => setUploadProgress(''), 2000);
@@ -463,7 +575,10 @@ function ChatInterface({ userId, onLogout, userEmail }) {
                       </div>
                     </div>
                     <button
+                      type="button"
                       className="delete-chat-btn"
+                      aria-label={`Delete chat ${chat.title}`}
+                      title="Delete chat"
                       onClick={(e) => deleteChat(chat.id, e)}
                     >
                       ×
@@ -481,14 +596,16 @@ function ChatInterface({ userId, onLogout, userEmail }) {
                 type="file"
                 id="file-upload-input"
                 onChange={handleFileUpload}
-                accept="image/*,.pdf,.doc,.docx,.txt"
+                accept={ACCEPTED_FILE_TYPES}
                 style={{ display: 'none' }}
               />
               <label htmlFor="file-upload-input" className="upload-btn-sidebar">
                 📎 Upload File
               </label>
               {uploadProgress && (
-                <div className="upload-progress">{uploadProgress}</div>
+                <div className="upload-progress" role="status" aria-live="polite">
+                  {uploadProgress}
+                </div>
               )}
             </div>
             <div className="sidebar-files">
@@ -507,6 +624,7 @@ function ChatInterface({ userId, onLogout, userEmail }) {
                     >
                       <input
                         type="checkbox"
+                        aria-label={`Select document ${file.file_name}`}
                         checked={isSelected}
                         onChange={() => toggleFileSelection(file.id)}
                         disabled={!canSelect && !isSelected}
@@ -526,7 +644,31 @@ function ChatInterface({ userId, onLogout, userEmail }) {
                         </div>
                       </div>
                       <button
+                        type="button"
+                        className="index-file-btn"
+                        aria-label={`Index ${file.file_name} for semantic search`}
+                        title={
+                          indexedIds.includes(file.id)
+                            ? 'Indexed for semantic search'
+                            : 'Index for semantic search'
+                        }
+                        disabled={indexingId === file.id}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleIndexDocument(file.id);
+                        }}
+                      >
+                        {indexingId === file.id
+                          ? '…'
+                          : indexedIds.includes(file.id)
+                            ? '✓'
+                            : '⌕'}
+                      </button>
+                      <button
+                        type="button"
                         className="delete-file-btn"
+                        aria-label={`Delete document ${file.file_name}`}
+                        title="Delete document"
                         onClick={(e) => deleteFile(file.id, e)}
                       >
                         ×
@@ -580,16 +722,39 @@ function ChatInterface({ userId, onLogout, userEmail }) {
       <div className="chat-main-area">
         <div className="chat-topbar">
           <button
+            type="button"
             className="sidebar-toggle"
+            aria-label={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
+            aria-expanded={sidebarOpen}
             onClick={() => setSidebarOpen(!sidebarOpen)}
           >
             ☰
           </button>
           {selectedFiles.length > 0 && (
             <div className="topbar-info">
-              <span className="selected-badge">
-                {selectedFiles.length} document{selectedFiles.length !== 1 ? 's' : ''} selected
-              </span>
+              <div className="selected-chips" aria-label="Selected documents">
+                {files
+                  .filter((file) => selectedFiles.includes(file.id))
+                  .map((file) => (
+                    <span key={file.id} className="document-chip">
+                      <span className="document-chip-name">{file.file_name}</span>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${file.file_name} from this chat`}
+                        onClick={() => toggleFileSelection(file.id)}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                <button
+                  type="button"
+                  className="clear-selection-btn"
+                  onClick={() => setSelectedFiles([])}
+                >
+                  Clear all
+                </button>
+              </div>
               <span className="selected-tokens-badge">
                 {calculateSelectedTokens().toLocaleString()} / {GEMINI_TOKEN_LIMIT.toLocaleString()} tokens
               </span>
@@ -601,7 +766,26 @@ function ChatInterface({ userId, onLogout, userEmail }) {
           {messages.length === 0 ? (
             <div className="chat-empty-state">
               <h1>Ready when you are.</h1>
-              <p className="empty-hint">Select documents from the sidebar and ask me anything</p>
+              <p className="empty-hint">
+                {files.length === 0
+                  ? 'Upload a PDF, image or text file from the sidebar to get started.'
+                  : selectedFiles.length === 0
+                    ? 'Select documents from the sidebar, then ask a question. Answers cite the exact sections they came from.'
+                    : 'Ask anything about your selected documents. Answers cite the exact sections they came from.'}
+              </p>
+              <div className="sample-prompts">
+                {SAMPLE_PROMPTS.map((prompt) => (
+                  <button
+                    key={prompt}
+                    type="button"
+                    className="sample-prompt-btn"
+                    onClick={() => sendMessage(prompt)}
+                    disabled={loading}
+                  >
+                    {prompt}
+                  </button>
+                ))}
+              </div>
             </div>
           ) : (
             <div className="messages-list">
@@ -618,6 +802,47 @@ function ChatInterface({ userId, onLogout, userEmail }) {
                       ) : (
                       msg.content
                       )}
+                    {msg.role === 'assistant' && msg.citations?.length > 0 && (
+                      <div className="citation-list" aria-label="Sources">
+                        {msg.citations
+                          .filter(
+                            (chunk) =>
+                              extractCitationNumbers(msg.content).includes(
+                                chunk.citation
+                              ) || !msg.content
+                          )
+                          .map((chunk) => (
+                            <details key={chunk.citation} className="citation-item">
+                              <summary>{formatCitationSource(chunk)}</summary>
+                              <p>{chunk.content}</p>
+                              {typeof chunk.similarity === 'number' && (
+                                <p className="citation-score">
+                                  Relevance {(chunk.similarity * 100).toFixed(0)}%
+                                </p>
+                              )}
+                            </details>
+                          ))}
+                      </div>
+                    )}
+                    {msg.role === 'assistant' && msg.content && (
+                      <div className="message-actions">
+                        <button
+                          type="button"
+                          onClick={() => copyAnswer(msg.content, idx)}
+                        >
+                          {copiedIndex === idx ? 'Copied ✓' : 'Copy'}
+                        </button>
+                        {idx === messages.length - 1 && (
+                          <button
+                            type="button"
+                            onClick={regenerateLastAnswer}
+                            disabled={loading}
+                          >
+                            Regenerate
+                          </button>
+                        )}
+                      </div>
+                    )}
                     </div>
                 </div>
               ))}
@@ -629,6 +854,7 @@ function ChatInterface({ userId, onLogout, userEmail }) {
         <div className="chat-input-area">
           <div className="input-wrapper">
             <textarea
+              aria-label="Ask a question about your documents"
               ref={textareaRef}
               value={input}
               onChange={handleInput}
@@ -638,7 +864,9 @@ function ChatInterface({ userId, onLogout, userEmail }) {
               rows={1}
             />
             <button
-              onClick={sendMessage}
+              type="button"
+              aria-label="Send message"
+              onClick={() => sendMessage()}
               disabled={loading || !input.trim()}
               className="send-btn"
             >

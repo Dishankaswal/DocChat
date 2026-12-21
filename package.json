@@ -1,27 +1,61 @@
 {
-  "name": "rag_project",
+  "name": "docchat",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "private": true,
+  "description": "AI document assistant with cited answers: upload PDFs, images and text files and chat with them using Gemini embeddings, Supabase pgvector semantic search and Netlify Functions.",
+  "type": "module",
+  "homepage": "https://my-docchat.netlify.app/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Dishankaswal/DocChat.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Dishankaswal/DocChat/issues"
+  },
+  "keywords": [
+    "react",
+    "vite",
+    "supabase",
+    "gemini",
+    "netlify",
+    "document-chat",
+    "ai",
+    "rag",
+    "pgvector",
+    "semantic-search",
+    "citations"
+  ],
+  "author": "Dishank Aswal",
+  "license": "ISC",
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "format": "prettier --write \"src/**/*.{js,jsx,css}\" \"netlify/**/*.mjs\" \"tests/**/*.js\""
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
   "dependencies": {
     "@google/genai": "^1.28.0",
     "@supabase/supabase-js": "^2.78.0",
-    "pdfjs-dist": "^5.4.296",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@vitejs/plugin-react": "^4.2.0",
-    "vite": "^5.0.0"
+    "eslint": "^9.39.5",
+    "eslint-plugin-react": "^7.37.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3",
+    "vite": "^5.0.0",
+    "vitest": "^3.2.7"
   }
 }

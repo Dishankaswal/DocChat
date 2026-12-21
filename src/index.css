@@ -1430,3 +1430,162 @@ body {
   white-space: pre;
   overflow-wrap: normal;
 }
+/* Selected document chips */
+.topbar-info {
+  min-width: 0;
+  justify-content: flex-start;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.topbar-info::-webkit-scrollbar { display: none; }
+.selected-chips {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  min-width: 0;
+}
+.document-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  background: #2a4a6e;
+  color: #d7e6ff;
+  border-radius: 999px;
+  padding: 0.25rem 0.35rem 0.25rem 0.7rem;
+  font-size: 0.78rem;
+  max-width: 220px;
+  white-space: nowrap;
+}
+.document-chip-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.document-chip button,
+.clear-selection-btn {
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 999px;
+  padding: 0.1rem 0.4rem;
+  font-size: 0.85rem;
+  line-height: 1;
+}
+.document-chip button:hover { background: rgba(255, 255, 255, 0.15); }
+.clear-selection-btn {
+  color: #a8c5ff;
+  font-size: 0.78rem;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+.selected-tokens-badge { white-space: nowrap; }
+
+/* Sample prompts in the empty state */
+.sample-prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  justify-content: center;
+  margin-top: 1.5rem;
+  max-width: 640px;
+}
+.sample-prompt-btn {
+  background: #2f2f2f;
+  color: #ececec;
+  border: 1px solid #424242;
+  border-radius: 999px;
+  padding: 0.55rem 1rem;
+  font-size: 0.88rem;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+.sample-prompt-btn:hover:not(:disabled) {
+  background: #3a3a3a;
+  border-color: #667eea;
+}
+.sample-prompt-btn:disabled { opacity: 0.5; cursor: default; }
+
+/* Citation sources under assistant answers */
+.citation-list {
+  margin-top: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.citation-item {
+  background: #262626;
+  border: 1px solid #383838;
+  border-radius: 8px;
+  padding: 0.5rem 0.8rem;
+  font-size: 0.85rem;
+}
+.citation-item summary {
+  cursor: pointer;
+  color: #a8c5ff;
+  font-weight: 600;
+}
+.citation-item p {
+  margin: 0.5rem 0 0;
+  color: #c9c9c9;
+  white-space: pre-wrap;
+}
+.citation-item .citation-score {
+  color: #8e8e8e;
+  font-size: 0.78rem;
+}
+
+/* Copy / regenerate actions */
+.message-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.7rem;
+}
+.message-actions button {
+  background: transparent;
+  border: 1px solid #424242;
+  color: #c9c9c9;
+  border-radius: 999px;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.message-actions button:hover:not(:disabled) {
+  background: #2f2f2f;
+  color: #ececec;
+}
+.message-actions button:disabled { opacity: 0.5; cursor: default; }
+
+/* Semantic-search index button in the sidebar */
+.index-file-btn {
+  background: transparent;
+  border: none;
+  color: #8e8e8e;
+  cursor: pointer;
+  font-size: 0.95rem;
+  padding: 0.2rem 0.35rem;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+.index-file-btn:hover:not(:disabled) { background: #3a3a3a; color: #ececec; }
+.index-file-btn:disabled { opacity: 0.6; cursor: default; }
+
+/* Visible keyboard focus for interactive controls */
+.sample-prompt-btn:focus-visible,
+.message-actions button:focus-visible,
+.document-chip button:focus-visible,
+.clear-selection-btn:focus-visible,
+.index-file-btn:focus-visible,
+.citation-item summary:focus-visible {
+  outline: 2px solid #667eea;
+  outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+  .chat-topbar { padding: 0 0.5rem; }
+  .selected-tokens-badge { display: none; }
+  .document-chip { max-width: 140px; }
+  .sample-prompts { flex-direction: column; align-items: stretch; width: 100%; }
+  .sample-prompt-btn { text-align: left; }
+  .chat-empty-state { padding: 1.25rem; }
+  .chat-empty-state h1 { font-size: 1.6rem; }
+}

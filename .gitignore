@@ -2,6 +2,8 @@
 .env
 .env.local
 .env.production
+.env.*
+!.env.example
 
 # Dependencies
 node_modules/
@@ -9,6 +11,8 @@ node_modules/
 # Build output
 dist/
 build/
+coverage/
+.netlify/
 
 # IDE
 .vscode/

@@ -1,0 +1,234 @@
+// Shared retrieval helpers used by the browser, the Netlify function and
+// the test suite. Keeping chunking/ranking/citation logic in one pure
+// module means the pgvector path and the local fallback path behave the
+// same way and can be unit-tested without any live services.
+//
+// Free-tier sizing: 768-dimension embeddings keep each stored vector at
+// roughly 3 KB, and the per-document chunk cap below bounds how much of
+// the 500 MB Supabase free database one upload can consume.
+export const EMBEDDING_DIMENSIONS = 768;
+export const DEFAULT_CHUNK_CHARS = 1200;
+export const DEFAULT_CHUNK_OVERLAP = 150;
+export const MAX_CHUNKS_PER_DOCUMENT = 200;
+export const MAX_RETRIEVED_CHUNKS = 8;
+
+const STOP_WORDS = new Set([
+  'a', 'an', 'and', 'are', 'as', 'at', 'be', 'by', 'for', 'from', 'how',
+  'in', 'is', 'it', 'of', 'on', 'or', 'that', 'the', 'this', 'to', 'was',
+  'what', 'when', 'where', 'which', 'who', 'why', 'with',
+]);
+
+export function estimateTokens(text) {
+  return Math.ceil((text || '').length / 4);
+}
+
+function splitLongUnit(unit, maxChars) {
+  const pieces = [];
+  let rest = unit;
+  while (rest.length > maxChars) {
+    // Prefer breaking at a sentence end, then at whitespace, so chunks
+    // stay readable when shown back to the user as citation snippets.
+    const window = rest.slice(0, maxChars);
+    let cut = Math.max(
+      window.lastIndexOf('. '),
+      window.lastIndexOf('? '),
+      window.lastIndexOf('! ')
+    );
+    if (cut < maxChars * 0.5) cut = window.lastIndexOf(' ');
+    if (cut < maxChars * 0.5) cut = maxChars;
+    else cut += 1;
+    pieces.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).trim();
+  }
+  if (rest) pieces.push(rest);
+  return pieces;
+}
+
+/**
+ * Split document text into overlapping, paragraph-aware chunks.
+ * Returns [{ index, content, charStart, charEnd, tokenEstimate }].
+ * Deterministic: the same input always produces the same chunks, which
+ * makes re-indexing idempotent.
+ */
+export function chunkText(
+  text,
+  {
+    maxChars = DEFAULT_CHUNK_CHARS,
+    overlap = DEFAULT_CHUNK_OVERLAP,
+    maxChunks = MAX_CHUNKS_PER_DOCUMENT,
+  } = {}
+) {
+  const normalized = (text || '').replace(/\r\n/g, '\n').trim();
+  if (!normalized) return [];
+
+  const safeOverlap = Math.max(0, Math.min(overlap, Math.floor(maxChars / 2)));
+  const paragraphs = normalized
+    .split(/\n{2,}/)
+    .map((paragraph) => paragraph.replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+
+  const units = paragraphs.flatMap((paragraph) =>
+    paragraph.length > maxChars ? splitLongUnit(paragraph, maxChars) : [paragraph]
+  );
+
+  const chunks = [];
+  let current = '';
+  let searchFrom = 0;
+
+  const pushChunk = (content) => {
+    const charStart = normalized.indexOf(content.slice(0, 60), searchFrom);
+    const start = charStart === -1 ? searchFrom : charStart;
+    chunks.push({
+      index: chunks.length,
+      content,
+      charStart: start,
+      charEnd: start + content.length,
+      tokenEstimate: estimateTokens(content),
+    });
+    searchFrom = start + Math.max(1, content.length - safeOverlap);
+  };
+
+  for (const unit of units) {
+    if (chunks.length >= maxChunks) break;
+    if (!current) {
+      current = unit;
+    } else if (current.length + 1 + unit.length <= maxChars) {
+      current = `${current} ${unit}`;
+    } else {
+      pushChunk(current);
+      const tail = safeOverlap ? current.slice(-safeOverlap).trim() : '';
+      current = tail ? `${tail} ${unit}` : unit;
+      if (current.length > maxChars) {
+        // Overlap plus a near-full unit can overflow; the unit alone fits.
+        current = unit;
+      }
+    }
+  }
+  if (current && chunks.length < maxChunks) pushChunk(current);
+
+  return chunks;
+}
+
+export function tokenize(text) {
+  return (text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .split(/\s+/)
+    .filter((word) => word.length > 2 && !STOP_WORDS.has(word));
+}
+
+/**
+ * Lexical ranking used when vector search is unavailable (for example
+ * before the pgvector migration has been run). Scores term frequency
+ * with a bonus for exact phrase matches, then returns the best chunks
+ * in score order. Ties keep document order for stable citations.
+ */
+export function rankChunks(query, chunks, limit = MAX_RETRIEVED_CHUNKS) {
+  const terms = [...new Set(tokenize(query))];
+  const phrase = (query || '').trim().toLowerCase();
+
+  return chunks
+    .map((chunk, position) => {
+      const content = chunk.content || '';
+      const lower = content.toLowerCase();
+      let score = 0;
+      for (const term of terms) {
+        const occurrences = lower.split(term).length - 1;
+        score += Math.min(occurrences, 5);
+      }
+      if (phrase.length > 8 && lower.includes(phrase)) score += 10;
+      return { ...chunk, score, position };
+    })
+    .filter((chunk) => chunk.score > 0)
+    .sort((a, b) => b.score - a.score || a.position - b.position)
+    .slice(0, limit)
+    .map((chunk) => {
+      const { position, ...rest } = chunk;
+      void position;
+      return rest;
+    });
+}
+
+/**
+ * Local retrieval fallback: chunk the selected documents in the browser
+ * and rank them lexically. This gives cited answers immediately, even
+ * before pgvector is enabled, at zero extra cost.
+ */
+export function retrieveLocally(query, documents, limit = MAX_RETRIEVED_CHUNKS) {
+  const allChunks = documents.flatMap((document) =>
+    chunkText(document.extracted_info).map((chunk) => ({
+      documentId: document.id,
+      fileName: document.file_name,
+      chunkIndex: chunk.index,
+      content: chunk.content,
+    }))
+  );
+  return rankChunks(query, allChunks, limit);
+}
+
+export function cosineSimilarity(a, b) {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
+    return 0;
+  }
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    dot += a[i] * b[i];
+    normA += a[i] * a[i];
+    normB += b[i] * b[i];
+  }
+  if (!normA || !normB) return 0;
+  return dot / (Math.sqrt(normA) * Math.sqrt(normB));
+}
+
+export function isValidEmbedding(values, dimensions = EMBEDDING_DIMENSIONS) {
+  return (
+    Array.isArray(values) &&
+    values.length === dimensions &&
+    values.every((value) => Number.isFinite(value))
+  );
+}
+
+/** Number retrieved chunks as citation sources [1], [2], ... */
+export function withCitations(chunks) {
+  return chunks.map((chunk, i) => ({ ...chunk, citation: i + 1 }));
+}
+
+export function formatCitationSource(chunk) {
+  const name = chunk.fileName || chunk.file_name || 'Document';
+  const index = chunk.chunkIndex ?? chunk.chunk_index ?? 0;
+  return `[${chunk.citation}] ${name} (section ${index + 1})`;
+}
+
+/**
+ * Build the grounded prompt context. The model is told to answer only
+ * from the sources and to cite them inline, which is what makes the
+ * citation chips in the UI meaningful.
+ */
+export function buildCitedContext(chunks) {
+  const cited = withCitations(chunks);
+  const sources = cited
+    .map((chunk) => `${formatCitationSource(chunk)}\n${chunk.content}`)
+    .join('\n\n');
+  return {
+    cited,
+    context: [
+      'Answer the question using only the numbered sources below.',
+      'Cite every factual claim inline like [1] or [2].',
+      'If the sources do not contain the answer, say so plainly instead of guessing.',
+      '',
+      sources,
+    ].join('\n'),
+  };
+}
+
+/** Citation numbers actually referenced in an answer, in order. */
+export function extractCitationNumbers(answer) {
+  const numbers = [];
+  for (const match of (answer || '').matchAll(/\[(\d+)\]/g)) {
+    const number = Number(match[1]);
+    if (!numbers.includes(number)) numbers.push(number);
+  }
+  return numbers;
+}

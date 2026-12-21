@@ -1,7 +1,9 @@
-import { useState, useEffect } from 'react';
+import { Suspense, lazy, useState, useEffect } from 'react';
 import supabase from './supabaseClient';
 import Auth from './components/Auth';
-import ChatInterface from './components/ChatInterface';
+// Lazy-load the chat UI (incl. Markdown rendering) so the sign-in screen
+// stays small on slow connections and free-tier bandwidth.
+const ChatInterface = lazy(() => import('./components/ChatInterface'));
 
 function App() {
   const [session, setSession] = useState(null);
@@ -41,11 +43,19 @@ function App() {
           <Auth />
         </div>
       ) : (
-        <ChatInterface 
-          userId={session.user.id}
-          userEmail={session.user.email}
-          onLogout={handleLogout}
-        />
+        <Suspense
+          fallback={
+            <div className="loading-screen">
+              <h1>Loading...</h1>
+            </div>
+          }
+        >
+          <ChatInterface
+            userId={session.user.id}
+            userEmail={session.user.email}
+            onLogout={handleLogout}
+          />
+        </Suspense>
       )}
     </>
   );
