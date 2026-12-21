@@ -1070,3 +1070,103 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/*
+ * Refinement pass: a legacy compact-composer rule set
+ * `align-items: center` on .input-wrapper, so in the column flex
+ * layout the toolbar shrank to its content and sat centred. Stretch
+ * the composer children and give the toolbar the full width with the
+ * left controls and the send button pushed to opposite ends.
+ */
+.fullscreen-chat.proposed-layout .chat-input-area .input-wrapper {
+  align-items: stretch;
+  border-radius: 16px;
+  background: var(--composer);
+  color: var(--foreground);
+  box-shadow: none;
+  text-shadow: none;
+}
+.fullscreen-chat.proposed-layout .input-wrapper textarea {
+  align-self: stretch;
+  width: 100%;
+  color: var(--foreground);
+  text-shadow: none;
+  opacity: 1;
+}
+.fullscreen-chat.proposed-layout .input-wrapper textarea::placeholder {
+  color: var(--muted-foreground);
+  opacity: 1;
+}
+.fullscreen-chat.proposed-layout .composer-toolbar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.fullscreen-chat.proposed-layout .composer-tools-left {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-right: auto;
+}
+.fullscreen-chat.proposed-layout .composer-attach-btn {
+  color: var(--text-secondary);
+  box-shadow: none;
+}
+.fullscreen-chat.proposed-layout .composer-tool-btn {
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 400;
+  box-shadow: none;
+  text-shadow: none;
+  opacity: 1;
+}
+.fullscreen-chat.proposed-layout .composer-tool-btn:hover {
+  background: var(--sidebar-hover);
+  color: var(--foreground);
+}
+.fullscreen-chat.proposed-layout .input-wrapper .send-btn {
+  margin-left: auto;
+  flex: 0 0 34px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: none;
+  opacity: 1;
+}
+.fullscreen-chat.proposed-layout .input-wrapper .send-btn:hover:not(:disabled) {
+  background: var(--primary-hover);
+  color: var(--primary-foreground);
+}
+.fullscreen-chat.proposed-layout .input-wrapper .send-btn:disabled {
+  background: var(--sidebar-accent);
+  color: var(--muted-foreground);
+  opacity: 1;
+}
+.fullscreen-chat.proposed-layout .input-wrapper .stop-btn {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.fullscreen-chat.proposed-layout .composer-hint {
+  color: var(--muted-foreground);
+  text-shadow: none;
+  opacity: 1;
+}
+
+/* Welcome screen keeps its approved layout; drop legacy text shadows. */
+.fullscreen-chat.proposed-layout .chat-empty-state,
+.fullscreen-chat.proposed-layout .chat-empty-state h1,
+.fullscreen-chat.proposed-layout .empty-hint {
+  text-shadow: none;
+  opacity: 1;
+}
+.fullscreen-chat.proposed-layout .chat-empty-state h1 {
+  color: var(--foreground);
+}
+.fullscreen-chat.proposed-layout .empty-hint {
+  color: var(--text-secondary);
+}

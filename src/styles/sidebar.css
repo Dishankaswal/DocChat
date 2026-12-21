@@ -591,3 +591,242 @@
   .minimalist-sidebar *,
   .minimalist-sidebar [data-tooltip]::after { transition: none; }
 }
+
+/*
+ * Refinement pass: legacy layout layers in index.css still apply to the
+ * authenticated shell (docsgpt/anything classes) and some of their rules
+ * outrank the sidebar rules above on specificity, notably
+ * `.sidebar-nav button span { width: 1.25rem }`, which truncated every
+ * expanded nav label to one letter, and hardcoded near-white account /
+ * conversation colours that are invisible on the light sidebar. The
+ * rules below are scoped to the proposed workspace so they win over
+ * those legacy layers and reset the inherited properties outright.
+ */
+.fullscreen-chat.proposed-layout .minimalist-sidebar {
+  background-color: var(--sidebar);
+  background-image: none;
+  color: var(--foreground);
+  box-shadow: none;
+  text-shadow: none;
+  opacity: 1;
+  pointer-events: auto;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed {
+  opacity: 1;
+  pointer-events: auto;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-brand,
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-brand-name {
+  color: var(--foreground);
+  text-shadow: none;
+  opacity: 1;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-workspace-subtitle {
+  color: var(--muted-foreground);
+  text-shadow: none;
+  opacity: 1;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-collapse-btn {
+  border: 0;
+  background: transparent;
+  color: var(--icon);
+  box-shadow: none;
+  text-shadow: none;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-collapse-btn:hover {
+  background: var(--sidebar-hover);
+  color: var(--foreground);
+  transform: none;
+}
+
+/* Primary navigation: labels always fully visible when expanded. */
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav-item,
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-new-chat-btn {
+  height: 36px;
+  padding: 0 9px;
+  border-radius: 7px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 400;
+  box-shadow: none;
+  text-shadow: none;
+  opacity: 1;
+  transform: none;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-new-chat-btn {
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--foreground);
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav-item:hover,
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-new-chat-btn:hover {
+  background: var(--sidebar-hover);
+  color: var(--foreground);
+  transform: none;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav-item.active {
+  background: var(--sidebar-accent);
+  color: var(--foreground);
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav-icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  color: var(--icon);
+  text-align: center;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav-icon svg {
+  width: 17px;
+  height: 17px;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav-item .sidebar-label,
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-new-chat-btn .sidebar-label {
+  flex: 1 1 auto;
+  width: auto;
+  max-width: none;
+  min-width: 0;
+  font-size: 14px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+  color: inherit;
+  text-shadow: none;
+  opacity: 1;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-chat-search {
+  color: var(--muted-foreground);
+  text-shadow: none;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-chat-search input {
+  color: var(--foreground);
+  font-size: 14px;
+  text-shadow: none;
+  opacity: 1;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-chat-search input::placeholder {
+  color: var(--muted-foreground);
+  opacity: 1;
+}
+
+/* Conversation history: only genuinely long titles truncate. */
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-section h3 {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  text-shadow: none;
+  opacity: 1;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-chat-item {
+  height: 36px;
+  padding: 0 4px 0 9px;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-secondary);
+  text-shadow: none;
+  opacity: 1;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-chat-item:hover {
+  background: var(--sidebar-hover);
+  color: var(--foreground);
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-chat-item.active {
+  background: var(--sidebar-accent);
+  color: var(--foreground);
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-chat-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  text-shadow: none;
+  opacity: 1;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-chat-title {
+  width: auto;
+  max-width: 100%;
+  color: inherit;
+  font-size: 14px;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: none;
+  opacity: 1;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .no-chats-sidebar {
+  color: var(--muted-foreground);
+  text-shadow: none;
+  opacity: 1;
+}
+
+/* Dropdowns, footer and account. */
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-dropdown {
+  background: var(--dropdown);
+  color: var(--foreground);
+  text-shadow: none;
+  opacity: 1;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-dropdown button {
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 400;
+  text-shadow: none;
+  opacity: 1;
+  transform: none;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-dropdown button:hover {
+  background: var(--sidebar-hover);
+  color: var(--foreground);
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-dropdown button.destructive {
+  color: var(--destructive);
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-menu-label {
+  color: var(--muted-foreground);
+  text-shadow: none;
+  opacity: 1;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-footer {
+  background: transparent;
+  color: var(--foreground);
+  text-shadow: none;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account {
+  color: var(--foreground);
+  text-shadow: none;
+  opacity: 1;
+  transform: none;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account:hover {
+  background: var(--sidebar-hover);
+  color: var(--foreground);
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account .user-name-sidebar,
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account-menu-head .user-name-sidebar {
+  width: auto;
+  color: var(--foreground);
+  font-size: 14px;
+  text-align: left;
+  text-shadow: none;
+  opacity: 1;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account-tokens {
+  width: auto;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  text-align: left;
+  text-shadow: none;
+  opacity: 1;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-avatar {
+  background: var(--avatar);
+  background-image: none;
+  color: var(--foreground);
+  text-shadow: none;
+}

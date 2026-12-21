@@ -237,4 +237,38 @@ describe('proposed workspace design tokens and dimensions', () => {
     expect(sidebarCss).toContain('font-size: 12px');
     expect(sidebarCss).toContain('overflow-y: auto');
   });
+
+  it('keeps expanded nav labels untruncated and sidebar text readable', () => {
+    const sidebarCss = readFileSync('src/styles/sidebar.css', 'utf8');
+    // Legacy `.sidebar-nav button span { width: 1.25rem }` truncated
+    // labels to one letter; the scoped refinement must reset it.
+    expect(sidebarCss).toContain(
+      '.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav-item .sidebar-label'
+    );
+    expect(sidebarCss).toContain('width: auto');
+    expect(sidebarCss).toContain('overflow: visible');
+    expect(sidebarCss).toContain('text-overflow: clip');
+    // Conversation titles still truncate, account text uses tokens.
+    expect(sidebarCss).toContain('.sidebar-chat-title');
+    expect(sidebarCss).toContain('text-overflow: ellipsis');
+    expect(sidebarCss).toContain(
+      '.sidebar-account .user-name-sidebar'
+    );
+    expect(sidebarCss).toContain('color: var(--foreground)');
+    expect(sidebarCss).toContain('color: var(--muted-foreground)');
+    expect(sidebarCss).toContain('text-shadow: none');
+  });
+
+  it('stretches the composer toolbar with send pinned right', () => {
+    const css = readFileSync('src/styles/workspace.css', 'utf8');
+    expect(css).toContain('align-items: stretch');
+    expect(css).toContain(
+      '.fullscreen-chat.proposed-layout .composer-toolbar'
+    );
+    expect(css).toContain('width: 100%');
+    expect(css).toContain('justify-content: space-between');
+    expect(css).toContain('margin-right: auto');
+    expect(css).toContain('background: var(--primary)');
+    expect(css).toContain('background: var(--sidebar-accent)');
+  });
 });
