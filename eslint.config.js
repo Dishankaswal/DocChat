@@ -30,11 +30,23 @@ export default [
     settings: { react: { version: 'detect' } },
   },
   {
-    files: ['netlify/**/*.mjs', 'shared/**/*.mjs', 'tests/**/*.js', '*.config.js'],
+    files: ['netlify/**/*.mjs', 'shared/**/*.mjs', 'scripts/**/*.mjs', 'tests/**/*.js', '*.config.js'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
       globals: globals.node,
     },
+  },
+  {
+    files: ['tests/**/*.jsx'],
+    languageOptions: {
+      ecmaVersion: 'latest',
+      sourceType: 'module',
+      globals: { ...globals.browser, ...globals.node },
+      parserOptions: { ecmaFeatures: { jsx: true } },
+    },
+    plugins: { react },
+    rules: { 'react/react-in-jsx-scope': 'off', 'react/prop-types': 'off', 'react/jsx-uses-vars': 'error' },
+    settings: { react: { version: 'detect' } },
   },
 ];
