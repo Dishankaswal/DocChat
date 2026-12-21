@@ -130,7 +130,9 @@ describe('proposed workspace sidebar', () => {
     expect(screen.getByRole('button', { name: 'Switch to light mode' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
-    fireEvent.click(screen.getByRole('menuitemradio', { name: /System/ }));
+    expect(screen.queryByText('Appearance')).toBeNull();
+    expect(screen.getByRole('button', { name: /Manage account/ })).toBeTruthy();
+    setThemePreference('system');
     expect(localStorage.getItem('docchat-theme')).toBe('system');
     expect(storedThemePreference()).toBe('system');
   });
