@@ -146,5 +146,12 @@ as $$
   limit greatest(1, least(match_count, 20));
 $$;
 
+-- Supabase default privileges grant EXECUTE on new public functions
+-- to anon as well, and revoking from public does not remove that
+-- explicit grant, so revoke from anon by name too. Only signed-in
+-- users may call this RPC.
+revoke all on function public.match_document_chunks(extensions.vector, integer, uuid[], double precision) from public;
+revoke execute on function public.match_document_chunks(extensions.vector, integer, uuid[], double precision) from anon;
+revoke execute on function public.match_document_chunks(extensions.vector, integer, uuid[], double precision) from public;
 grant execute on function public.match_document_chunks(extensions.vector, integer, uuid[], double precision)
   to authenticated;

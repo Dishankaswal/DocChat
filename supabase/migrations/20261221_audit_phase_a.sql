@@ -242,6 +242,13 @@ begin
   return inserted_count;
 end;
 $$;
+-- Supabase default privileges grant EXECUTE on new public functions
+-- to anon as well, and revoking from public does not remove that
+-- explicit grant, so revoke from anon by name too. Only signed-in
+-- users may call this RPC.
+revoke all on function public.replace_chat_messages(uuid, jsonb) from public;
+revoke execute on function public.replace_chat_messages(uuid, jsonb) from anon;
+revoke execute on function public.replace_chat_messages(uuid, jsonb) from public;
 grant execute on function public.replace_chat_messages(uuid, jsonb)
   to authenticated;
 
@@ -291,6 +298,13 @@ as $$
   order by chunks.embedding OPERATOR(extensions.<=>) query_embedding
   limit greatest(1, least(match_count, 20));
 $$;
+-- Supabase default privileges grant EXECUTE on new public functions
+-- to anon as well, and revoking from public does not remove that
+-- explicit grant, so revoke from anon by name too. Only signed-in
+-- users may call this RPC.
+revoke all on function public.match_document_chunks(extensions.vector, integer, uuid[], double precision) from public;
+revoke execute on function public.match_document_chunks(extensions.vector, integer, uuid[], double precision) from anon;
+revoke execute on function public.match_document_chunks(extensions.vector, integer, uuid[], double precision) from public;
 grant execute on function
   public.match_document_chunks(extensions.vector, integer, uuid[], double precision)
   to authenticated;
@@ -378,6 +392,13 @@ begin
   return query select true, 0;
 end;
 $$;
+-- Supabase default privileges grant EXECUTE on new public functions
+-- to anon as well, and revoking from public does not remove that
+-- explicit grant, so revoke from anon by name too. Only signed-in
+-- users may call this RPC.
+revoke all on function public.reserve_ai_request(uuid, text, integer, integer, integer) from public;
+revoke execute on function public.reserve_ai_request(uuid, text, integer, integer, integer) from anon;
+revoke execute on function public.reserve_ai_request(uuid, text, integer, integer, integer) from public;
 grant execute on function
   public.reserve_ai_request(uuid, text, integer, integer, integer)
   to authenticated;
@@ -407,6 +428,13 @@ begin
     and status = 'reserved';
 end;
 $$;
+-- Supabase default privileges grant EXECUTE on new public functions
+-- to anon as well, and revoking from public does not remove that
+-- explicit grant, so revoke from anon by name too. Only signed-in
+-- users may call this RPC.
+revoke all on function public.record_ai_usage(uuid, integer, integer, text) from public;
+revoke execute on function public.record_ai_usage(uuid, integer, integer, text) from anon;
+revoke execute on function public.record_ai_usage(uuid, integer, integer, text) from public;
 grant execute on function
   public.record_ai_usage(uuid, integer, integer, text)
   to authenticated;
