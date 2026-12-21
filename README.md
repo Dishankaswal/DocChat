@@ -19,7 +19,7 @@ and Netlify Serverless Functions.
 
 https://my-docchat.netlify.app/
 
-**No sign-in needed for a first look:** open the [guided demo](https://my-docchat.netlify.app/?demo=1) and ask questions about the built-in sample lease — cited answers run entirely in your browser.
+**No sign-in needed for a first look:** open the [guided demo](https://my-docchat.netlify.app/?demo=1) and ask questions about the built-in sample lease — cited answers powered by Gemini through a constrained server-side demo endpoint, with a local fallback.
 
 Try the full product in under a minute:
 

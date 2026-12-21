@@ -20,11 +20,11 @@ describe('RAG evaluation harness', () => {
     expect(report.mrr).toBeGreaterThan(0.5);
   });
 
-  it('demo answers cite the sample document without any API', () => {
+  it('demo local fallback answers cite the sample document', () => {
     const cited = withCitations(
       retrieveLocally('How much is the rent?', [SAMPLE_DOCUMENT], 3)
     );
-    const answer = buildDemoAnswer(cited);
+    const answer = buildDemoAnswer(cited, 'How much is the rent?');
     expect(answer).toContain('650');
     expect(answer).toMatch(/\[1\]/);
     expect(buildDemoAnswer([])).toContain('does not mention');

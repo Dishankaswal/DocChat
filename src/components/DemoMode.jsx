@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { buildCitedContext, extractCitationNumbers, formatCitationSource, retrieveLocally, withCitations } from '../../shared/rag.mjs';
-import { buildDemoAnswer, DEMO_QUESTIONS, SAMPLE_DOCUMENT } from '../data/sampleDocument';
+import { extractCitationNumbers, formatCitationSource } from '../../shared/rag.mjs';
+import { answerDemoQuestion, DEMO_QUESTIONS, SAMPLE_DOCUMENT } from '../data/sampleDocument';
 
 const PREVIEW_LINES = SAMPLE_DOCUMENT.extracted_info
   .split('\n')
@@ -11,18 +11,36 @@ const PREVIEW_LINES = SAMPLE_DOCUMENT.extracted_info
 export default function DemoMode({ onExit }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const ask = (question) => {
+  // Answers come from Gemini via the server-side demo endpoint (the
+  // API key never reaches the browser). If that is unavailable, fall
+  // back to the local extractive answer so the demo still works.
+  const ask = async (question) => {
     const q = question.trim();
-    if (!q) return;
-    const cited = withCitations(retrieveLocally(q, [SAMPLE_DOCUMENT], 3));
-    void buildCitedContext(cited); // same context builder as the real chat
-    setMessages((prev) => [
-      ...prev,
-      { role: 'user', content: q },
-      { role: 'assistant', content: buildDemoAnswer(cited), citations: cited },
-    ]);
+    if (!q || loading) return;
+    const history = messages
+      .slice(-4)
+      .map((msg) => ({ role: msg.role, text: msg.content.slice(0, 500) }));
+    setMessages((prev) => [...prev, { role: 'user', content: q }]);
     setInput('');
+    setLoading(true);
+    let answer;
+    try {
+      const response = await fetch('/.netlify/functions/gemini', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'demo', question: q, history }),
+      });
+      if (!response.ok) throw new Error(`Demo request failed (${response.status})`);
+      const data = await response.json();
+      if (!data.answer) throw new Error('Empty demo answer');
+      answer = { content: data.answer, citations: data.citations || [] };
+    } catch {
+      answer = answerDemoQuestion(q);
+    }
+    setMessages((prev) => [...prev, { role: 'assistant', ...answer }]);
+    setLoading(false);
   };
 
   return (
@@ -32,11 +50,11 @@ export default function DemoMode({ onExit }) {
           <p className="demo-eyebrow">Guided demo · no sign-in</p>
           <h1>DocChat guided demo</h1>
           <p className="demo-subtitle">
-            Ask questions about the sample lease and see cited answers,
-            exactly like the real product. Nothing leaves your browser.
+            Say hello, or ask questions about the sample lease and see
+            cited answers, exactly like the real product.
           </p>
           <ul className="demo-badges" aria-label="Demo highlights">
-            <li>Runs in your browser</li>
+            <li>Powered by Gemini</li>
             <li>Cited answers</li>
             <li>Fictional sample document</li>
           </ul>
@@ -71,7 +89,7 @@ export default function DemoMode({ onExit }) {
         <section className="demo-chat-card" aria-label="Demo chat">
           <div className="sample-prompts demo-prompts">
             {DEMO_QUESTIONS.map((q) => (
-              <button key={q} type="button" className="sample-prompt-btn" onClick={() => ask(q)}>
+              <button key={q} type="button" className="sample-prompt-btn" disabled={loading} onClick={() => ask(q)}>
                 {q}
               </button>
             ))}
@@ -110,6 +128,14 @@ export default function DemoMode({ onExit }) {
                 </div>
               </div>
             ))}
+            {loading && (
+              <div className="chat-message demo-message assistant">
+                <span className="demo-avatar" aria-hidden="true">D</span>
+                <div className="message-text demo-bubble">
+                  <p>Thinking…</p>
+                </div>
+              </div>
+            )}
           </div>
 
           <form
@@ -120,9 +146,10 @@ export default function DemoMode({ onExit }) {
               aria-label="Ask about the sample lease"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask about the sample lease..."
+              placeholder="Say hello, or ask about the sample lease..."
+              maxLength={500}
             />
-            <button type="submit" className="send-btn demo-send-btn" aria-label="Send demo question">↑</button>
+            <button type="submit" className="send-btn demo-send-btn" disabled={loading} aria-label="Send demo question">↑</button>
           </form>
         </section>
       </div>
