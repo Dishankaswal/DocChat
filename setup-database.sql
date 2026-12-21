@@ -6,6 +6,9 @@ CREATE TABLE IF NOT EXISTS file_uploads (
   file_type TEXT NOT NULL,
   file_size INTEGER NOT NULL,
   extracted_info TEXT NOT NULL,
+  indexed_at TIMESTAMP WITH TIME ZONE,
+  index_truncated BOOLEAN NOT NULL DEFAULT FALSE,
+  chunk_count INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
@@ -33,3 +36,10 @@ CREATE POLICY "Users can delete their own files"
   ON file_uploads
   FOR DELETE
   USING (auth.uid() = user_id);
+
+-- Create policy: Users can update their own files (index metadata)
+CREATE POLICY "Users can update their own files"
+  ON file_uploads
+  FOR UPDATE
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);

@@ -1,68 +1,101 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const getSession = vi.fn();
-
 vi.mock('../src/supabaseClient.js', () => ({
   default: { auth: { getSession } },
 }));
+const { streamChat, analyzeDocument } = await import('../src/utils/geminiClient.js');
 
-const { generateGeminiStream } = await import('../src/utils/geminiClient.js');
+afterEach(() => vi.restoreAllMocks());
 
-afterEach(() => {
-  vi.restoreAllMocks();
-});
+function ndjson(events) {
+  return new Response(events.map((e) => JSON.stringify(e)).join('\n') + '\n', {
+    status: 200,
+    headers: { 'Content-Type': 'application/x-ndjson' },
+  });
+}
 
-describe('generateGeminiStream', () => {
+describe('streamChat', () => {
   it('throws when there is no signed-in session', async () => {
     getSession.mockResolvedValue({ data: { session: null }, error: null });
-    await expect(generateGeminiStream([]).next()).rejects.toThrow(
-      'Please sign in'
-    );
+    await expect(
+      streamChat({ question: 'hi', documentIds: [], history: [] }).next()
+    ).rejects.toThrow('Please sign in');
   });
 
-  it('sends the access token and yields streamed text', async () => {
+  it('sends question + document ids (never contents) and yields events', async () => {
     getSession.mockResolvedValue({
       data: { session: { access_token: 'token-123' } },
       error: null,
     });
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(new Response('streamed answer', { status: 200 }));
+    const fetchMock = vi.fn().mockResolvedValue(ndjson([
+      { type: 'citations', citations: [{ citation: 1 }], mode: 'semantic' },
+      { type: 'delta', text: 'Hello ' },
+      { type: 'delta', text: 'world [1]' },
+      { type: 'done', usage: null },
+    ]));
     vi.stubGlobal('fetch', fetchMock);
-
-    const chunks = [];
-    for await (const chunk of generateGeminiStream([
-      { role: 'user', parts: [{ text: 'hi' }] },
-    ])) {
-      chunks.push(chunk.text);
-    }
-
-    expect(chunks.join('')).toBe('streamed answer');
-    expect(fetchMock).toHaveBeenCalledWith(
-      '/.netlify/functions/gemini',
-      expect.objectContaining({
-        headers: expect.objectContaining({
-          Authorization: 'Bearer token-123',
-        }),
-      })
-    );
+    const events = [];
+    for await (const event of streamChat({
+      question: 'hi', documentIds: [], history: [],
+    })) events.push(event);
+    expect(events.filter((e) => e.type === 'delta').map((e) => e.text).join(''))
+      .toBe('Hello world [1]');
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body).toMatchObject({ action: 'chat', question: 'hi' });
+    expect(body.contents).toBeUndefined();
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe('Bearer token-123');
   });
 
-  it('surfaces server error messages', async () => {
+  it('passes an AbortSignal through for the Stop button', async () => {
     getSession.mockResolvedValue({
       data: { session: { access_token: 'token-123' } },
       error: null,
     });
-    vi.stubGlobal(
-      'fetch',
-      vi
-        .fn()
-        .mockResolvedValue(
-          Response.json({ error: 'Too many AI requests' }, { status: 429 })
-        )
-    );
-    await expect(generateGeminiStream([]).next()).rejects.toThrow(
-      'Too many AI requests'
-    );
+    const fetchMock = vi.fn().mockResolvedValue(ndjson([{ type: 'done' }]));
+    vi.stubGlobal('fetch', fetchMock);
+    const controller = new AbortController();
+    for await (const event of streamChat(
+      { question: 'hi', documentIds: [], history: [] },
+      { signal: controller.signal }
+    )) { void event; }
+    expect(fetchMock.mock.calls[0][1].signal).toBe(controller.signal);
+  });
+
+  it('surfaces server and stream error messages', async () => {
+    getSession.mockResolvedValue({
+      data: { session: { access_token: 'token-123' } },
+      error: null,
+    });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      Response.json({ error: 'Daily AI limit reached' }, { status: 429 })
+    ));
+    await expect(
+      streamChat({ question: 'hi', documentIds: [], history: [] }).next()
+    ).rejects.toThrow('Daily AI limit');
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(ndjson([
+      { type: 'citations', citations: [] },
+      { type: 'error', error: 'The AI request failed. Please retry.' },
+    ])));
+    const drain = async () => {
+      for await (const event of streamChat({ question: 'hi', documentIds: [], history: [] })) { void event; }
+    };
+    await expect(drain()).rejects.toThrow('Please retry');
+  });
+
+  it('analyzeDocument collects streamed extraction text', async () => {
+    getSession.mockResolvedValue({
+      data: { session: { access_token: 'token-123' } },
+      error: null,
+    });
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(ndjson([
+      { type: 'citations', citations: [] },
+      { type: 'delta', text: 'Summary' },
+      { type: 'done' },
+    ])));
+    await expect(analyzeDocument({
+      fileName: 'a.txt', mimeType: 'text/plain', text: 'hello',
+    })).resolves.toBe('Summary');
   });
 });

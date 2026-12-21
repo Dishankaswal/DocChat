@@ -16,7 +16,7 @@ const BATCH_SIZE = 20;
  * taskType is RETRIEVAL_DOCUMENT when indexing and RETRIEVAL_QUERY when
  * searching, which improves match quality for asymmetric search.
  */
-export async function embedTexts(ai, texts, { taskType } = {}) {
+export async function embedTexts(ai, texts, { taskType, signal } = {}) {
   const embeddings = [];
   for (let i = 0; i < texts.length; i += BATCH_SIZE) {
     const batch = texts.slice(i, i + BATCH_SIZE);
@@ -26,6 +26,7 @@ export async function embedTexts(ai, texts, { taskType } = {}) {
       config: {
         taskType,
         outputDimensionality: EMBEDDING_DIMENSIONS,
+        abortSignal: signal,
       },
     });
     const values = (response?.embeddings || []).map(
@@ -42,9 +43,10 @@ export async function embedTexts(ai, texts, { taskType } = {}) {
   return embeddings;
 }
 
-export async function embedQuery(ai, query) {
+export async function embedQuery(ai, query, { signal } = {}) {
   const [embedding] = await embedTexts(ai, [query], {
     taskType: 'RETRIEVAL_QUERY',
+    signal,
   });
   return embedding;
 }

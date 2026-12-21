@@ -1,7 +1,8 @@
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useState, useEffect, useRef } from 'react';
-import { generateGeminiStream } from '../utils/geminiClient';
+import { analyzeDocument, streamChat } from '../utils/geminiClient';
+import { safeMarkdownComponents } from '../utils/safeMarkdown.jsx';
 import { initialTheme } from '../utils/theme';
 import supabase from '../supabaseClient';
 import {
@@ -9,16 +10,17 @@ import {
   truncateStoredText,
   validateFile,
 } from '../utils/fileValidation';
-import { indexDocument, retrieveSources } from '../utils/ragClient';
+import { indexDocument } from '../utils/ragClient';
 import {
   isMissingCitationsColumn,
   messageToRow,
+  messagesToSavePayload,
   rowToMessage,
 } from '../utils/citationPersistence';
 import {
-  buildCitedContext,
   extractCitationNumbers,
   formatCitationSource,
+  sanitizeAnswerCitations,
 } from '../../shared/rag.mjs';
 
 const SAMPLE_PROMPTS = [
@@ -37,12 +39,16 @@ function ChatInterface({ userId, onLogout, userEmail }) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [chats, setChats] = useState([]);
   const [currentChatId, setCurrentChatId] = useState(null);
-  const [savingChat, setSavingChat] = useState(false);
   const [uploadProgress, setUploadProgress] = useState('');
   const [copiedIndex, setCopiedIndex] = useState(null);
   const [indexedIds, setIndexedIds] = useState([]);
   const [indexingId, setIndexingId] = useState(null);
   const [toast, setToast] = useState('');
+  const [failedQuestion, setFailedQuestion] = useState(null);
+  const abortRef = useRef(null);
+  const savingRef = useRef(false);
+  const messagesEndRef = useRef(null);
+  const textareaRef = useRef(null);
   const [theme, setTheme] = useState(initialTheme);
 
   const showToast = (text) => {
@@ -50,32 +56,7 @@ function ChatInterface({ userId, onLogout, userEmail }) {
     setTimeout(() => setToast(''), 3500);
   };
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    localStorage.setItem('docchat-theme', theme);
-  }, [theme]);
 
-  // Keyboard shortcuts: Cmd/Ctrl+K new chat, Cmd/Ctrl+/ focus input,
-  // Cmd/Ctrl+Shift+L toggle theme.
-  useEffect(() => {
-    const onKey = (e) => {
-      if (!(e.metaKey || e.ctrlKey)) return;
-      if (e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        newChat();
-      } else if (e.key === '/') {
-        e.preventDefault();
-        textareaRef.current?.focus();
-      } else if (e.shiftKey && e.key.toLowerCase() === 'l') {
-        e.preventDefault();
-        setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-  const messagesEndRef = useRef(null);
-  const textareaRef = useRef(null);
 
   const GEMINI_TOKEN_LIMIT = 200000; // 200k tokens for Gemini
 
@@ -102,42 +83,35 @@ function ChatInterface({ userId, onLogout, userEmail }) {
     return (currentTokens + fileTokens) > GEMINI_TOKEN_LIMIT;
   };
 
-  useEffect(() => {
-    fetchUserFiles();
-    fetchUserChats();
-    // Fetch helpers are recreated each render; refetch only per user.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId]);
 
-  useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
 
-  useEffect(() => {
-    // Auto-save chat after messages change
-    if (messages.length > 0 && !loading) {
-      saveCurrentChat();
-    }
-    // Auto-save is driven by message changes only; including the saver
-    // would retrigger saves in a loop.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [messages]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
   const fetchUserFiles = async () => {
-    const { data, error } = await supabase
+    let { data, error } = await supabase
       .from('file_uploads')
-      .select('id, file_name, file_type, file_size, extracted_info, created_at')
+      .select('id, file_name, file_type, file_size, extracted_info, indexed_at, index_truncated, chunk_count, created_at')
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
       .limit(100);
-
-    if (!error && data) {
-      setFiles(data);
+    if (error) {
+      // Index-metadata columns arrive with the Phase A migration.
+      ({ data, error } = await supabase
+        .from('file_uploads')
+        .select('id, file_name, file_type, file_size, extracted_info, created_at')
+        .eq('user_id', userId)
+        .order('created_at', { ascending: false })
+        .limit(100));
     }
+    if (error) {
+      showToast('Could not load your documents. Please refresh.');
+      return;
+    }
+    setFiles(data || []);
+    setIndexedIds((data || []).filter((f) => f.indexed_at).map((f) => f.id));
   };
 
   const fetchUserChats = async () => {
@@ -147,93 +121,103 @@ function ChatInterface({ userId, onLogout, userEmail }) {
       .eq('user_id', userId)
       .order('updated_at', { ascending: false })
       .limit(50);
-
-    if (!error && data) {
-      setChats(data);
+    if (error) {
+      showToast('Could not load chat history. Please refresh.');
+      return;
     }
+    setChats(data || []);
   };
 
   const saveCurrentChat = async () => {
-    if (savingChat || messages.length === 0) return;
-
-    setSavingChat(true);
+    if (savingRef.current || messages.length === 0) return;
+    savingRef.current = true;
     try {
       let chatId = currentChatId;
-
-      // Create new chat if doesn't exist
       if (!chatId) {
         const title = messages[0]?.content.substring(0, 50) || 'New Chat';
         const { data: newChat, error: chatError } = await supabase
           .from('chats')
-          .insert({
-            user_id: userId,
-            title: title,
-            updated_at: new Date().toISOString()
-          })
+          .insert({ user_id: userId, title, updated_at: new Date().toISOString() })
           .select()
           .single();
-
         if (chatError) throw chatError;
         chatId = newChat.id;
         setCurrentChatId(chatId);
-
-        // Save selected files for this chat
         if (selectedFiles.length > 0) {
-          const chatFiles = selectedFiles.map(fileId => ({
-            chat_id: chatId,
-            file_id: fileId
-          }));
-          await supabase.from('chat_files').insert(chatFiles);
+          const { error: linkError } = await supabase.from('chat_files').insert(
+            selectedFiles.map((fileId) => ({ chat_id: chatId, file_id: fileId }))
+          );
+          if (linkError) throw linkError;
         }
-      } else {
-        // Update existing chat timestamp
-        await supabase
+      }
+
+      // Atomic replace in Postgres: saving any number of times leaves
+      // exactly N rows in send order, and a failed insert rolls back.
+      const payload = messagesToSavePayload(messages);
+      const { error: rpcError } = await supabase.rpc('replace_chat_messages', {
+        p_chat_id: chatId,
+        p_messages: payload,
+      });
+      if (rpcError) {
+        // Pre-migration fallback that cannot duplicate: only insert
+        // after verifying the delete actually removed the old rows.
+        const { data: existing, error: countError } = await supabase
+          .from('chat_messages')
+          .select('id')
+          .eq('chat_id', chatId);
+        if (countError) throw countError;
+        const { data: deleted, error: deleteError } = await supabase
+          .from('chat_messages')
+          .delete()
+          .eq('chat_id', chatId)
+          .select('id');
+        if (deleteError) throw deleteError;
+        if ((deleted?.length || 0) !== (existing?.length || 0)) {
+          throw new Error(
+            'Chat save needs the latest database migration; history was left unchanged to avoid duplicates.'
+          );
+        }
+        const rows = payload.map((msg, i) => messageToRow(chatId, msg, i));
+        let { error: insertError } = await supabase.from('chat_messages').insert(rows);
+        if (insertError && isMissingCitationsColumn(insertError)) {
+          const legacy = rows.map(({ citations, sequence, ...rest }) => {
+            void citations; void sequence;
+            return rest;
+          });
+          ({ error: insertError } = await supabase.from('chat_messages').insert(legacy));
+        }
+        if (insertError) throw insertError;
+        const { error: touchError } = await supabase
           .from('chats')
           .update({ updated_at: new Date().toISOString() })
           .eq('id', chatId);
+        if (touchError) throw touchError;
       }
-
-      // Delete old messages and insert new ones
-      await supabase.from('chat_messages').delete().eq('chat_id', chatId);
-
-      const chatMessages = messages.map((msg) => messageToRow(chatId, msg));
-
-      const { error: insertError } = await supabase
-        .from('chat_messages')
-        .insert(chatMessages);
-      if (insertError) {
-        if (!isMissingCitationsColumn(insertError)) throw insertError;
-        // Citations migration not run yet: save without the column so
-        // chat history keeps working; sources remain session-only.
-        const legacy = chatMessages.map(({ citations, ...rest }) => {
-          void citations;
-          return rest;
-        });
-        const { error: legacyError } = await supabase
-          .from('chat_messages')
-          .insert(legacy);
-        if (legacyError) throw legacyError;
-      }
-
-      // Refresh chat list
       fetchUserChats();
     } catch (error) {
-      console.error('Error saving chat:', error);
+      showToast(`Could not save chat: ${error.message}`);
     } finally {
-      setSavingChat(false);
+      savingRef.current = false;
     }
   };
 
   const loadChat = async (chatId) => {
     try {
-      // Load messages
       let { data: messagesData, error: messagesError } = await supabase
         .from('chat_messages')
-        .select('role, content, citations, created_at')
+        .select('role, content, citations, sequence, created_at')
         .eq('chat_id', chatId)
+        .order('sequence', { ascending: true })
         .order('created_at', { ascending: true })
         .limit(500);
-
+      if (messagesError) {
+        ({ data: messagesData, error: messagesError } = await supabase
+          .from('chat_messages')
+          .select('role, content, citations, created_at')
+          .eq('chat_id', chatId)
+          .order('created_at', { ascending: true })
+          .limit(500));
+      }
       if (messagesError && isMissingCitationsColumn(messagesError)) {
         ({ data: messagesData, error: messagesError } = await supabase
           .from('chat_messages')
@@ -243,38 +227,29 @@ function ChatInterface({ userId, onLogout, userEmail }) {
           .limit(500));
       }
       if (messagesError) throw messagesError;
-
-      // Load selected files
       const { data: filesData, error: filesError } = await supabase
         .from('chat_files')
         .select('file_id')
         .eq('chat_id', chatId);
-
       if (filesError) throw filesError;
-
-      setMessages(messagesData.map(rowToMessage));
-      setSelectedFiles(filesData.map(f => f.file_id));
+      setMessages((messagesData || []).map(rowToMessage));
+      setSelectedFiles((filesData || []).map((f) => f.file_id));
       setCurrentChatId(chatId);
     } catch (error) {
-      console.error('Error loading chat:', error);
+      showToast(`Could not load chat: ${error.message}`);
     }
   };
 
   const deleteChat = async (chatId, e) => {
     e.stopPropagation();
     if (!confirm('Delete this chat?')) return;
-
-    try {
-      await supabase.from('chats').delete().eq('id', chatId);
-
-      if (currentChatId === chatId) {
-        newChat();
-      }
-
-      fetchUserChats();
-    } catch (error) {
-      console.error('Error deleting chat:', error);
+    const { error } = await supabase.from('chats').delete().eq('id', chatId);
+    if (error) {
+      showToast(`Could not delete chat: ${error.message}`);
+      return;
     }
+    if (currentChatId === chatId) newChat();
+    fetchUserChats();
   };
 
   const toggleFileSelection = (fileId) => {
@@ -298,94 +273,70 @@ function ChatInterface({ userId, onLogout, userEmail }) {
   const sendMessage = async (questionOverride, { regenerate = false } = {}) => {
     const question = (questionOverride ?? input).trim();
     if (!question || loading) return;
-
-    // On regenerate, history excludes both the old answer and the
-    // question being re-asked (it is appended again as the prompt).
-    const history = regenerate ? messages.slice(0, -2) : messages;
+    const history = (regenerate ? messages.slice(0, -2) : messages)
+      .filter((msg) => msg.content?.trim())
+      .slice(-10)
+      .map((msg) => ({ role: msg.role, text: msg.content.slice(0, 2000) }));
 
     if (!regenerate) {
       setMessages((prev) => [...prev, { role: 'user', content: question }]);
       setInput('');
       if (textareaRef.current) textareaRef.current.style.height = 'auto';
     } else {
-      // Drop the previous answer; a fresh one streams in its place.
       setMessages((prev) => prev.slice(0, -1));
     }
+    setFailedQuestion(null);
     setLoading(true);
+    const controller = new AbortController();
+    abortRef.current = controller;
 
+    // The server retrieves, builds the grounded prompt with a system
+    // instruction, and streams citations first, then answer deltas.
+    let citations = [];
+    let fullText = '';
+    let bubbleAdded = false;
     try {
-      // Grounded retrieval: semantic search when pgvector is enabled,
-      // local lexical ranking otherwise. Either way the model only sees
-      // the most relevant sections, numbered for citation, instead of
-      // whole documents. That keeps prompts small on free tiers.
-      const selectedFilesData = files.filter((f) =>
-        selectedFiles.includes(f.id)
-      );
-      let prompt = question;
-      let citations = [];
-
-      if (selectedFilesData.length > 0) {
-        const { chunks } = await retrieveSources(question, selectedFilesData);
-        if (chunks.length > 0) {
-          const cited = buildCitedContext(chunks);
-          citations = cited.cited;
-          prompt = `${cited.context}
-
-Question: ${question}`;
-        } else {
-          // No section matched; fall back to document summaries so the
-          // assistant can still orient the user honestly.
-          const summaries = selectedFilesData
-            .map(
-              (file) =>
-                `File: ${file.file_name}
-${(file.extracted_info || '').slice(0, 4000)}`
-            )
-            .join('\n\n');
-          prompt = `Context from uploaded files:
-
-${summaries}
-
-User question: ${question}`;
+      for await (const event of streamChat(
+        { question, documentIds: selectedFiles, history },
+        { signal: controller.signal }
+      )) {
+        if (event.type === 'citations') {
+          citations = event.citations || [];
+          bubbleAdded = true;
+          setMessages((prev) => [
+            ...prev,
+            { role: 'assistant', content: '', citations },
+          ]);
+        } else if (event.type === 'delta') {
+          fullText += event.text;
+          const snapshot = fullText;
+          setMessages((prev) => {
+            const next = [...prev];
+            next[next.length - 1] = {
+              ...next[next.length - 1],
+              content: sanitizeAnswerCitations(snapshot, citations),
+              citations,
+            };
+            return next;
+          });
         }
       }
-
-      const contents = [
-        ...history
-          .filter((msg) => msg.content?.trim())
-          .slice(-20)
-          .map((msg) => ({
-            role: msg.role === 'assistant' ? 'model' : 'user',
-            parts: [{ text: msg.content }],
-          })),
-        { role: 'user', parts: [{ text: prompt }] },
-      ];
-
-      const response = generateGeminiStream(contents);
-      let fullText = '';
-      setMessages((prev) => [
-        ...prev,
-        { role: 'assistant', content: '', citations },
-      ]);
-
-      for await (const chunk of response) {
-        fullText += chunk.text;
-        setMessages((prev) => {
-          const next = [...prev];
-          next[next.length - 1] = { ...next[next.length - 1], content: fullText };
-          return next;
-        });
-      }
+      if (!fullText.trim()) throw new Error('The AI returned an empty answer.');
     } catch (error) {
-      console.error('Error:', error);
-      setMessages((prev) => [
-        ...prev,
-        { role: 'assistant', content: 'Error: ' + error.message },
-      ]);
+      const stopped = error.name === 'AbortError';
+      // Never save an empty bubble or error text as a chat turn.
+      if (bubbleAdded && !fullText.trim()) {
+        setMessages((prev) => prev.slice(0, -1));
+      }
+      showToast(stopped ? 'Stopped.' : `AI request failed: ${error.message}`);
+      if (!stopped) setFailedQuestion(question);
     } finally {
+      abortRef.current = null;
       setLoading(false);
     }
   };
+
+  const stopGenerating = () => abortRef.current?.abort();
 
   const regenerateLastAnswer = () => {
     const lastUser = [...messages].reverse().find((msg) => msg.role === 'user');
@@ -411,8 +362,13 @@ User question: ${question}`;
     setIndexingId(null);
     if (result.indexed) {
       setIndexedIds((prev) => [...new Set([...prev, fileId])]);
+      setFiles((prev) => prev.map((f) => f.id === fileId
+        ? { ...f, indexed_at: result.indexedAt || new Date().toISOString(), index_truncated: Boolean(result.truncated), chunk_count: result.chunks }
+        : f));
       setUploadProgress(
-        `✓ Indexed ${result.chunks} sections for semantic search`
+        result.truncated
+          ? `✓ Indexed first ${result.chunks} sections (document truncated for search)`
+          : `✓ Indexed ${result.chunks} sections for semantic search`
       );
     } else if (result.reason === 'rag_not_configured') {
       setUploadProgress(
@@ -445,6 +401,52 @@ User question: ${question}`;
     setCurrentChatId(null);
   };
 
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('docchat-theme', theme);
+  }, [theme]);
+  // Keyboard shortcuts: Cmd/Ctrl+K new chat, Cmd/Ctrl+/ focus input,
+  // Cmd/Ctrl+Shift+L toggle theme.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!(e.metaKey || e.ctrlKey)) return;
+      if (e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        newChat();
+      } else if (e.key === '/') {
+        e.preventDefault();
+        textareaRef.current?.focus();
+      } else if (e.shiftKey && e.key.toLowerCase() === 'l') {
+        e.preventDefault();
+        setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  useEffect(() => {
+    // Loading the signed-in user's data is an external-system sync.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchUserFiles();
+    fetchUserChats();
+    // Fetch helpers are recreated each render; refetch only per user.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId]);
+  useEffect(() => {
+    scrollToBottom();
+  }, [messages]);
+  useEffect(() => {
+    // Auto-save chat after messages change
+    if (messages.length > 0 && !loading) {
+      // Autosave persists to Supabase, an external system.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      saveCurrentChat();
+    }
+    // Auto-save is driven by message changes only; including the saver
+    // would retrigger saves in a loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages]);
+
   const extractTextFromFile = async (file) => {
     const fileType = file.type;
 
@@ -474,64 +476,22 @@ User question: ${question}`;
   };
 
   const analyzeWithLLM = async (fileData) => {
-  const parts = [];
-
-  if (fileData.type === 'image' || fileData.type === 'pdf') {
-    const promptText = fileData.type === 'image'
-      ? 'Analyze this image and extract all relevant information including: objects, text, people, locations, dates, and any other important details. Provide a comprehensive structured summary.'
-      : 'Analyze this PDF document thoroughly and extract ALL information including: main topics, key points, important dates, names, locations, data, tables, and any other relevant details. Provide a comprehensive structured summary of the ENTIRE document.';
-
-    parts.push({ text: promptText });
-
-    const base64Data = fileData.base64.split(',')[1];
-
-    parts.push({
-      inlineData: {
+    // The server builds the extraction prompt and verifies the file
+    // signature; the browser only sends the file payload.
+    if (fileData.type === 'image' || fileData.type === 'pdf') {
+      return analyzeDocument({
+        fileName: fileData.name,
         mimeType: fileData.mimeType,
-        data: base64Data
-      }
+        inlineData: fileData.base64.split(',')[1],
+      });
+    }
+    const summary = await analyzeDocument({
+      fileName: fileData.name,
+      mimeType: 'text/plain',
+      text: fileData.content,
     });
-
-    const contents = [{
-      role: 'user',
-      parts: parts
-    }];
-
-    const response = generateGeminiStream(contents);
-
-    let fullText = '';
-
-    for await (const chunk of response) {
-      fullText += chunk.text;
-    }
-
-    return fullText;
-
-  } else {
-    // For text documents, store the full content directly
-    const contentPreview = fileData.content.substring(0, 10000);
-
-    const prompt = `Provide a brief summary (2-3 sentences) of this document:\n\n${contentPreview}`;
-
-    parts.push({ text: prompt });
-
-    const contents = [{
-      role: 'user',
-      parts: parts
-    }];
-
-    const response = generateGeminiStream(contents);
-
-    let summary = '';
-
-    for await (const chunk of response) {
-      summary += chunk.text;
-    }
-
-    // Return summary + full content
     return `SUMMARY:\n${summary}\n\n---\n\nFULL CONTENT:\n${fileData.content}`;
-  }
-};
+  };
 
   const handleFileUpload = async (e) => {
     const file = e.target.files[0];
@@ -575,6 +535,9 @@ User question: ${question}`;
         const result = await indexDocument(inserted.id);
         if (result.indexed) {
           setIndexedIds((prev) => [...new Set([...prev, inserted.id])]);
+          if (result.truncated) {
+            showToast('Large document: only the first sections were indexed for search.');
+          }
         }
       }
 
@@ -593,14 +556,16 @@ User question: ${question}`;
   const deleteFile = async (fileId, e) => {
     e.stopPropagation();
     if (!confirm('Delete this file?')) return;
-
-    try {
-      await supabase.from('file_uploads').delete().eq('id', fileId);
-      setSelectedFiles(prev => prev.filter(id => id !== fileId));
-      fetchUserFiles();
-    } catch (error) {
-      console.error('Error deleting file:', error);
+    const { error } = await supabase
+      .from('file_uploads')
+      .delete()
+      .eq('id', fileId);
+    if (error) {
+      showToast(`Could not delete document: ${error.message}`);
+      return;
     }
+    setSelectedFiles((prev) => prev.filter((id) => id !== fileId));
+    fetchUserFiles();
   };
 
   return (
@@ -699,6 +664,11 @@ User question: ${question}`;
                           <span className="sidebar-file-tokens">
                             {fileTokens.toLocaleString()} tokens
                           </span>
+                          {file.index_truncated && (
+                            <span className="sidebar-file-tokens" title="Only the first sections are indexed for semantic search">
+                              ⚠ truncated
+                            </span>
+                          )}
                         </div>
                       </div>
                       <button
@@ -868,7 +838,7 @@ User question: ${question}`;
                   </div>
                   <div className="message-text">
                     {msg.role === 'assistant' ? (
-                      <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                      <ReactMarkdown remarkPlugins={[remarkGfm]} components={safeMarkdownComponents}>
                         {msg.content}
                       </ReactMarkdown>
                       ) : (
@@ -923,6 +893,17 @@ User question: ${question}`;
           )}
         </div>
 
+        {failedQuestion && !loading && (
+          <div className="chat-input-area">
+            <button
+              type="button"
+              className="sample-prompt-btn"
+              onClick={() => sendMessage(failedQuestion, { regenerate: messages[messages.length - 1]?.role === 'assistant' })}
+            >
+              Retry last question
+            </button>
+          </div>
+        )}
         <div className="chat-input-area">
           <div className="input-wrapper">
             <textarea
@@ -935,15 +916,26 @@ User question: ${question}`;
               disabled={loading}
               rows={1}
             />
-            <button
-              type="button"
-              aria-label="Send message"
-              onClick={() => sendMessage()}
-              disabled={loading || !input.trim()}
-              className="send-btn"
-            >
-              {loading ? '⋯' : '↑'}
-            </button>
+            {loading ? (
+              <button
+                type="button"
+                aria-label="Stop generating"
+                onClick={stopGenerating}
+                className="send-btn"
+              >
+                ■
+              </button>
+            ) : (
+              <button
+                type="button"
+                aria-label="Send message"
+                onClick={() => sendMessage()}
+                disabled={!input.trim()}
+                className="send-btn"
+              >
+                ↑
+              </button>
+            )}
           </div>
         </div>
       </div>

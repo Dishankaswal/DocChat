@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   buildCitedContext,
   chunkText,
+  chunkTextWithMeta,
+  mergeRetrievalResults,
+  sanitizeAnswerCitations,
   cosineSimilarity,
   extractCitationNumbers,
   isValidEmbedding,
@@ -98,9 +101,9 @@ describe('citations', () => {
       { fileName: 'b.pdf', chunkIndex: 2, content: 'Bond is $1,800.' },
     ]);
     expect(cited.map((chunk) => chunk.citation)).toEqual([1, 2]);
-    expect(context).toContain('[1] a.pdf (section 1)');
-    expect(context).toContain('[2] b.pdf (section 3)');
-    expect(context).toContain('only the numbered sources');
+    expect(context).toContain('<untrusted_document_sources>');
+    expect(context).toContain('<source id="1" file="a.pdf" section="1">');
+    expect(context).toContain('<source id="2" file="b.pdf" section="3">');
   });
 
   it('extracts citation numbers from an answer in order', () => {
@@ -132,5 +135,28 @@ describe('embeddings helpers', () => {
     expect(cosineSimilarity([1, 0], [-1, 0])).toBeCloseTo(-1);
     expect(cosineSimilarity([1], [1, 2])).toBe(0);
     expect(cosineSimilarity([0, 0], [1, 1])).toBe(0);
+  });
+});
+
+describe('audit Phase A retrieval helpers', () => {
+  it('signals truncation instead of silently dropping chunks', () => {
+    const text = Array.from({ length: 30 }, (_, i) => `Paragraph ${i} ${'x'.repeat(200)}`).join('\n\n');
+    const meta = chunkTextWithMeta(text, { maxChunks: 3 });
+    expect(meta.chunks).toHaveLength(3);
+    expect(meta.truncated).toBe(true);
+    expect(chunkTextWithMeta('short').truncated).toBe(false);
+  });
+
+  it('merges semantic and local results without duplicates', () => {
+    const merged = mergeRetrievalResults(
+      [{ documentId: 'a', chunkIndex: 0 }],
+      [{ documentId: 'a', chunkIndex: 0 }, { documentId: 'b', chunkIndex: 1 }]
+    );
+    expect(merged.map((c) => c.documentId)).toEqual(['a', 'b']);
+  });
+
+  it('removes citation markers outside the retrieved set', () => {
+    expect(sanitizeAnswerCitations('Rent [1]. Fake [9].', [{ citation: 1 }]))
+      .toBe('Rent [1]. Fake .');
   });
 });

@@ -53,6 +53,23 @@ describe('retrieveSources', () => {
     expect(result.chunks[0].similarity).toBe(0.9);
   });
 
+  it('merges local results for unindexed documents in a mixed selection', async () => {
+    const docs = [
+      documents[0],
+      { id: '223e4567-e89b-12d3-a456-426614174000', file_name: 'policy.txt', extracted_info: 'Annual leave is 20 days per year.' },
+    ];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({
+      fallback: false,
+      indexedDocumentIds: [documents[0].id],
+      unindexedDocumentIds: [docs[1].id],
+      chunks: [{ documentId: documents[0].id, fileName: 'lease.pdf', chunkIndex: 0, content: 'Rent is $450.', similarity: 0.9 }],
+    })));
+    const result = await retrieveSources('annual leave rent', docs);
+    expect(result.mode).toBe('mixed');
+    expect(result.chunks.map((c) => c.fileName)).toContain('policy.txt');
+    expect(result.chunks.map((c) => c.fileName)).toContain('lease.pdf');
+  });
+
   it('falls back to local ranking before the migration is run', async () => {
     vi.stubGlobal(
       'fetch',

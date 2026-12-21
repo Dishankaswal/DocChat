@@ -29,9 +29,7 @@ function request(body, headers = {}) {
   });
 }
 
-const validBody = {
-  contents: [{ role: 'user', parts: [{ text: 'Summarise this' }] }],
-};
+const validBody = { action: 'chat', question: 'hello', documentIds: [], history: [] };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -47,7 +45,24 @@ beforeEach(() => {
   embedContent.mockImplementation(async ({ contents }) => ({
     embeddings: contents.map(() => ({ values: new Array(768).fill(0.01) })),
   }));
-  rpc.mockResolvedValue({ data: [], error: null });
+  rpc.mockImplementation(async (fn) => {
+    if (fn === 'reserve_ai_request') {
+      return { data: [{ allowed: true, retry_after_seconds: 0 }], error: null };
+    }
+    if (fn === 'record_ai_usage') return { data: null, error: null };
+    return { data: [], error: null };
+  });
+  from.mockImplementation(() => {
+    const chain = {
+      select: () => chain, eq: () => chain, in: () => chain,
+      gte: () => Promise.resolve({ data: [], error: null }),
+      single: async () => ({ data: null, error: { message: 'not found' } }),
+      update: () => chain, delete: () => chain,
+      upsert: async () => ({ error: null }),
+      then: (resolve) => resolve({ data: [], error: null }),
+    };
+    return chain;
+  });
   generateContent.mockResolvedValue({
     text: 'Hello! Ask me about the sample lease.',
   });
@@ -84,7 +99,7 @@ describe('Gemini Netlify function', () => {
     expect(response.status).toBe(401);
   });
 
-  it('rejects invalid contents before calling Gemini', async () => {
+  it('rejects legacy client-built contents before calling Gemini', async () => {
     const response = await handler(
       request({ contents: [] }, { Authorization: 'Bearer token' })
     );
@@ -97,8 +112,13 @@ describe('Gemini Netlify function', () => {
       request(validBody, { Authorization: 'Bearer token' })
     );
     expect(response.status).toBe(200);
-    await expect(response.text()).resolves.toBe('Hello world');
+    const events = (await response.text()).trim().split('\n').map((l) => JSON.parse(l));
+    expect(events[0].type).toBe('citations');
+    expect(events.filter((e) => e.type === 'delta').map((e) => e.text).join('')).toBe('Hello world');
     expect(generateContentStream).toHaveBeenCalledOnce();
+    const call = generateContentStream.mock.calls[0][0];
+    expect(call.config.systemInstruction).toContain('untrusted data');
+    expect(rpc).toHaveBeenCalledWith('reserve_ai_request', expect.anything());
   });
 });
 
@@ -116,7 +136,10 @@ describe('retrieval actions', () => {
   });
 
   it('returns ranked chunks from pgvector search', async () => {
-    rpc.mockResolvedValue({
+    rpc.mockImplementation(async (fn) => {
+      if (fn === 'reserve_ai_request') return { data: [{ allowed: true }], error: null };
+      if (fn === 'record_ai_usage') return { data: null, error: null };
+      return {
       data: [
         {
           document_id: uuid,
@@ -125,8 +148,16 @@ describe('retrieval actions', () => {
           content: 'Rent is $450 per week.',
           similarity: 0.91,
         },
+        {
+          document_id: uuid,
+          file_name: 'lease.pdf',
+          chunk_index: 1,
+          content: 'Irrelevant.',
+          similarity: 0.1,
+        },
       ],
       error: null,
+      };
     });
     const response = await handler(
       request(
@@ -137,20 +168,22 @@ describe('retrieval actions', () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.fallback).toBe(false);
+    expect(body.chunks).toHaveLength(1);
     expect(body.chunks[0]).toMatchObject({
       fileName: 'lease.pdf',
       similarity: 0.91,
     });
     expect(rpc).toHaveBeenCalledWith(
       'match_document_chunks',
-      expect.objectContaining({ filter_document_ids: [uuid] })
+      expect.objectContaining({ filter_document_ids: [uuid], match_threshold: 0.35 })
     );
   });
 
   it('falls back gracefully before the pgvector migration is run', async () => {
-    rpc.mockResolvedValue({
-      data: null,
-      error: { code: 'PGRST202', message: 'function not found' },
+    rpc.mockImplementation(async (fn) => {
+      if (fn === 'reserve_ai_request') return { data: [{ allowed: true }], error: null };
+      if (fn === 'record_ai_usage') return { data: null, error: null };
+      return { data: null, error: { code: 'PGRST202', message: 'function not found' } };
     });
     const response = await handler(
       request(
@@ -166,55 +199,69 @@ describe('retrieval actions', () => {
     });
   });
 
-  it('indexes a document into document_chunks', async () => {
-    const insert = vi.fn().mockResolvedValue({ error: null });
-    const deleteEq = vi.fn().mockReturnThis();
-    from.mockImplementation((table) => {
-      if (table === 'file_uploads') {
-        return {
-          select: () => ({
-            eq: () => ({
-              eq: () => ({
-                single: async () => ({
-                  data: {
-                    id: uuid,
-                    file_name: 'lease.pdf',
-                    extracted_info: 'Rent is $450 per week. Bond is $1,800.',
-                  },
-                  error: null,
-                }),
-              }),
-            }),
-          }),
-        };
-      }
-      return {
-        delete: () => ({ eq: deleteEq }),
-        insert,
+  it('indexes a document into document_chunks via upsert', async () => {
+    const upsert = vi.fn().mockResolvedValue({ error: null });
+    const chain = (result) => {
+      const c = {
+        select: () => c, eq: () => c, in: () => c,
+        gte: () => Promise.resolve({ error: null }),
+        update: () => c, delete: () => c, upsert,
+        single: async () => result,
+        then: (resolve) => resolve({ data: [], error: null }),
       };
-    });
-    // delete().eq().eq() must resolve to { error: null }
-    deleteEq.mockImplementation(() => {
-      const chain = { eq: () => Promise.resolve({ error: null }) };
-      return chain;
-    });
-
+      return c;
+    };
+    from.mockImplementation((table) => table === 'file_uploads'
+      ? chain({ data: { id: uuid, file_name: 'lease.pdf', extracted_info: 'Rent is $450 per week. Bond is $1,800.' }, error: null })
+      : chain({ data: null, error: null }));
     const response = await handler(
       request({ action: 'index-document', documentId: uuid }, auth)
     );
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toMatchObject({
-      indexed: true,
-      chunks: 1,
-    });
-    expect(insert).toHaveBeenCalledWith([
-      expect.objectContaining({
-        user_id: 'user-1',
-        document_id: uuid,
-        chunk_index: 0,
+    await expect(response.json()).resolves.toMatchObject({ indexed: true, chunks: 1, truncated: false });
+    expect(upsert).toHaveBeenCalledWith(
+      [expect.objectContaining({ user_id: 'user-1', document_id: uuid, chunk_index: 0 })],
+      { onConflict: 'document_id,chunk_index' }
+    );
+    expect(upsert.mock.calls[0][0][0].embedding).toHaveLength(768);
+  });
+
+  it('rejects a renamed executable posing as a PDF', async () => {
+    const response = await handler(request({
+      action: 'analyze-document', fileName: 'evil.pdf',
+      mimeType: 'application/pdf',
+      inlineData: Buffer.from('MZ\x90\x00payload').toString('base64'),
+    }, auth));
+    expect(response.status).toBe(415);
+    expect(generateContentStream).not.toHaveBeenCalled();
+  });
+
+  it('enforces the durable daily quota with Retry-After', async () => {
+    rpc.mockImplementation(async (fn) => fn === 'reserve_ai_request'
+      ? { data: [{ allowed: false, retry_after_seconds: 3600 }], error: null }
+      : { data: null, error: null });
+    const response = await handler(request(validBody, auth));
+    expect(response.status).toBe(429);
+    expect(response.headers.get('Retry-After')).toBe('3600');
+    expect(generateContentStream).not.toHaveBeenCalled();
+  });
+
+  it('rejects oversized bodies even without content-length', async () => {
+    const big = JSON.stringify({ action: 'chat', question: 'x'.repeat(7 * 1024 * 1024), documentIds: [] });
+    const req = new Request('https://example.netlify.app/.netlify/functions/gemini', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...auth },
+      body: new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode(big));
+          controller.close();
+        },
       }),
-    ]);
-    expect(insert.mock.calls[0][0][0].embedding).toHaveLength(768);
+      duplex: 'half',
+    });
+    req.headers.delete('content-length');
+    const response = await handler(req);
+    expect(response.status).toBe(413);
   });
 });
 
@@ -245,7 +292,7 @@ describe('guided demo action', () => {
 
   it('rejects arbitrary prompt shapes and oversized questions', async () => {
     for (const body of [
-      { action: 'demo', question: 'hi', contents: validBody.contents },
+      { action: 'demo', question: 'hi', contents: [{ role: 'user', parts: [{ text: 'x' }] }] },
       { action: 'demo', question: 'x'.repeat(501) },
       { action: 'demo', question: '' },
       {

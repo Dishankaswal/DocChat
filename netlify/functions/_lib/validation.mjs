@@ -4,8 +4,11 @@
 export const MAX_CONTENTS = 50;
 export const MAX_PARTS_PER_CONTENT = 10;
 export const MAX_TOTAL_TEXT_CHARS = 800_000;
-export const MAX_INLINE_DATA_CHARS = 14_000_000; // ~10 MB file, base64-encoded
-export const MAX_REQUEST_BYTES = 16 * 1024 * 1024;
+export const MAX_INLINE_DATA_CHARS = 6_000_000; // ~4.5 MB file, base64-encoded (Netlify request cap)
+// Netlify functions reject bodies over ~6 MB at the platform; enforce a
+// slightly lower cap ourselves so oversized requests get a JSON 413.
+export const MAX_REQUEST_BYTES = 6 * 1024 * 1024;
+export const MAX_DEMO_REQUEST_BYTES = 64 * 1024;
 
 const ALLOWED_INLINE_MIME_TYPES = new Set([
   'application/pdf',
@@ -101,6 +104,8 @@ const UUID_PATTERN =
  */
 export function validateRagRequest(body) {
   if (!body || typeof body !== 'object') return 'Invalid request body';
+  if (body.action === 'chat') return validateChatRequest(body);
+  if (body.action === 'analyze-document') return validateAnalyzeRequest(body);
 
   if (body.action === 'index-document') {
     if (!UUID_PATTERN.test(body.documentId || '')) {
@@ -173,17 +178,98 @@ export function validateDemoRequest(body) {
   return null;
 }
 
-/** True when Postgres/PostgREST says the RAG table or function is absent. */
+/** True only when Postgres/PostgREST says the RAG table/function is absent. */
 export function isRagNotConfigured(error) {
   if (!error) return false;
-  const code = error.code || '';
-  const message = `${error.message || ''}`.toLowerCase();
-  return (
-    code === '42P01' || // undefined_table
-    code === '42883' || // undefined_function
-    code === 'PGRST202' || // function not found in schema cache
-    code === 'PGRST205' || // table not found in schema cache
-    message.includes('document_chunks') ||
-    message.includes('match_document_chunks')
-  );
+  return ['42P01', '42883', 'PGRST202', 'PGRST205'].includes(error.code || '');
+}
+
+export const MAX_QUESTION_CHARS = 2000;
+export const MAX_HISTORY_TURNS = 10;
+export const MAX_HISTORY_CHARS = 2000;
+export const MAX_SELECTED_DOCUMENTS = 20;
+
+/**
+ * Logged-in chat: the client sends a question, selected document ids
+ * and short history only. It cannot supply contents, a system prompt,
+ * a model or generation config; the server builds the whole prompt.
+ */
+export function validateChatRequest(body) {
+  if (body.contents !== undefined || body.systemInstruction !== undefined ||
+      body.model !== undefined || body.config !== undefined) {
+    return 'Unsupported chat request';
+  }
+  if (typeof body.question !== 'string' || !body.question.trim()) {
+    return 'Question is required';
+  }
+  if (body.question.length > MAX_QUESTION_CHARS) return 'Question is too long';
+  if (!Array.isArray(body.documentIds) ||
+      body.documentIds.length > MAX_SELECTED_DOCUMENTS ||
+      !body.documentIds.every((id) => UUID_PATTERN.test(id || ''))) {
+    return 'Invalid document selection';
+  }
+  if (body.history !== undefined) {
+    if (!Array.isArray(body.history) || body.history.length > MAX_HISTORY_TURNS) {
+      return 'Invalid chat history';
+    }
+    for (const turn of body.history) {
+      if (!turn || !['user', 'assistant'].includes(turn.role) ||
+          typeof turn.text !== 'string' ||
+          turn.text.length > MAX_HISTORY_CHARS) {
+        return 'Invalid chat history';
+      }
+    }
+  }
+  return null;
+}
+
+const ANALYZE_MIME_TYPES = new Set([
+  'application/pdf', 'image/png', 'image/jpeg', 'image/webp', 'image/gif',
+  'text/plain', 'text/markdown', 'text/csv',
+]);
+
+/** Document analysis: server builds the extraction prompt. */
+export function validateAnalyzeRequest(body) {
+  if (body.contents !== undefined || body.systemInstruction !== undefined ||
+      body.model !== undefined || body.config !== undefined) {
+    return 'Unsupported analyze request';
+  }
+  if (typeof body.fileName !== 'string' || !body.fileName.trim() ||
+      body.fileName.length > 255) return 'Invalid file name';
+  if (!ANALYZE_MIME_TYPES.has(body.mimeType)) return 'Unsupported file type';
+  const hasInline = typeof body.inlineData === 'string' && body.inlineData.length > 0;
+  const hasText = typeof body.text === 'string' && body.text.length > 0;
+  if (hasInline === hasText) return 'Provide exactly one of inlineData or text';
+  if (hasInline && body.inlineData.length > MAX_INLINE_DATA_CHARS) {
+    return 'Inline file is too large';
+  }
+  if (hasText && body.text.length > 200_000) return 'Text is too large';
+  if (hasText && !body.mimeType.startsWith('text/')) return 'Text payload requires a text type';
+  if (hasInline && body.mimeType.startsWith('text/')) return 'Inline payload requires a binary type';
+  return null;
+}
+
+/**
+ * Verify magic bytes so a renamed executable cannot pose as a PDF or
+ * image. `bytes` is a Uint8Array of at least the first 12 bytes.
+ */
+export function matchesFileSignature(mimeType, bytes) {
+  if (!bytes || bytes.length < 4) return false;
+  const starts = (sig) => sig.every((b, i) => bytes[i] === b);
+  switch (mimeType) {
+    case 'application/pdf':
+      return starts([0x25, 0x50, 0x44, 0x46]); // %PDF
+    case 'image/png':
+      return starts([0x89, 0x50, 0x4e, 0x47]);
+    case 'image/jpeg':
+      return starts([0xff, 0xd8, 0xff]);
+    case 'image/gif':
+      return starts([0x47, 0x49, 0x46, 0x38]); // GIF8
+    case 'image/webp':
+      return bytes.length >= 12 && starts([0x52, 0x49, 0x46, 0x46]) &&
+        bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 &&
+        bytes[11] === 0x50; // RIFF....WEBP
+    default:
+      return false;
+  }
 }

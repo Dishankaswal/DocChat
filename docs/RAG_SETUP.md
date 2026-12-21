@@ -75,3 +75,16 @@ model cannot output 768 dimensions, update `EMBEDDING_DIMENSIONS` in
 | Answers cite sources but show no relevance % | Local fallback is active | Check the migration ran and the document shows ✓ |
 | Indexing fails for every document | Gemini quota or key issue | Check `GEMINI_API_KEY` in Netlify and free-tier quota |
 | Demo loads but data is missing | Free project paused | Restore it from the Supabase dashboard |
+
+
+## Phase A migration (chat integrity, quotas, threshold)
+
+After the pgvector migration, run
+`supabase/migrations/20261221_audit_phase_a.sql` in the SQL editor.
+It is idempotent and adds: atomic chat saving with message sequence,
+RLS ownership checks on both sides of chat_files/document_chunks,
+`indexed_at` / `index_truncated` / `chunk_count` on documents, a
+0.35 similarity threshold in `match_document_chunks`, and durable
+daily AI quotas with usage accounting (`ai_usage`,
+`reserve_ai_request`, `record_ai_usage`). The app degrades
+gracefully before it runs, but the guarantees above need it.
