@@ -137,7 +137,7 @@ async function indexDocument({ supabase, ai, user, documentId, signal }) {
 
   const rows = chunks.map((chunk, i) => ({
     user_id: user.id,
-    document_id: documentId,
+    file_id: documentId,
     chunk_index: chunk.index,
     content: chunk.content,
     embedding: embeddings[i],
@@ -147,7 +147,7 @@ async function indexDocument({ supabase, ai, user, documentId, signal }) {
   // re-index leaves the previous index intact instead of unindexed.
   const { error: upsertError } = await supabase
     .from('document_chunks')
-    .upsert(rows, { onConflict: 'document_id,chunk_index' });
+    .upsert(rows, { onConflict: 'file_id,chunk_index' });
   if (upsertError) {
     if (isRagNotConfigured(upsertError)) {
       return Response.json({ indexed: false, reason: 'rag_not_configured', chunks: 0, truncated });
@@ -158,7 +158,7 @@ async function indexDocument({ supabase, ai, user, documentId, signal }) {
     await supabase
       .from('document_chunks')
       .delete()
-      .eq('document_id', documentId)
+      .eq('file_id', documentId)
       .eq('user_id', user.id)
       .gte('chunk_index', rows.length);
   } catch { /* stale-chunk cleanup is best effort */ }
@@ -184,11 +184,11 @@ async function indexedDocumentIds(supabase, userId, documentIds) {
   try {
     const { data, error } = await supabase
       .from('document_chunks')
-      .select('document_id')
+      .select('file_id')
       .eq('user_id', userId)
-      .in('document_id', documentIds);
+      .in('file_id', documentIds);
     if (error || !data) return null;
-    return [...new Set(data.map((row) => row.document_id))];
+    return [...new Set(data.map((row) => row.file_id))];
   } catch {
     return null;
   }
@@ -199,14 +199,14 @@ async function semanticChunks({ supabase, ai, query, documentIds, limit, signal 
   const { data, error } = await supabase.rpc('match_document_chunks', {
     query_embedding: queryEmbedding,
     match_count: limit || MAX_RETRIEVED_CHUNKS,
-    filter_document_ids: documentIds,
+    filter_file_ids: documentIds,
     match_threshold: MIN_SIMILARITY,
   });
   if (error) throw Object.assign(new Error(error.message || 'retrieval failed'), error);
   return (data || [])
     .filter((row) => row.similarity >= MIN_SIMILARITY)
     .map((row) => ({
-      documentId: row.document_id,
+      documentId: row.file_id,
       fileName: row.file_name,
       chunkIndex: row.chunk_index,
       content: row.content,

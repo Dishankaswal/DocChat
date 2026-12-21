@@ -44,6 +44,30 @@ create unique index if not exists idx_chat_messages_chat_sequence
 create index if not exists idx_file_uploads_user_indexed
   on public.file_uploads (user_id, indexed_at);
 
+-- Align installs created from an earlier draft of this migration,
+-- which named the file reference document_id. The live schema (and
+-- the app) uses file_id, matching chat_files.file_id.
+do $$
+begin
+  if exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'document_chunks'
+      and column_name = 'document_id'
+  ) and not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'document_chunks'
+      and column_name = 'file_id'
+  ) then
+    alter table public.document_chunks rename column document_id to file_id;
+  end if;
+end $$;
+
+-- Upsert target for re-indexing: one row per (file, chunk).
+create unique index if not exists idx_document_chunks_file_chunk_unique
+  on public.document_chunks (file_id, chunk_index);
+create index if not exists idx_document_chunks_file_id
+  on public.document_chunks (file_id);
+
 -- ------------------------------------------------------------------
 -- Row Level Security: every operation, with ownership of BOTH sides
 -- of every relationship checked on insert/update.
@@ -145,7 +169,7 @@ create policy "Users can insert their own document chunks" on public.document_ch
     auth.uid() = user_id
     and exists (
       select 1 from public.file_uploads
-      where file_uploads.id = document_chunks.document_id
+      where file_uploads.id = document_chunks.file_id
         and file_uploads.user_id = auth.uid()
     )
   );
@@ -156,7 +180,7 @@ create policy "Users can update their own document chunks" on public.document_ch
     auth.uid() = user_id
     and exists (
       select 1 from public.file_uploads
-      where file_uploads.id = document_chunks.document_id
+      where file_uploads.id = document_chunks.file_id
         and file_uploads.user_id = auth.uid()
     )
   );
@@ -223,15 +247,17 @@ grant execute on function public.replace_chat_messages(uuid, jsonb)
 -- dropped in Postgres instead of being presented as sources.
 -- ------------------------------------------------------------------
 drop function if exists public.match_document_chunks(vector, integer, uuid[]);
-create or replace function public.match_document_chunks(
+drop function if exists
+  public.match_document_chunks(vector, integer, uuid[], double precision);
+create function public.match_document_chunks(
   query_embedding vector(768),
   match_count integer default 8,
-  filter_document_ids uuid[] default null,
+  filter_file_ids uuid[] default null,
   match_threshold double precision default 0.35
 )
 returns table (
   id uuid,
-  document_id uuid,
+  file_id uuid,
   file_name text,
   chunk_index integer,
   content text,
@@ -244,18 +270,18 @@ set search_path = public
 as $$
   select
     chunks.id,
-    chunks.document_id,
+    chunks.file_id,
     files.file_name,
     chunks.chunk_index,
     chunks.content,
     1 - (chunks.embedding <=> query_embedding) as similarity
   from public.document_chunks as chunks
-  join public.file_uploads as files on files.id = chunks.document_id
+  join public.file_uploads as files on files.id = chunks.file_id
   where chunks.user_id = auth.uid()
     and files.user_id = auth.uid()
     and (
-      filter_document_ids is null
-      or chunks.document_id = any (filter_document_ids)
+      filter_file_ids is null
+      or chunks.file_id = any (filter_file_ids)
     )
     and 1 - (chunks.embedding <=> query_embedding)
         >= greatest(-1, least(match_threshold, 1))

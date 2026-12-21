@@ -11,7 +11,7 @@ export function sanitizeCitations(citations) {
     .slice(0, MAX_PERSISTED_CITATIONS)
     .map((c, i) => ({
       citation: Number.isInteger(c.citation) ? c.citation : i + 1,
-      documentId: c.documentId ?? c.document_id ?? null,
+      documentId: c.documentId ?? c.fileId ?? c.file_id ?? null,
       fileName: String(c.fileName || c.file_name || 'Document').slice(0, 200),
       chunkIndex: Number.isInteger(c.chunkIndex ?? c.chunk_index)
         ? (c.chunkIndex ?? c.chunk_index)
