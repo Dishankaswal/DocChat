@@ -1,0 +1,179 @@
+import './LandingPage.css';
+
+const FEATURES = [
+  ['📌', 'Answers you can check', 'Every answer points back to the page and section it came from, so you can verify it in seconds.'],
+  ['🔎', 'Search by meaning', 'Ask in your own words. Semantic search finds the relevant passages, even when wording differs.'],
+  ['🗂️', 'Many documents, one chat', 'Select several files and ask across all of them — leases, papers, reports and notes together.'],
+  ['🔐', 'Private by design', 'Your files live in a private bucket only your account can open, protected by row-level security.'],
+  ['⚡', 'No sign-in demo', 'Try a guided sample document first. See cited answers working before you create an account.'],
+  ['🌗', 'Made for everyday use', 'Light and dark themes, keyboard shortcuts, saved chats and citations that stay with your history.'],
+];
+
+const USE_CASES = [
+  ['🎓', 'Students', 'Turn lecture notes and research papers into clear answers with sources for revision.'],
+  ['🏠', 'Leases & contracts', 'Find dates, notice periods, amounts and obligations without reading every clause.'],
+  ['💼', 'Work documents', 'Summarise reports and policies, then jump straight to the passage behind each point.'],
+  ['🧾', 'Personal paperwork', 'Keep track of deadlines and details across the documents that matter to you.'],
+];
+
+const FAQS = [
+  ['What files can I upload?', 'PDFs, images and text-based files such as TXT, Markdown and CSV, up to 4 MB each on the free tier.'],
+  ['How do citations work?', 'DocChat splits documents into sections, searches them by meaning, and shows the page and section behind each answer.'],
+  ['Can I try it without an account?', 'Yes. The guided demo uses a sample lease and needs no sign-in.'],
+  ['Is it safe for sensitive documents?', 'Your account is private, but answers use a free AI service. Please do not upload highly sensitive or confidential documents.'],
+  ['Can I delete my data?', 'Yes. Delete individual documents at any time, or delete your whole account from the sidebar.'],
+];
+
+function LandingPage({ onSignIn, onGetStarted, onDemo }) {
+  return (
+    <div className="landing">
+      <a className="landing-skip" href="#landing-main">Skip to content</a>
+      <header className="landing-nav">
+        <a className="landing-brand" href="#top" aria-label="DocChat home">
+          <span aria-hidden="true">📄</span> DocChat
+        </a>
+        <nav className="landing-links" aria-label="Landing page">
+          <a href="#features">Features</a>
+          <a href="#demo">Demo</a>
+          <a href="#how">How it works</a>
+          <a href="#privacy">Privacy</a>
+        </nav>
+        <div className="landing-nav-actions">
+          <button type="button" className="landing-btn landing-btn-ghost" onClick={onSignIn}>Sign in</button>
+          <button type="button" className="landing-btn landing-btn-light" onClick={onGetStarted}>Get started</button>
+        </div>
+      </header>
+
+      <main id="landing-main">
+        <section className="landing-hero" id="top">
+          <div className="landing-orb landing-orb-one" aria-hidden="true" />
+          <div className="landing-orb landing-orb-two" aria-hidden="true" />
+          <p className="landing-eyebrow">AI document assistant with cited answers</p>
+          <h1>Chat with your documents.<br /><span>Get answers with sources.</span></h1>
+          <p className="landing-lede">
+            Upload a document, ask in plain English, and see exactly which
+            page and section every answer came from.
+          </p>
+          <div className="landing-cta">
+            <button type="button" className="landing-btn landing-btn-light landing-btn-large" onClick={onDemo}>
+              Try the guided demo
+            </button>
+            <button type="button" className="landing-btn landing-btn-outline landing-btn-large" onClick={onGetStarted}>
+              Create free account
+            </button>
+          </div>
+          <p className="landing-hero-note">No sign-in needed for the demo · Free to use</p>
+
+          <div className="landing-mock" aria-label="Example cited answer">
+            <div className="landing-mock-bar" aria-hidden="true"><i /><i /><i /><span>Sample Lease.pdf</span></div>
+            <div className="landing-question">When does my lease end, and how much notice do I need to leave early?</div>
+            <div className="landing-answer">
+              <p>Your lease ends on <strong>31 January 2028</strong>. To end it early, either side must give <strong>28 days’ written notice</strong>. <sup>[1]</sup></p>
+              <div className="landing-citation">
+                <strong>[1] Sample Lease — page 2, section 3</strong>
+                <span>“Either party may end this lease early by giving 28 days’ written notice…”</span>
+                <em>Relevance 94%</em>
+              </div>
+            </div>
+            <div className="landing-typing" aria-hidden="true"><i /><i /><i /></div>
+          </div>
+        </section>
+
+        <section className="landing-trust" aria-label="Highlights">
+          <span>📌 Page citations</span><span>🔎 Semantic search</span>
+          <span>🔐 Private storage</span><span>⚡ Guided demo</span>
+        </section>
+
+        <section className="landing-section" id="how">
+          <p className="landing-kicker">How it works</p>
+          <h2>From document to answer in four steps</h2>
+          <ol className="landing-steps">
+            <li><b>1</b><strong>Upload</strong><span>Add a PDF, image or text file.</span></li>
+            <li><b>2</b><strong>We index it</strong><span>Sections are prepared for semantic search.</span></li>
+            <li><b>3</b><strong>Ask anything</strong><span>Use plain English, just like a conversation.</span></li>
+            <li><b>4</b><strong>Verify the source</strong><span>Open the cited page and section.</span></li>
+          </ol>
+        </section>
+
+        <section className="landing-section landing-section-alt" id="features">
+          <p className="landing-kicker">Features</p>
+          <h2>Built to make documents easier to trust</h2>
+          <div className="landing-grid">
+            {FEATURES.map(([icon, title, text]) => (
+              <article className="landing-card" key={title}>
+                <span aria-hidden="true">{icon}</span><h3>{title}</h3><p>{text}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="landing-section landing-demo" id="demo">
+          <div>
+            <p className="landing-kicker">Guided demo</p>
+            <h2>See it work on a sample lease</h2>
+            <p>Ask about rent, dates, pets or ending the lease. The demo answers from the sample document and shows its sources — no account required.</p>
+            <button type="button" className="landing-btn landing-btn-primary landing-btn-large" onClick={onDemo}>Open the demo</button>
+          </div>
+          <div className="landing-demo-card" aria-hidden="true">
+            <span>🏠 Sample Lease</span>
+            <p>“How much is the rent each week?”</p>
+            <strong>$650 per week [1]</strong>
+            <small>Page 1 · Term and rent · Relevance 97%</small>
+          </div>
+        </section>
+
+        <section className="landing-section landing-section-alt">
+          <p className="landing-kicker">Use cases</p>
+          <h2>Useful wherever documents pile up</h2>
+          <div className="landing-grid landing-grid-four">
+            {USE_CASES.map(([icon, title, text]) => (
+              <article className="landing-card" key={title}>
+                <span aria-hidden="true">{icon}</span><h3>{title}</h3><p>{text}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="landing-section landing-privacy" id="privacy">
+          <p className="landing-kicker">Privacy</p>
+          <h2>Privacy, in plain English</h2>
+          <ul>
+            <li>Your documents and chats are stored privately — only your account can access them.</li>
+            <li>Relevant document text is sent to Google Gemini to answer questions. This uses a free service, so please don’t upload sensitive documents.</li>
+            <li>You can delete a document, or your whole account, at any time.</li>
+          </ul>
+        </section>
+
+        <section className="landing-section landing-section-alt">
+          <p className="landing-kicker">FAQ</p>
+          <h2>Common questions</h2>
+          <div className="landing-faq">
+            {FAQS.map(([question, answer]) => (
+              <details key={question}><summary>{question}</summary><p>{answer}</p></details>
+            ))}
+          </div>
+        </section>
+
+        <section className="landing-final">
+          <h2>Ready to ask your documents?</h2>
+          <p>Start with the demo, or create a free account and upload your first file.</p>
+          <div className="landing-cta">
+            <button type="button" className="landing-btn landing-btn-light landing-btn-large" onClick={onGetStarted}>Get started free</button>
+            <button type="button" className="landing-btn landing-btn-outline landing-btn-large" onClick={onDemo}>Try the demo</button>
+          </div>
+        </section>
+      </main>
+
+      <footer className="landing-footer">
+        <strong>📄 DocChat</strong>
+        <nav aria-label="Footer">
+          <a href="#features">Features</a><a href="#demo">Demo</a><a href="#privacy">Privacy</a>
+          <a href="https://github.com/Dishankaswal/DocChat" target="_blank" rel="noreferrer">GitHub</a>
+        </nav>
+        <span>Built by Dishank Aswal</span>
+      </footer>
+    </div>
+  );
+}
+
+export default LandingPage;
