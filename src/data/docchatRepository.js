@@ -16,6 +16,8 @@ import { estimateTokens } from '../../shared/rag.mjs';
 // time (Phase B migration); before that migration the list falls back
 // to estimating from file size, still without fetching the text.
 export const FILE_LIST_COLUMNS =
+  'id, file_name, file_type, file_size, token_estimate, indexed_at, index_truncated, chunk_count, storage_path, page_count, ingestion_status, ingestion_error, created_at';
+const FILE_LIST_COLUMNS_PHASE_B =
   'id, file_name, file_type, file_size, token_estimate, indexed_at, index_truncated, chunk_count, created_at';
 const FILE_LIST_COLUMNS_LEGACY =
   'id, file_name, file_type, file_size, indexed_at, index_truncated, chunk_count, created_at';
@@ -44,6 +46,7 @@ export function createDocChatRepository(client = supabase) {
   async function fetchFiles(userId) {
     for (const columns of [
       FILE_LIST_COLUMNS,
+      FILE_LIST_COLUMNS_PHASE_B,
       FILE_LIST_COLUMNS_LEGACY,
       FILE_LIST_COLUMNS_OLDEST,
     ]) {
@@ -176,7 +179,7 @@ export function createDocChatRepository(client = supabase) {
     if (error) throw error;
   }
 
-  async function insertDocument({ userId, file, extractedInfo }) {
+  async function insertDocument({ userId, file, extractedInfo, storagePath = null, status = 'ready', ingestionError = null }) {
     const row = {
       user_id: userId,
       file_name: file.name,
@@ -184,6 +187,9 @@ export function createDocChatRepository(client = supabase) {
       file_size: file.size,
       extracted_info: extractedInfo,
       token_estimate: estimateTokens(extractedInfo),
+      storage_path: storagePath,
+      ingestion_status: status,
+      ingestion_error: ingestionError,
       created_at: new Date().toISOString(),
     };
     let { data, error } = await client
@@ -191,10 +197,10 @@ export function createDocChatRepository(client = supabase) {
       .insert(row)
       .select('id')
       .single();
-    if (error && /token_estimate/i.test(error.message || '')) {
-      // Phase B migration not run yet: retry without the new column.
-      const { token_estimate, ...legacy } = row;
-      void token_estimate;
+    if (error && /token_estimate|storage_path|ingestion/i.test(error.message || '')) {
+      // Phase B/C migration not run yet: retry without new columns.
+      const { token_estimate, storage_path, ingestion_status, ingestion_error, ...legacy } = row;
+      void token_estimate; void storage_path; void ingestion_status; void ingestion_error;
       ({ data, error } = await client
         .from('file_uploads')
         .insert(legacy)
@@ -244,7 +250,46 @@ export function createDocChatRepository(client = supabase) {
     }
   }
 
-  async function deleteDocument(userId, fileId) {
+  // Originals go to the private 'documents' bucket under the owner
+  // folder. Graceful null when the bucket/migration is not set up:
+  // extracted-text ingestion still works exactly as before.
+  async function uploadOriginal(userId, file) {
+    if (!client.storage) return null;
+    const safe = file.name.replace(/[^A-Za-z0-9._-]+/g, '_').slice(-100);
+    const path = `${userId}/${crypto.randomUUID()}-${safe}`;
+    const { error } = await client.storage.from('documents')
+      .upload(path, file, { contentType: file.type || undefined, upsert: false });
+    return error ? null : path;
+  }
+
+  async function downloadOriginal(storagePath) {
+    const { data, error } = await client.storage.from('documents').download(storagePath);
+    if (error) throw error;
+    return data;
+  }
+
+  async function updateDocumentIngestion(fileId, { extractedInfo, status, error = null, pageCount = null }) {
+    const patch = { ingestion_status: status, ingestion_error: error };
+    if (extractedInfo !== undefined) {
+      patch.extracted_info = extractedInfo;
+      patch.token_estimate = estimateTokens(extractedInfo);
+    }
+    if (pageCount) patch.page_count = pageCount;
+    let { error: updateError } = await client.from('file_uploads').update(patch).eq('id', fileId);
+    if (updateError && /ingestion|page_count|token_estimate/i.test(updateError.message || '')) {
+      const legacy = extractedInfo !== undefined ? { extracted_info: extractedInfo } : {};
+      if (Object.keys(legacy).length)
+        ({ error: updateError } = await client.from('file_uploads').update(legacy).eq('id', fileId));
+      else return;
+    }
+    if (updateError) throw updateError;
+  }
+
+  async function deleteDocument(userId, fileId, storagePath = null) {
+    if (storagePath && client.storage) {
+      const { error: storageError } = await client.storage.from('documents').remove([storagePath]);
+      if (storageError) throw storageError;
+    }
     const { error } = await client
       .from('file_uploads')
       .delete()
@@ -260,6 +305,9 @@ export function createDocChatRepository(client = supabase) {
     loadChat,
     deleteChat,
     insertDocument,
+    uploadOriginal,
+    downloadOriginal,
+    updateDocumentIngestion,
     deleteDocument,
     blankSavedCitations,
   };

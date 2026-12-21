@@ -16,6 +16,7 @@ export function sanitizeCitations(citations) {
       chunkIndex: Number.isInteger(c.chunkIndex ?? c.chunk_index)
         ? (c.chunkIndex ?? c.chunk_index)
         : 0,
+      ...(Number.isInteger(c.pageNumber ?? c.page_number) ? { pageNumber: c.pageNumber ?? c.page_number } : {}),
       content: c.content.slice(0, MAX_CITATION_CHARS),
       similarity:
         typeof c.similarity === 'number' && Number.isFinite(c.similarity)

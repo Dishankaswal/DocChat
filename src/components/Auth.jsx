@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { authRepository } from '../data/authRepository';
 import PrivacyNotice from './PrivacyNotice';
+import Turnstile, { TURNSTILE_SITE_KEY } from './Turnstile';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -103,6 +104,7 @@ function Auth() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState({ text: '', type: '' });
   const [resendCooldown, setResendCooldown] = useState(0);
+  const [captchaToken, setCaptchaToken] = useState('');
 
   const clearError = (field) => {
     setErrors((prev) => {
@@ -139,12 +141,16 @@ function Auth() {
       return;
     }
 
+    if (TURNSTILE_SITE_KEY && !captchaToken) {
+      setMessage({ text: 'Please complete the CAPTCHA verification.', type: 'error' });
+      return;
+    }
     setLoading(true);
     setMessage({ text: '', type: '' });
 
     try {
       if (mode === 'forgot') {
-        const { error } = await authRepository.requestPasswordReset(email.trim());
+        const { error } = await authRepository.requestPasswordReset(email.trim(), captchaToken);
         if (error) throw error;
         setMessage({
           text: 'If an account exists for that email, a password reset link is on its way.',
@@ -154,6 +160,7 @@ function Auth() {
         const { error } = await authRepository.signIn({
           email: email.trim(),
           password,
+          captchaToken,
         });
         if (error) throw error;
         setMessage({ text: 'Login successful!', type: 'success' });
@@ -163,6 +170,7 @@ function Auth() {
           password,
           firstName: firstName.trim(),
           lastName: lastName.trim(),
+          captchaToken,
         });
         if (error) throw error;
         setMessage({
@@ -185,7 +193,7 @@ function Auth() {
     }
     setLoading(true);
     try {
-      const { error } = await authRepository.resendVerification(email.trim());
+      const { error } = await authRepository.resendVerification(email.trim(), captchaToken);
       if (error) throw error;
       setMessage({
         text: 'Verification email resent. Check your inbox (and spam).',
@@ -314,6 +322,7 @@ function Auth() {
           </div>
         )}
 
+        <Turnstile onToken={setCaptchaToken} />
         <button className="auth-button" type="submit" disabled={loading}>
           {loading ? (
             <>

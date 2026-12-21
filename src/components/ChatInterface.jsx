@@ -65,6 +65,7 @@ function ChatInterface({ userId, onLogout, userEmail }) {
         onIndexFile={chat.indexFile}
         onDeleteFile={chat.deleteFile}
         onUploadFile={chat.uploadFile}
+        onRetryFile={chat.retryFile}
         onLogout={onLogout}
       />
 
