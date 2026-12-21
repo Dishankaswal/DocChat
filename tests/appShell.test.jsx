@@ -8,6 +8,7 @@ import Sidebar from '../src/components/chat/Sidebar.jsx';
 import {
   DocumentsPanel,
   HelpPanel,
+  NewChatPanel,
   SettingsPanel,
 } from '../src/components/chat/AppPanels.jsx';
 
@@ -58,7 +59,7 @@ describe('signed in app shell', () => {
     const props = sidebarProps();
     render(<Sidebar {...props} />);
 
-    for (const label of ['Chats', 'Documents', 'Help', 'Settings']) {
+    for (const label of ['Home', 'Documents', 'Help', 'Settings']) {
       fireEvent.click(screen.getByRole('button', { name: new RegExp(label) }));
     }
     expect(props.onNavigate.mock.calls.map(([view]) => view)).toEqual([
@@ -178,7 +179,7 @@ describe('user display name', () => {
     const { rerender } = render(<Sidebar {...sidebarProps()} />);
     expect(screen.getByText('Dishank Aswal')).toBeTruthy();
     expect(screen.queryByText(/@example\.com/)).toBeNull();
-    expect(document.querySelector('.sidebar-avatar').textContent).toBe('D');
+    expect(document.querySelector('.sidebar-avatar').textContent).toBe('DA');
     rerender(<SettingsPanel userDisplayName="Dishank Aswal" theme="light" onToggleTheme={vi.fn()} onLogout={vi.fn()} />);
     expect(screen.getByText('Dishank Aswal')).toBeTruthy();
     expect(screen.queryByText(/@example\.com/)).toBeNull();
@@ -241,5 +242,56 @@ describe('document viewer', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /Open source/ }));
     expect(onOpenCitation).toHaveBeenCalledWith(expect.objectContaining({ documentId: 'f9', pageNumber: 3 }));
+  });
+});
+
+describe('documents section', () => {
+  const panelProps = (overrides = {}) => ({
+    files: [], selectedFiles: [], indexedIds: [], indexingId: null, uploadProgress: '',
+    wouldExceedLimit: () => false, onToggleFile: vi.fn(), onIndexFile: vi.fn(),
+    onDeleteFile: vi.fn(), onUploadFile: vi.fn(), onRetryFile: vi.fn(), onOpenChat: vi.fn(),
+    ...overrides,
+  });
+
+  it('shows the white card empty state and uploads dropped files', () => {
+    const props = panelProps();
+    const { container } = render(<DocumentsPanel {...props} />);
+    expect(screen.getByRole('heading', { name: 'Documents' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Add your first document' })).toBeTruthy();
+    expect(screen.getByText('PDF')).toBeTruthy();
+    expect(screen.getByText(/Or drag and drop a file here/)).toBeTruthy();
+    const dropped = new File(['hello'], 'notes.txt', { type: 'text/plain' });
+    fireEvent.drop(container.querySelector('.documents-card'), {
+      dataTransfer: { files: [dropped] },
+    });
+    expect(props.onUploadFile).toHaveBeenCalledWith(dropped);
+  });
+
+  it('lists document cards in the white panel when files exist', () => {
+    render(<DocumentsPanel {...panelProps({ files: [file] })} />);
+    expect(screen.getByText('lease.pdf')).toBeTruthy();
+    expect(screen.queryByText('Add your first document')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Chat with selected documents' })).toBeTruthy();
+  });
+
+  it('glass new chat panel sends prompts and typed questions', () => {
+    const onSendPrompt = vi.fn();
+    render(<NewChatPanel hasDocuments={false} loading={false} onSendPrompt={onSendPrompt} onOpenChat={vi.fn()} />);
+    expect(screen.getByRole('heading', { name: 'New chat' })).toBeTruthy();
+    expect(screen.getByText('Ready when you are.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /What is this document about/ }));
+    expect(onSendPrompt).toHaveBeenCalledWith('What is this document about?');
+    fireEvent.change(screen.getByLabelText('Ask about your documents'), { target: { value: 'When does it end?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send question' }));
+    expect(onSendPrompt).toHaveBeenCalledWith('When does it end?');
+  });
+
+  it('uses ocean backdrop with glass sidebar and white documents card', () => {
+    const css = readFileSync('src/index.css', 'utf8');
+    expect(css).toContain('.fullscreen-chat.documents-mode');
+    expect(css).toContain('.documents-mode .chat-sidebar');
+    expect(css).toContain('.documents-card {');
+    expect(css).toContain('.documents-chat-panel {');
+    expect(css).toContain('@media (max-width: 860px)');
   });
 });

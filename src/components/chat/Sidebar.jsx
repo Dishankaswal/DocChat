@@ -42,9 +42,10 @@ function Sidebar({
         </button>
         <nav className="sidebar-nav" aria-label="App">
           {[
-            ['home', NAV_ICONS.home, 'Chats'],
+            ['home', NAV_ICONS.home, 'Home'],
             ['documents', NAV_ICONS.documents, 'Documents'],
             ['help', NAV_ICONS.help, 'Help'],
+            ['settings', NAV_ICONS.settings, 'Settings'],
           ].map(([key, icon, label]) => (
             <button
               key={key}
@@ -251,20 +252,12 @@ function Sidebar({
       <div className="sidebar-footer">
         <button
           type="button"
-          className={`sidebar-settings-link ${view === 'settings' ? 'active' : ''}`}
-          aria-current={view === 'settings' ? 'page' : undefined}
-          onClick={() => onNavigate('settings')}
-        >
-          <span className="sidebar-nav-icon" aria-hidden="true">{NAV_ICONS.settings}</span> Settings
-        </button>
-        <button
-          type="button"
           className="sidebar-account"
           onClick={() => onNavigate('settings')}
           aria-label="Open settings"
         >
           <span className="sidebar-avatar" aria-hidden="true">
-            {(userDisplayName || 'D').slice(0, 1).toUpperCase()}
+            {(userDisplayName || 'DocChat').split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}
           </span>
           <span className="sidebar-account-text">
             <span className="user-name-sidebar">{userDisplayName}</span>
