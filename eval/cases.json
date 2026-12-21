@@ -1,0 +1,23 @@
+{
+  "documents": [
+    {
+      "id": "lease",
+      "file_name": "sample-lease-agreement.txt",
+      "extracted_info": "Rent is AUD 650 per week, payable fortnightly in advance. The bond is AUD 2,600.\n\nPets are allowed only with prior written approval from the landlord. Smoking is not permitted inside.\n\nUrgent repairs such as a burst pipe must be reported immediately by phone. Non-urgent maintenance requests are made in writing.\n\nEither party may end the lease with at least 30 days written notice. Breaking the lease early may incur a fee of four weeks rent."
+    },
+    {
+      "id": "policy",
+      "file_name": "workplace-policy.txt",
+      "extracted_info": "Employees receive 20 days of annual leave per year, accruing monthly.\n\nRemote work is available two days per week with manager approval.\n\nExpense claims over AUD 500 require finance approval before purchase."
+    }
+  ],
+  "cases": [
+    { "question": "How much rent is payable each week?", "expectDocument": "lease", "expectContains": "650" },
+    { "question": "Are pets allowed in the property?", "expectDocument": "lease", "expectContains": "written approval" },
+    { "question": "How do I report a burst pipe urgent repair?", "expectDocument": "lease", "expectContains": "immediately by phone" },
+    { "question": "What notice is needed to end the lease?", "expectDocument": "lease", "expectContains": "30 days" },
+    { "question": "How many days of annual leave do employees get?", "expectDocument": "policy", "expectContains": "20 days" },
+    { "question": "Can I work remotely two days a week?", "expectDocument": "policy", "expectContains": "Remote work" },
+    { "question": "What expense amount needs finance approval?", "expectDocument": "policy", "expectContains": "500" }
+  ]
+}

@@ -20,6 +20,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run lint
       - run: npm test
+      - run: npm run eval:rag
       - run: npm run build
         env:
           # Dummy values only: the build must not need real credentials.
