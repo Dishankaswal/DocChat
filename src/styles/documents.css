@@ -1,42 +1,49 @@
 /* Phase 2: My Documents. Semantic tokens only; palette lives in
    design-system.css. Flat workspace, no outer card. */
-/* The legacy documents workspace was a two-column grid
-   (minmax(0, 1.55fr) minmax(300px, 1fr)) for the old card + chat panel,
-   which confined this page to roughly 60% of the workspace. The table
-   page is a single column: reset the grid so it spans the full main
-   area, and keep this element as the one scroll container. */
+/* Fixed-viewport layout: the shell already provides 100dvh and the
+   topbar, so this workspace takes the remaining height as a flex
+   column and never scrolls itself on desktop. Only the document
+   table region scrolls; heading, statistics, toolbar, selection
+   footer and dropzone stay visible. (The legacy two-column grid
+   that confined the page to ~60% width is reset by this too.) */
 .proposed-layout .documents-workspace {
-  display: block;
+  display: flex;
+  flex-direction: column;
   flex: 1;
   width: 100%;
   min-width: 0;
   min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: hidden;
   padding: 0;
   background: var(--background);
 }
-.documents-page { width: 100%; min-height: 100%; background: var(--background); color: var(--foreground); }
+.documents-page {
+  flex: 1; min-height: 0; width: 100%;
+  display: flex; flex-direction: column;
+  background: var(--background); color: var(--foreground);
+}
 .documents-page-inner {
   width: 100%;
   max-width: 1200px;
   margin: 0 auto;
-  padding: 32px;
+  flex: 1;
+  min-height: 0;
+  padding: 20px 32px;
   display: flex;
   flex-direction: column;
   text-align: left;
 }
 .documents-page-inner > * { width: 100%; min-width: 0; }
-.documents-page-header { margin-bottom: 24px; }
-.documents-stats { margin-bottom: 24px; }
-.documents-toolbar { margin-bottom: 16px; }
-.documents-error, .documents-progress { margin-bottom: 16px; }
-.documents-table-wrap { margin-bottom: 16px; }
-.documents-selection-bar { margin-bottom: 24px; }
+.documents-page-header { margin-bottom: 16px; }
+.documents-stats { margin-bottom: 16px; }
+.documents-toolbar { margin-bottom: 12px; }
+.documents-error, .documents-progress { margin-bottom: 12px; }
+.documents-table-wrap { margin-bottom: 10px; }
+.documents-selection-bar { margin-bottom: 16px; }
 .documents-page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .documents-page-header .documents-primary-btn { flex: none; }
-.documents-page-header h1 { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; }
-.documents-page-header p { margin: 6px 0 0; font-size: 14px; color: var(--text-secondary); }
+.documents-page-header h1 { margin: 0; font-size: 28px; line-height: 1.15; font-weight: 600; letter-spacing: -0.01em; }
+.documents-page-header p { margin: 4px 0 0; font-size: 14px; color: var(--text-secondary); }
 .documents-primary-btn, .documents-chat-selected {
   min-height: 38px; padding: 0 14px; display: inline-flex; align-items: center; gap: 8px;
   border: 1px solid var(--primary); border-radius: 7px; background: var(--primary);
@@ -47,7 +54,8 @@
 .documents-primary-btn svg, .documents-chat-selected svg { width: 17px; height: 17px; }
 .documents-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .documents-stat {
-  padding: 16px; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 10px;
+  min-height: 72px; box-sizing: border-box;
+  padding: 12px 16px; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 10px;
   border: 1px solid var(--border); border-radius: 8px; background: var(--background);
 }
 .documents-stat svg { width: 18px; height: 18px; color: var(--icon); grid-row: span 2; }
@@ -76,15 +84,24 @@
   color: var(--foreground); padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer;
 }
 .documents-progress { margin-top: 0; color: var(--text-secondary); font-size: 14px; }
-.documents-table-wrap { border: 1px solid var(--border); border-radius: 8px; overflow: visible; background: var(--background); }
+.documents-table-wrap {
+  flex: 1 1 auto; min-height: 0;
+  overflow-y: auto; overflow-x: hidden;
+  border: 1px solid var(--border); border-radius: 8px; background: var(--background);
+}
+.documents-page-header, .documents-stats, .documents-toolbar,
+.documents-error, .documents-progress, .documents-selection-bar,
+.documents-dropzone { flex: none; }
 .documents-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 14px; }
 .documents-table th {
-  height: 40px; padding: 0 12px; text-align: left; font-size: 12.5px; font-weight: 500;
-  color: var(--muted-foreground); border-bottom: 1px solid var(--border); background: var(--sidebar);
+  position: sticky; top: 0; z-index: 5;
+  height: 38px; padding: 0 12px; text-align: left; font-size: 12.5px; font-weight: 500;
+  color: var(--muted-foreground); background: var(--sidebar);
+  box-shadow: inset 0 -1px 0 var(--border);
 }
 .documents-table th:first-child { border-top-left-radius: 8px; }
 .documents-table th:last-child { border-top-right-radius: 8px; }
-.documents-table td { height: 60px; padding: 8px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.documents-table td { height: 54px; padding: 6px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
 .documents-table tbody tr:last-child td { border-bottom: 0; }
 .documents-table tbody tr { transition: background-color 160ms ease; }
 .documents-table tbody tr:hover { background: var(--sidebar-hover); }
@@ -117,7 +134,9 @@
 .doc-icon-btn:hover, .doc-icon-btn[aria-expanded='true'] { background: var(--sidebar-hover); color: var(--foreground); }
 .doc-icon-btn svg { width: 18px; height: 18px; }
 .doc-menu {
-  position: absolute; right: 0; top: calc(100% + 4px); z-index: 70; width: 220px; padding: 6px;
+  /* Portalled to body with fixed coordinates so the scrolling table
+     container can never clip it. */
+  position: fixed; z-index: 200; width: 220px; padding: 6px;
   border: 1px solid var(--border); border-radius: 8px; background: var(--dropdown); color: var(--foreground);
   box-shadow: 0 10px 28px color-mix(in srgb, var(--foreground) 14%, transparent);
 }
@@ -131,13 +150,13 @@
 .doc-menu button svg { width: 16px; height: 16px; color: var(--icon); flex: none; }
 .doc-menu button.destructive, .doc-menu button.destructive svg { color: var(--destructive); }
 .doc-menu hr { border: 0; border-top: 1px solid var(--border); margin: 5px 4px; }
-.documents-empty-state { padding: 40px 16px; text-align: center; }
+.documents-empty-state { padding: 28px 16px; text-align: center; }
 .documents-empty-state h2 { margin: 0 0 6px; font-size: 17px; font-weight: 600; }
 .documents-empty-state p { margin: 0 0 14px; color: var(--text-secondary); font-size: 14px; }
 .doc-skeleton-row span { display: block; width: 90px; height: 14px; border-radius: 4px; background: var(--sidebar-accent); animation: doc-pulse 1.2s ease-in-out infinite; }
 .doc-skeleton-row span.wide { width: min(320px, 70%); }
 @keyframes doc-pulse { 50% { opacity: 0.45; } }
-.documents-selection-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--text-secondary); }
+.documents-selection-bar { min-height: 36px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--text-secondary); }
 .documents-chat-selected:disabled { background: var(--sidebar-accent); border-color: var(--border); color: var(--muted-foreground); cursor: default; }
 .documents-dropzone {
   /* Legacy rule capped this at min(460px, 100%); span the content width. */
@@ -145,13 +164,13 @@
   max-width: none;
   margin: 0;
   box-sizing: border-box;
-  min-height: 120px; padding: 20px 16px; display: grid; justify-items: center; align-content: center; gap: 4px;
+  min-height: 96px; padding: 12px 16px; display: grid; justify-items: center; align-content: center; gap: 4px;
   border: 1px dashed var(--border); border-radius: 8px; background: var(--background);
   color: var(--text-secondary); text-align: center; cursor: pointer; transition: background-color 180ms ease, border-color 180ms ease;
 }
 .documents-dropzone:hover { background: var(--sidebar-hover); }
 .documents-dropzone.dragging { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 7%, var(--background)); color: var(--foreground); }
-.documents-dropzone svg { width: 26px; height: 26px; color: var(--icon); margin-bottom: 4px; }
+.documents-dropzone svg { width: 24px; height: 24px; color: var(--icon); margin-bottom: 2px; }
 .documents-dropzone strong { color: var(--foreground); font-size: 15px; font-weight: 500; }
 .documents-dropzone span { font-size: 14px; }
 .documents-dropzone small { font-size: 12px; color: var(--muted-foreground); }
@@ -173,7 +192,21 @@
 .doc-dialog .doc-delete-confirm { background: var(--destructive-solid); border-color: var(--destructive-solid); color: #FFFFFF; }
 .documents-page :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-@media (max-width: 1100px) { .documents-page-inner { padding: 24px; } }
+@media (max-width: 1100px) { .documents-page-inner { padding: 20px 24px; } }
+@media (min-height: 900px) {
+  .documents-page-inner { padding: 24px 32px; }
+  .documents-page-header { margin-bottom: 20px; }
+  .documents-dropzone { min-height: 112px; }
+}
+/* Small or short viewports: natural page scrolling instead of
+   clipping controls to enforce the fixed layout. */
+@media (max-width: 768px), (max-height: 640px) {
+  .proposed-layout .documents-workspace { display: block; overflow-y: auto; overflow-x: hidden; padding: 0; }
+  .documents-page { display: block; min-height: 100%; }
+  .documents-page-inner { flex: none; min-height: 100%; }
+  .documents-table-wrap { flex: none; overflow: visible; }
+  .documents-table th { position: static; }
+}
 @media (max-width: 768px) {
   .documents-page-inner { padding: 16px; }
   .documents-page-header { flex-wrap: wrap; }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ACCEPTED_FILE_TYPES, formatBytes } from '../../utils/fileValidation';
 
 const paths = {
@@ -57,11 +58,13 @@ export default function DocumentsPage({
   const [filter, setFilter] = useState('all');
   const [dragging, setDragging] = useState(false);
   const [menuId, setMenuId] = useState(null);
+  const [menuPos, setMenuPos] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const dragDepth = useRef(0);
   const selectAllRef = useRef(null);
   const menuRef = useRef(null);
+  const menuPanelRef = useRef(null);
   const statuses = useMemo(() => new Map(files.map((f) => [f.id, documentStatus(f, indexedIds, indexingId)])), [files, indexedIds, indexingId]);
   const indexedCount = files.filter((f) => statuses.get(f.id) === 'indexed').length;
   const visible = files.filter((file) => {
@@ -77,12 +80,35 @@ export default function DocumentsPage({
   useEffect(() => { if (selectAllRef.current) selectAllRef.current.indeterminate = visibleSelected > 0 && !allVisibleSelected; }, [visibleSelected, allVisibleSelected]);
   useEffect(() => {
     if (!menuId) return undefined;
-    const close = (e) => { if (!menuRef.current?.contains(e.target)) setMenuId(null); };
+    const close = (e) => {
+      if (!menuRef.current?.contains(e.target) && !menuPanelRef.current?.contains(e.target)) setMenuId(null);
+    };
     const key = (e) => { if (e.key === 'Escape') setMenuId(null); };
+    const dismiss = () => setMenuId(null);
     document.addEventListener('pointerdown', close);
     document.addEventListener('keydown', key);
-    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', key); };
+    // The menu is portalled with fixed coordinates; scrolling the
+    // table or resizing would detach it from its row, so close it.
+    document.addEventListener('scroll', dismiss, true);
+    window.addEventListener('resize', dismiss);
+    return () => {
+      document.removeEventListener('pointerdown', close);
+      document.removeEventListener('keydown', key);
+      document.removeEventListener('scroll', dismiss, true);
+      window.removeEventListener('resize', dismiss);
+    };
   }, [menuId]);
+  const toggleMenu = (file, event) => {
+    if (menuId === file.id) { setMenuId(null); return; }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const menuHeight = 248;
+    const flipUp = rect.bottom + menuHeight > window.innerHeight && rect.top > menuHeight;
+    setMenuPos({
+      left: Math.max(8, Math.min(rect.right - 220, window.innerWidth - 228)),
+      ...(flipUp ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }),
+    });
+    setMenuId(file.id);
+  };
   const uploadMany = async (list) => { for (const file of Array.from(list || [])) await onUploadFile(file); };
   const toggleAll = () => {
     if (allVisibleSelected) onSelectFiles(selectedFiles.filter((id) => !visible.some((f) => f.id === id)));
@@ -150,11 +176,11 @@ export default function DocumentsPage({
                     <td><Status status={status} /></td>
                     <td className="doc-actions-cell">
                       <div className="doc-menu-wrap" ref={menuId === file.id ? menuRef : null}>
-                        <button type="button" className="doc-icon-btn" aria-label={`Actions for ${file.file_name}`} aria-haspopup="menu" aria-expanded={menuId === file.id} onClick={() => setMenuId(menuId === file.id ? null : file.id)}>
+                        <button type="button" className="doc-icon-btn" aria-label={`Actions for ${file.file_name}`} aria-haspopup="menu" aria-expanded={menuId === file.id} onClick={(e) => toggleMenu(file, e)}>
                           <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="12" cy="5" r="1.7" /><circle cx="12" cy="12" r="1.7" /><circle cx="12" cy="19" r="1.7" /></svg>
                         </button>
-                        {menuId === file.id && (
-                          <div className="doc-menu" role="menu" aria-label={`Document actions for ${file.file_name}`}>
+                        {menuId === file.id && menuPos && createPortal(
+                          <div className="doc-menu" ref={menuPanelRef} style={menuPos} role="menu" aria-label={`Document actions for ${file.file_name}`}>
                             {onPreviewFile && <button role="menuitem" onClick={() => { setMenuId(null); onPreviewFile(file); }}><Icon name="eye" />Preview document</button>}
                             <button role="menuitem" onClick={() => { setMenuId(null); onChatWithSelected([file.id]); }}><Icon name="chat" />Chat with document</button>
                             {onAddToKnowledge && !selected && <button role="menuitem" onClick={() => { setMenuId(null); onAddToKnowledge(file.id); }}><Icon name="library" />Add to Knowledge</button>}
@@ -165,8 +191,7 @@ export default function DocumentsPage({
                             {onDownloadFile && file.storage_path && <button role="menuitem" onClick={() => { setMenuId(null); onDownloadFile(file); }}><Icon name="download" />Download</button>}
                             <hr />
                             <button role="menuitem" className="destructive" onClick={() => { setMenuId(null); setDeleteTarget(file); }}><Icon name="trash" />Delete document</button>
-                          </div>
-                        )}
+                          </div>, document.body)}
                       </div>
                     </td>
                   </tr>
