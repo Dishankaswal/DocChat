@@ -47,14 +47,14 @@ Try the full product in under a minute:
 - 🔑 Password reset, resend verification, and a recovery screen for reset links
 - 🗑️ Deleting a document also blanks citation excerpts copied into saved chats
 - 🔒 In-app privacy notice explaining the browser → Netlify → Gemini / Supabase data flow
-- ⌨️ Keyboard shortcuts (Ctrl/Cmd+K new chat, Ctrl/Cmd+/ focus, Ctrl/Cmd+Shift+L theme) and light/dark themes
+- ⌨️ Keyboard shortcuts (Ctrl/Cmd+K new chat, Ctrl/Cmd+/ focus)
 - 📚 Multi-document context selection with removable document chips
 - ✨ Sample prompts, copy answer and regenerate
 - ⚡ Streaming AI responses
 - 📊 Estimated document token usage tracking
 - 🕒 Persistent chat history
 - 🎨 Rich Markdown rendering
-- 🌙 Light/dark chat themes
+- 🌊 Ocean glass workspace design
 - 🛡️ Server-built prompts: the browser sends a question + document ids, never a prompt
 - 🚦 Durable per-user daily AI quota and usage accounting in Postgres
 - 🧱 CSP/security headers; model-emitted images are never fetched

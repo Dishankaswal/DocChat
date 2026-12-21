@@ -1,5 +1,4 @@
 .landing{--ink:#17141f;--muted:#5d5870;--surface:#fff;--alt:#f5f3ff;--line:#e4def5;--violet:#6547d7;background:var(--surface);color:var(--ink);min-height:100dvh;overflow-x:clip}
-html[data-theme='dark'] .landing{--ink:#f4f1ff;--muted:#bdb5d6;--surface:#17141f;--alt:#201a30;--line:#342b4d}
 .landing-skip{position:absolute;left:-9999px}.landing-skip:focus{left:1rem;top:1rem;z-index:20;background:#fff;color:#111;padding:.6rem 1rem;border-radius:.5rem}
 .landing-nav{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:2rem;padding:.85rem clamp(1rem,4vw,3rem);background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
 .landing-brand{color:var(--ink);font-weight:800;font-size:1.25rem;text-decoration:none;margin-right:auto}
