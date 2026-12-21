@@ -1373,3 +1373,126 @@
 @media (prefers-reduced-motion: reduce) {
   .proposed-layout .document-selector .spin { animation: none; }
 }
+
+/* Assistant response theme compatibility. Legacy dark-workspace rules
+   (.fullscreen-chat.docsgpt-layout ... #ececec/#ffffff, and a filled
+   message-actions svg) outrank the plain .proposed-layout rules on
+   specificity, leaving assistant text near-white on the light
+   background. These rules match that specificity and read only
+   semantic tokens, so existing messages recolour immediately when
+   data-theme switches, with no refresh. */
+.fullscreen-chat.proposed-layout .messages-list .chat-message,
+.fullscreen-chat.proposed-layout .messages-list .chat-message.assistant {
+  color: var(--foreground);
+  opacity: 1;
+}
+.fullscreen-chat.proposed-layout .chat-message.assistant .message-text {
+  background: transparent;
+  color: var(--foreground);
+  opacity: 1;
+  text-shadow: none;
+}
+.fullscreen-chat.proposed-layout .chat-message.assistant .message-text p,
+.fullscreen-chat.proposed-layout .chat-message.assistant .message-text li,
+.fullscreen-chat.proposed-layout .chat-message.assistant .message-text em,
+.fullscreen-chat.proposed-layout .chat-message.assistant .message-text td {
+  color: inherit;
+  opacity: 1;
+}
+.fullscreen-chat.proposed-layout .chat-message.assistant .message-text strong,
+.fullscreen-chat.proposed-layout .chat-message.assistant .message-text h1,
+.fullscreen-chat.proposed-layout .chat-message.assistant .message-text h2,
+.fullscreen-chat.proposed-layout .chat-message.assistant .message-text h3,
+.fullscreen-chat.proposed-layout .chat-message.assistant .message-text h4,
+.fullscreen-chat.proposed-layout .chat-message.assistant .message-text h5,
+.fullscreen-chat.proposed-layout .chat-message.assistant .message-text h6 {
+  color: var(--foreground);
+}
+.fullscreen-chat.proposed-layout .chat-message.assistant .message-text a {
+  color: var(--link);
+}
+.fullscreen-chat.proposed-layout .chat-message.assistant .message-text a:hover {
+  color: var(--primary-hover);
+}
+.fullscreen-chat.proposed-layout .chat-message.assistant .message-text blockquote {
+  border-left-color: var(--border);
+  color: var(--text-secondary);
+}
+.fullscreen-chat.proposed-layout .chat-message.assistant .message-text th {
+  background: var(--sidebar);
+  color: var(--foreground);
+  border-bottom-color: var(--border);
+}
+.fullscreen-chat.proposed-layout .chat-message.assistant .message-text td {
+  border-bottom-color: var(--border);
+}
+.fullscreen-chat.proposed-layout .chat-message.assistant .markdown-table-wrap {
+  border-color: var(--border);
+}
+.fullscreen-chat.proposed-layout .chat-message.assistant .inline-code {
+  background: var(--sidebar-hover);
+  color: var(--foreground);
+}
+.fullscreen-chat.proposed-layout .chat-message.assistant .code-block-pre {
+  background: var(--code-background);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+.fullscreen-chat.proposed-layout .chat-message.assistant .code-language {
+  color: var(--muted-foreground);
+}
+.fullscreen-chat.proposed-layout .chat-message.assistant .code-token-keyword { color: var(--code-keyword); }
+.fullscreen-chat.proposed-layout .chat-message.assistant .code-token-string { color: var(--code-string); }
+.fullscreen-chat.proposed-layout .chat-message.assistant .code-token-number { color: var(--code-number); }
+.fullscreen-chat.proposed-layout .chat-message.assistant .code-token-comment { color: var(--code-comment); }
+.fullscreen-chat.proposed-layout .chat-message.assistant .retrieval-status,
+.fullscreen-chat.proposed-layout .chat-message.assistant .retrieval-status summary,
+.fullscreen-chat.proposed-layout .chat-message.assistant .retrieval-pending,
+.fullscreen-chat.proposed-layout .chat-message.assistant .citation-item,
+.fullscreen-chat.proposed-layout .chat-message.assistant .citation-item summary,
+.fullscreen-chat.proposed-layout .chat-message.assistant .citation-score {
+  color: var(--muted-foreground);
+  opacity: 1;
+}
+.fullscreen-chat.proposed-layout .chat-message.assistant .retrieval-status summary:hover,
+.fullscreen-chat.proposed-layout .chat-message.assistant .citation-item summary:hover {
+  color: var(--foreground);
+}
+.fullscreen-chat.proposed-layout .chat-message.assistant .status-check {
+  border-color: var(--icon);
+  color: var(--muted-foreground);
+}
+.fullscreen-chat.proposed-layout .chat-message.assistant .status-spinner {
+  border-color: var(--border);
+  border-top-color: var(--icon);
+}
+.fullscreen-chat.proposed-layout .chat-message.assistant .typing-dots span {
+  background: var(--muted-foreground);
+}
+.fullscreen-chat.proposed-layout .chat-message.assistant .citation-chip {
+  background: var(--sidebar);
+  border-color: var(--border);
+  color: var(--text-secondary);
+}
+.fullscreen-chat.proposed-layout .chat-message.assistant .citation-chip:hover {
+  background: var(--sidebar-hover);
+  color: var(--foreground);
+}
+.fullscreen-chat.proposed-layout .chat-message.assistant .message-actions button {
+  background: transparent;
+  color: var(--icon);
+  opacity: 1;
+}
+.fullscreen-chat.proposed-layout .chat-message.assistant .message-actions button:hover {
+  background: var(--sidebar-hover);
+  color: var(--foreground);
+}
+.fullscreen-chat.proposed-layout .chat-message.assistant .message-actions button.copied,
+.fullscreen-chat.proposed-layout .chat-message.assistant .message-actions button.copied:hover {
+  color: var(--success);
+}
+/* Lucide outline icons: legacy .docsgpt-layout filled these svgs. */
+.fullscreen-chat.proposed-layout .chat-message.assistant .message-actions svg {
+  fill: none;
+  stroke: currentColor;
+}
