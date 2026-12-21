@@ -2452,3 +2452,41 @@ html[data-theme='dark'] .input-wrapper { background: #162836; border-color: rgba
 @media (max-width: 768px) {
   .input-wrapper { border-radius: 24px; }
 }
+
+/* Compact composer: one-line pill that grows only for multiline text. */
+.chat-input-area { padding: 0.65rem 1rem 1rem; }
+.input-wrapper {
+  align-items: center;
+  min-height: 52px;
+  padding: 0.45rem 0.55rem 0.45rem 1.1rem;
+  border-radius: 999px;
+  gap: 0.6rem;
+}
+.input-wrapper textarea {
+  height: auto;
+  min-height: 24px;
+  max-height: 128px;
+  padding: 0.3rem 0;
+  line-height: 1.45;
+  overflow-y: hidden;
+}
+.input-wrapper .send-btn {
+  width: 38px;
+  height: 38px;
+  flex: 0 0 38px;
+  align-self: center;
+  border-radius: 50%;
+  padding: 0;
+  line-height: 1;
+}
+.input-wrapper .stop-btn { display: grid; place-items: center; }
+.stop-icon {
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  background: currentColor;
+}
+@media (max-width: 768px) {
+  .input-wrapper { min-height: 50px; border-radius: 26px; }
+}
