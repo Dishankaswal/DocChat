@@ -99,9 +99,11 @@ describe('isRagNotConfigured', () => {
   it('detects missing table/function errors', () => {
     expect(isRagNotConfigured({ code: '42P01' })).toBe(true);
     expect(isRagNotConfigured({ code: 'PGRST202' })).toBe(true);
+    // Message-only matches are not trusted: duplicate-key/RLS errors
+    // also mention the table and must surface as real errors.
     expect(
       isRagNotConfigured({ message: 'relation "document_chunks" does not exist' })
-    ).toBe(true);
+    ).toBe(false);
     expect(isRagNotConfigured({ code: '23505', message: 'duplicate' })).toBe(false);
     expect(isRagNotConfigured(null)).toBe(false);
   });

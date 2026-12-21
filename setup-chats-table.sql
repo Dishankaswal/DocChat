@@ -13,6 +13,8 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   chat_id UUID NOT NULL REFERENCES chats(id) ON DELETE CASCADE,
   role TEXT NOT NULL CHECK (role IN ('user', 'assistant')),
   content TEXT NOT NULL,
+  citations JSONB NOT NULL DEFAULT '[]'::jsonb,
+  sequence INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
@@ -66,6 +68,21 @@ CREATE POLICY "Users can insert messages to their chats"
     SELECT 1 FROM chats WHERE chats.id = chat_messages.chat_id AND chats.user_id = auth.uid()
   ));
 
+CREATE POLICY "Users can update messages in their chats"
+  ON chat_messages FOR UPDATE
+  USING (EXISTS (
+    SELECT 1 FROM chats WHERE chats.id = chat_messages.chat_id AND chats.user_id = auth.uid()
+  ))
+  WITH CHECK (EXISTS (
+    SELECT 1 FROM chats WHERE chats.id = chat_messages.chat_id AND chats.user_id = auth.uid()
+  ));
+
+CREATE POLICY "Users can delete messages from their chats"
+  ON chat_messages FOR DELETE
+  USING (EXISTS (
+    SELECT 1 FROM chats WHERE chats.id = chat_messages.chat_id AND chats.user_id = auth.uid()
+  ));
+
 -- Chat files policies
 CREATE POLICY "Users can view their chat files"
   ON chat_files FOR SELECT
@@ -75,9 +92,14 @@ CREATE POLICY "Users can view their chat files"
 
 CREATE POLICY "Users can insert their chat files"
   ON chat_files FOR INSERT
-  WITH CHECK (EXISTS (
-    SELECT 1 FROM chats WHERE chats.id = chat_files.chat_id AND chats.user_id = auth.uid()
-  ));
+  WITH CHECK (
+    EXISTS (
+      SELECT 1 FROM chats WHERE chats.id = chat_files.chat_id AND chats.user_id = auth.uid()
+    )
+    AND EXISTS (
+      SELECT 1 FROM file_uploads WHERE file_uploads.id = chat_files.file_id AND file_uploads.user_id = auth.uid()
+    )
+  );
 
 CREATE POLICY "Users can delete their chat files"
   ON chat_files FOR DELETE

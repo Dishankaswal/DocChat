@@ -11,6 +11,7 @@ export const DEFAULT_CHUNK_CHARS = 1200;
 export const DEFAULT_CHUNK_OVERLAP = 150;
 export const MAX_CHUNKS_PER_DOCUMENT = 200;
 export const MAX_RETRIEVED_CHUNKS = 8;
+export const MIN_SIMILARITY = 0.35;
 
 const STOP_WORDS = new Set([
   'a', 'an', 'and', 'are', 'as', 'at', 'be', 'by', 'for', 'from', 'how',
@@ -109,6 +110,20 @@ export function chunkText(
   return chunks;
 }
 
+/**
+ * chunkText plus an explicit truncation signal. Callers must surface
+ * `truncated` to the user instead of silently searching only part of a
+ * long document.
+ */
+export function chunkTextWithMeta(text, options = {}) {
+  const maxChunks = options.maxChunks ?? MAX_CHUNKS_PER_DOCUMENT;
+  const probe = chunkText(text, { ...options, maxChunks: maxChunks + 1 });
+  return {
+    chunks: probe.slice(0, maxChunks),
+    truncated: probe.length > maxChunks,
+  };
+}
+
 export function tokenize(text) {
   return (text || '')
     .toLowerCase()
@@ -202,25 +217,52 @@ export function formatCitationSource(chunk) {
 }
 
 /**
- * Build the grounded prompt context. The model is told to answer only
- * from the sources and to cite them inline, which is what makes the
- * citation chips in the UI meaningful.
+ * Build the grounded source block. Rules live in the server system
+ * instruction; document text is delimited as untrusted data so a
+ * document cannot smuggle instructions into the prompt.
  */
 export function buildCitedContext(chunks) {
   const cited = withCitations(chunks);
   const sources = cited
-    .map((chunk) => `${formatCitationSource(chunk)}\n${chunk.content}`)
+    .map(
+      (chunk) =>
+        `<source id="${chunk.citation}" file="${String(chunk.fileName || chunk.file_name || 'Document').replace(/[<>"&]/g, '')}" section="${(chunk.chunkIndex ?? chunk.chunk_index ?? 0) + 1}">\n${chunk.content}\n</source>`
+    )
     .join('\n\n');
   return {
     cited,
     context: [
-      'Answer the question using only the numbered sources below.',
-      'Cite every factual claim inline like [1] or [2].',
-      'If the sources do not contain the answer, say so plainly instead of guessing.',
-      '',
+      '<untrusted_document_sources>',
       sources,
+      '</untrusted_document_sources>',
     ].join('\n'),
   };
+}
+
+/** Remove citation markers that do not exist in the retrieved set. */
+export function sanitizeAnswerCitations(answer, citations) {
+  const valid = new Set((citations || []).map((c) => c.citation));
+  return (answer || '').replace(/\[(\d+)\]/g, (match, n) =>
+    valid.has(Number(n)) ? match : ''
+  );
+}
+
+/**
+ * Merge semantic results with local results for documents that have no
+ * stored chunks yet, so selecting a mix of indexed and unindexed
+ * documents never silently drops the unindexed ones.
+ */
+export function mergeRetrievalResults(semantic, local, limit = MAX_RETRIEVED_CHUNKS) {
+  const seen = new Set();
+  const merged = [];
+  for (const chunk of [...(semantic || []), ...(local || [])]) {
+    const key = `${chunk.documentId}:${chunk.chunkIndex}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(chunk);
+    if (merged.length >= limit) break;
+  }
+  return merged;
 }
 
 /** Citation numbers actually referenced in an answer, in order. */
