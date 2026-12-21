@@ -315,6 +315,40 @@ function MessageList({
     return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
   }, []);
 
+  // Visible-message anchor: opening/closing/resizing the source
+  // viewer changes the conversation width, so text rewraps and the
+  // same numeric scrollTop points at different content (native
+  // overflow anchoring is disabled for streaming control). Record
+  // the first visible message and its offset from the viewport top
+  // on scroll, then restore that offset after width changes and
+  // Sources expansion instead of jumping.
+  const visibleAnchorRef = useRef(null);
+  const captureVisibleAnchor = useCallback(() => {
+    const scroller = getScroller();
+    const list = listRef.current;
+    if (!scroller || !list) return;
+    const scrollerTop = scroller.getBoundingClientRect().top;
+    const elements = list.querySelectorAll('.chat-message');
+    for (const element of elements) {
+      const rect = element.getBoundingClientRect();
+      if (rect.bottom > scrollerTop + 1) {
+        visibleAnchorRef.current = { element, offset: rect.top - scrollerTop };
+        return;
+      }
+    }
+    visibleAnchorRef.current = null;
+  }, [getScroller]);
+
+  const restoreVisibleAnchor = useCallback(() => {
+    const scroller = getScroller();
+    const anchor = visibleAnchorRef.current;
+    if (!scroller || !anchor?.element?.isConnected) return;
+    const scrollerTop = scroller.getBoundingClientRect().top;
+    const delta =
+      anchor.element.getBoundingClientRect().top - scrollerTop - anchor.offset;
+    if (Math.abs(delta) > 0.5) scroller.scrollTop += delta;
+  }, [getScroller]);
+
   const scrollToLatest = useCallback(() => {
     const scroller = getScroller();
     if (!scroller) return;
@@ -342,6 +376,7 @@ function MessageList({
       }
     };
     const onScroll = () => {
+      captureVisibleAnchor();
       const distance = distanceToBottom(scroller);
       if (distance <= BOTTOM_THRESHOLD) {
         if (modeRef.current === 'detached') modeRef.current = 'following';
@@ -363,7 +398,48 @@ function MessageList({
       scroller.removeEventListener('keydown', onKey);
       scroller.removeEventListener('scroll', onScroll);
     };
-  }, [getScroller, distanceToBottom, messages.length]);
+  }, [getScroller, distanceToBottom, captureVisibleAnchor, messages.length]);
+
+  // Width changes (source viewer open/close/switch/resize, window
+  // resize) rewrap the conversation; restore the visible anchor
+  // instead of keeping a now-meaningless numeric scrollTop. A
+  // reader following the tail stays at the tail. Expanding a
+  // Sources section above the anchor shifts it the same way.
+  useEffect(() => {
+    const scroller = getScroller();
+    const list = listRef.current;
+    if (!scroller || !list || messages.length === 0) return undefined;
+    captureVisibleAnchor();
+    let lastWidth = scroller.clientWidth;
+    let observer = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(() => {
+        const width = scroller.clientWidth;
+        if (width === lastWidth) return;
+        lastWidth = width;
+        if (modeRef.current === 'following') {
+          scroller.scrollTop = scroller.scrollHeight;
+          captureVisibleAnchor();
+        } else {
+          restoreVisibleAnchor();
+        }
+      });
+      observer.observe(scroller);
+    }
+    const onToggle = () => {
+      requestAnimationFrame(() => restoreVisibleAnchor());
+    };
+    list.addEventListener('toggle', onToggle, true);
+    return () => {
+      observer?.disconnect();
+      list.removeEventListener('toggle', onToggle, true);
+    };
+  }, [
+    getScroller,
+    captureVisibleAnchor,
+    restoreVisibleAnchor,
+    messages.length,
+  ]);
 
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -404,6 +480,8 @@ function MessageList({
         if (spacerRef.current) spacerRef.current.style.minHeight = '24px';
         setShowLatest(false);
         scroller.scrollTop = scroller.scrollHeight;
+        visibleAnchorRef.current = null;
+        captureVisibleAnchor();
       } else if (submitted || regenerated) {
         // One smooth anchor per submission, never per token. The
         // reserved space below lets the question reach the top and
@@ -478,7 +556,7 @@ function MessageList({
       lastUserId: latestUserId,
       lastLength: last?.content?.length || 0,
     };
-  }, [messages, loading, latestUserIndex, last, getScroller, distanceToBottom]);
+  }, [messages, loading, latestUserIndex, last, getScroller, distanceToBottom, captureVisibleAnchor]);
 
   if (messages.length === 0) {
     return (
