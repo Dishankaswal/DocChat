@@ -50,6 +50,7 @@
   --citation-accent: #2563EB;
   --viewer-background: #FAFAFA;
   --excerpt-surface: #FFFFFF;
+  --info-surface: #F0F0F2;
   --link: #2563EB;
   --tooltip-background: #18181B;
   --tooltip-foreground: #FFFFFF;
@@ -89,6 +90,7 @@
   --citation-accent: #93C5FD;
   --viewer-background: #151515;
   --excerpt-surface: #0D0D0D;
+  --info-surface: #202020;
   --link: #93C5FD;
   --tooltip-background: #EEEEEE;
   --tooltip-foreground: #18181B;

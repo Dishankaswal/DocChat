@@ -1750,33 +1750,131 @@
   background: var(--excerpt-surface);
   color: var(--foreground);
 }
+/* Legacy excerpt CSS made every <strong> display:block, so inline
+   bold words and the punctuation after them landed on separate
+   lines. Inline emphasis stays inline in the excerpt body; only
+   the excerpt header label is sized separately. */
 .proposed-layout .document-viewer-excerpt strong {
+  display: inline;
+  margin: 0;
   color: var(--foreground);
+  font-size: inherit;
+  font-weight: 600;
+}
+.proposed-layout .document-viewer-excerpt-head strong {
   font-size: 13px;
 }
 .proposed-layout .document-viewer-excerpt-body {
   font-size: 14px;
+  font-weight: 400;
   line-height: 1.6;
   color: var(--foreground);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+.proposed-layout .document-viewer-excerpt-body > :first-child {
+  margin-top: 0;
+}
+.proposed-layout .document-viewer-excerpt-body > :last-child {
+  margin-bottom: 0;
+}
+.proposed-layout .document-viewer-excerpt-body p {
+  margin: 0 0 10px;
+  font-weight: 400;
+}
+.proposed-layout .document-viewer-excerpt-body strong,
+.proposed-layout .document-viewer-excerpt-body em,
+.proposed-layout .document-viewer-excerpt-body span,
+.proposed-layout .document-viewer-excerpt-body code.inline-code {
+  display: inline;
+}
+.proposed-layout .document-viewer-excerpt-body em {
+  font-style: italic;
+}
+.proposed-layout .document-viewer-excerpt-body h1 {
+  font-size: 18px;
+}
+.proposed-layout .document-viewer-excerpt-body h2 {
+  font-size: 16px;
+}
+.proposed-layout .document-viewer-excerpt-body h3,
+.proposed-layout .document-viewer-excerpt-body h4,
+.proposed-layout .document-viewer-excerpt-body h5,
+.proposed-layout .document-viewer-excerpt-body h6 {
+  font-size: 15px;
 }
 .proposed-layout .document-viewer-excerpt-body h1,
 .proposed-layout .document-viewer-excerpt-body h2,
 .proposed-layout .document-viewer-excerpt-body h3,
-.proposed-layout .document-viewer-excerpt-body h4 {
+.proposed-layout .document-viewer-excerpt-body h4,
+.proposed-layout .document-viewer-excerpt-body h5,
+.proposed-layout .document-viewer-excerpt-body h6 {
   color: var(--foreground);
-  margin: 0.6em 0 0.35em;
+  font-weight: 600;
+  line-height: 1.4;
+  margin: 16px 0 8px;
+}
+.proposed-layout .document-viewer-excerpt-body ul,
+.proposed-layout .document-viewer-excerpt-body ol {
+  margin: 0 0 10px;
+  padding-left: 22px;
+}
+.proposed-layout .document-viewer-excerpt-body ul {
+  list-style: disc;
+}
+.proposed-layout .document-viewer-excerpt-body ol {
+  list-style: decimal;
+}
+.proposed-layout .document-viewer-excerpt-body li {
+  margin: 0 0 7px;
+  font-weight: 400;
+}
+.proposed-layout .document-viewer-excerpt-body li > p {
+  margin: 0;
+}
+.proposed-layout .document-viewer-excerpt-body li > ul,
+.proposed-layout .document-viewer-excerpt-body li > ol {
+  margin: 7px 0 0;
+}
+.proposed-layout .document-viewer-excerpt-body li::marker {
+  color: var(--muted-foreground);
+}
+.proposed-layout .document-viewer-excerpt-body blockquote {
+  margin: 0 0 10px;
+  padding-left: 12px;
+  border-left: 3px solid var(--border);
+  color: var(--text-secondary);
+}
+.proposed-layout .document-viewer-excerpt-body code.inline-code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--info-surface);
+  color: var(--foreground);
+  font-size: 0.92em;
+}
+.proposed-layout .document-viewer-excerpt-body .code-block {
+  margin: 0 0 10px;
 }
 .proposed-layout .document-viewer-excerpt-body a {
   color: var(--link);
 }
+.proposed-layout .document-viewer-excerpt-body mark {
+  background: var(--citation-bg);
+  color: var(--foreground);
+}
 .proposed-layout .document-viewer-excerpt-body table {
   border-collapse: collapse;
+  font-size: 13px;
 }
 .proposed-layout .document-viewer-excerpt-body th,
 .proposed-layout .document-viewer-excerpt-body td {
   border: 1px solid var(--border);
   padding: 4px 8px;
+  text-align: left;
+  font-weight: 400;
+}
+.proposed-layout .document-viewer-excerpt-body th {
+  background: var(--info-surface);
+  font-weight: 600;
 }
 .proposed-layout .document-viewer-partial {
   margin: 10px 0 0;

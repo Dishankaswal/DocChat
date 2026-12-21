@@ -57,21 +57,128 @@ export const safeMarkdownComponents = {
   ),
 };
 
+function isReliableHeadingTitle(title) {
+  const words = title.trim().split(/\s+/).filter(Boolean);
+  if (!words.length || words.length > 7 || title.trim().length > 60) return false;
+  if (/[.,;:!?]/.test(title)) return false;
+  // A real flattened heading title is short and title-like. A long
+  // run of sentence words before the first ** is body text that the
+  // heading marker ran into; treating it as a heading made whole
+  // paragraphs render bold and pushed the bold word onto its own
+  // line. Only split when the boundary is unambiguous.
+  const connectors = new Set(['and', 'or', 'of', 'the', 'a', 'an', 'in', 'on', 'for', 'to', 'with']);
+  return words.every(
+    (word) => connectors.has(word.toLowerCase()) || /^[A-Z0-9]/.test(word)
+  );
+}
+
+function restoreHeadingSegment(segment) {
+  const match = /^(#{1,6})\s+([\s\S]+)$/.exec(segment.trim());
+  if (!match) return segment;
+  const [, marker, rest] = match;
+  const boundary = /\s+(\*\*|[-*]\s+(?=[A-Z*])|\d{1,2}\.\s+(?=[A-Z0-9]))/.exec(rest);
+  if (boundary) {
+    const title = rest.slice(0, boundary.index);
+    if (isReliableHeadingTitle(title)) {
+      return `${marker} ${title.trim()}\n\n${rest.slice(boundary.index).trim()}`;
+    }
+    // Boundary cannot be identified reliably: readable plain-text
+    // fallback. Keep every source word, drop only the marker that
+    // would otherwise turn the paragraph into a heading.
+    return rest.trim();
+  }
+  // No bold/list boundary. A short title-like segment is a heading;
+  // a longer segment is heading text flattened into body copy.
+  if (isReliableHeadingTitle(rest)) return `${marker} ${rest.trim()}`;
+  return rest.trim();
+}
+
+function restoreNumberedList(segment) {
+  const items = [];
+  const pattern = /(^|\s)(\d{1,2})\.\s+(?=[A-Z0-9])/g;
+  let match;
+  while ((match = pattern.exec(segment)) !== null) {
+    items.push({ number: Number(match[2]), index: match.index + match[1].length });
+  }
+  const sequential =
+    items.length >= 2 && items.every((item, i) => item.number === i + 1);
+  if (!sequential) return segment;
+  let result = '';
+  let last = 0;
+  items.forEach((item, i) => {
+    result += segment.slice(last, item.index).trimEnd();
+    result += i === 0 && result ? '\n\n' : result ? '\n' : '';
+    last = item.index;
+  });
+  return result + segment.slice(last);
+}
+
+function restoreBulletList(segment) {
+  const items = [];
+  const pattern = /(^|\s+)-\s+(?=\*\*|[A-Z])/g;
+  let match;
+  while ((match = pattern.exec(segment)) !== null) {
+    items.push(match.index + match[0].indexOf('-'));
+  }
+  if (items.length < 2) return segment;
+  let result = '';
+  let last = 0;
+  items.forEach((index, i) => {
+    result += segment.slice(last, index).trimEnd();
+    result += i === 0 && result ? '\n\n' : result ? '\n' : '';
+    last = index;
+  });
+  return result + segment.slice(last);
+}
+
+function removeUnpairedBoldMarkers(segment) {
+  // A chunk can start or end mid-emphasis, leaving one literal **.
+  // Remove only the unclosed marker; paired emphasis is untouched.
+  const markers = [];
+  let index = segment.indexOf('**');
+  while (index !== -1) {
+    markers.push(index);
+    index = segment.indexOf('**', index + 2);
+  }
+  if (markers.length % 2 === 0) return segment;
+  const unpaired = markers[markers.length - 1];
+  return segment.slice(0, unpaired) + segment.slice(unpaired + 2);
+}
+
 /**
  * Older indexed chunks had their line breaks flattened during
  * chunking, so a Markdown excerpt can arrive as one line containing
- * raw ### and ** marks. Restore only structural breaks that are
- * unambiguous (before headings, and after a heading title that runs
- * into bold text or a list) without rewriting the source words.
- * Text that already has line structure is returned unchanged.
+ * raw ### and ** marks. Restore only structural breaks whose
+ * boundaries are unambiguous, without rewriting the source words.
+ * Where a heading boundary cannot be identified reliably, fall
+ * back to a readable paragraph containing the same words.
+ * Text that already has line structure is trusted, apart from
+ * rejoining punctuation that extraction stranded on its own line.
  */
 export function restoreFlattenedMarkdown(text) {
   const value = String(text || '');
-  if (!value.includes('#') && !value.includes('**')) return value;
-  if ((value.match(/\n/g) || []).length >= 2) return value;
-  return value
-    .replace(/\s+(#{1,6}\s+)/g, '\n\n$1')
-    .replace(/(#{1,6}\s+[^#*\n]{2,80}?)\s+(\*\*)/g, '$1\n\n$2')
-    .replace(/(#{1,6}\s+[^#*\n]{2,80}?)\s+([-*]\s+[A-Z])/g, '$1\n\n$2')
+  if ((value.match(/\n/g) || []).length >= 2) {
+    return value.replace(/\n[ \t]*([.,;:!?%)\]])/g, '$1');
+  }
+  if (!value.includes('#') && !value.includes('**') && !/\s1\.\s/.test(value)) {
+    return value;
+  }
+  const withHeadings = value.replace(/\s+(#{1,6}\s+(?=[A-Z0-9]))/g, '\n\n$1');
+  return withHeadings
+    .split(/\n{2,}/)
+    .map((segment) => {
+      const restored = segment.trim().startsWith('#')
+        ? restoreHeadingSegment(segment)
+        : segment.trim();
+      return restored
+        .split(/\n{2,}/)
+        .map((part) =>
+          part.trim().startsWith('#')
+            ? part
+            : removeUnpairedBoldMarkers(restoreBulletList(restoreNumberedList(part)))
+        )
+        .join('\n\n');
+    })
+    .join('\n\n')
     .trim();
 }
