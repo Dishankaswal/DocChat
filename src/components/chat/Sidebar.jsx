@@ -1,8 +1,6 @@
 import { ACCEPTED_FILE_TYPES } from '../../utils/fileValidation';
 import { fileTokenEstimate } from '../../data/docchatRepository';
 import { GEMINI_TOKEN_LIMIT } from '../../hooks/useDocChat';
-import PrivacyNotice from '../PrivacyNotice';
-import { authRepository } from '../../data/authRepository';
 
 function Sidebar({
   open,
@@ -16,6 +14,8 @@ function Sidebar({
   indexingId,
   uploadProgress,
   userEmail,
+  view,
+  onNavigate,
   onNewChat,
   onLoadChat,
   onDeleteChat,
@@ -24,13 +24,31 @@ function Sidebar({
   onDeleteFile,
   onUploadFile,
   onRetryFile,
-  onLogout,
 }) {
   const tokenPercent = Math.min((selectedTokens / GEMINI_TOKEN_LIMIT) * 100, 100);
   return (
     <div className={`chat-sidebar ${open ? 'open' : 'closed'}`}>
       <div className="sidebar-header">
-        <button className="new-chat-btn" onClick={onNewChat}>
+        <div className="sidebar-brand">DocChat</div>
+        <nav className="sidebar-nav" aria-label="App">
+          {[
+            ['home', '⌂', 'Home'],
+            ['documents', '▤', 'Documents'],
+            ['help', '?', 'Help'],
+            ['settings', '⚙', 'Settings'],
+          ].map(([key, icon, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={view === key ? 'active' : ''}
+              aria-current={view === key ? 'page' : undefined}
+              onClick={() => onNavigate(key)}
+            >
+              <span aria-hidden="true">{icon}</span> {label}
+            </button>
+          ))}
+        </nav>
+        <button className="new-chat-btn" onClick={() => { onNewChat(); onNavigate('home'); }}>
           <span>+</span> New chat
         </button>
       </div>
@@ -46,7 +64,7 @@ function Sidebar({
                 <div
                   key={chat.id}
                   className={`sidebar-chat-item ${currentChatId === chat.id ? 'active' : ''}`}
-                  onClick={() => onLoadChat(chat.id)}
+                  onClick={() => { onLoadChat(chat.id); onNavigate('home'); }}
                 >
                   <div className="sidebar-chat-info">
                     <div className="sidebar-chat-title">{chat.title}</div>
@@ -225,31 +243,17 @@ function Sidebar({
       </div>
 
       <div className="sidebar-footer">
-        <PrivacyNotice className="privacy-notice-sidebar" />
-        <div className="user-info-sidebar">
-          <div className="user-email-sidebar">{userEmail}</div>
-          <button className="logout-btn-sidebar" onClick={onLogout}>
-            Logout
-          </button>
-          <button
-            className="logout-btn-sidebar"
-            onClick={async () => {
-              const typed = prompt('Delete your account and all documents/chats permanently? Type DELETE to confirm.');
-              if (typed !== 'DELETE') return;
-              const password = prompt('Re-enter your password to confirm account deletion.');
-              if (!password) return;
-              try {
-                await authRepository.deleteAccount(password);
-                alert('Your account has been deleted.');
-                onLogout();
-              } catch (error) {
-                alert(error.message);
-              }
-            }}
-          >
-            Delete account
-          </button>
-        </div>
+        <button
+          type="button"
+          className="sidebar-account"
+          onClick={() => onNavigate('settings')}
+          aria-label="Open settings"
+        >
+          <span className="sidebar-avatar" aria-hidden="true">
+            {(userEmail || 'D').slice(0, 1).toUpperCase()}
+          </span>
+          <span className="user-email-sidebar">{userEmail}</span>
+        </button>
       </div>
     </div>
   );

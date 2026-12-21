@@ -6,10 +6,12 @@ import { GEMINI_TOKEN_LIMIT, useDocChat } from '../hooks/useDocChat';
 import Sidebar from './chat/Sidebar';
 import MessageList from './chat/MessageList';
 import Composer from './chat/Composer';
+import { DocumentsPanel, HelpPanel, SettingsPanel } from './chat/AppPanels';
 
 function ChatInterface({ userId, onLogout, userEmail, onReady }) {
   const chat = useDocChat(userId);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [view, setView] = useState('home');
   const [theme, setTheme] = useState(initialTheme);
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
@@ -62,6 +64,8 @@ function ChatInterface({ userId, onLogout, userEmail, onReady }) {
         indexingId={chat.indexingId}
         uploadProgress={chat.uploadProgress}
         userEmail={userEmail}
+        view={view}
+        onNavigate={(next) => { setView(next); if (window.innerWidth <= 768) setSidebarOpen(false); }}
         onNewChat={chat.newChat}
         onLoadChat={chat.loadChat}
         onDeleteChat={chat.deleteChat}
@@ -70,7 +74,6 @@ function ChatInterface({ userId, onLogout, userEmail, onReady }) {
         onDeleteFile={chat.deleteFile}
         onUploadFile={chat.uploadFile}
         onRetryFile={chat.retryFile}
-        onLogout={onLogout}
       />
 
       <div className="chat-main-area">
@@ -131,6 +134,41 @@ function ChatInterface({ userId, onLogout, userEmail, onReady }) {
           )}
         </div>
 
+        {view === 'documents' ? (
+          <div className="chat-messages-area app-panel-scroll">
+            <DocumentsPanel
+              files={chat.files}
+              selectedFiles={chat.selectedFiles}
+              indexedIds={chat.indexedIds}
+              indexingId={chat.indexingId}
+              uploadProgress={chat.uploadProgress}
+              wouldExceedLimit={chat.wouldExceedLimit}
+              onToggleFile={chat.toggleFileSelection}
+              onIndexFile={chat.indexFile}
+              onDeleteFile={chat.deleteFile}
+              onUploadFile={chat.uploadFile}
+              onRetryFile={chat.retryFile}
+              onOpenChat={() => setView('home')}
+            />
+          </div>
+        ) : view === 'help' ? (
+          <div className="chat-messages-area app-panel-scroll">
+            <HelpPanel
+              onOpenChat={() => setView('home')}
+              onOpenDocuments={() => setView('documents')}
+            />
+          </div>
+        ) : view === 'settings' ? (
+          <div className="chat-messages-area app-panel-scroll">
+            <SettingsPanel
+              userEmail={userEmail}
+              theme={theme}
+              onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              onLogout={onLogout}
+            />
+          </div>
+        ) : (
+          <>
         <div className="chat-messages-area">
           <MessageList
             messages={chat.messages}
@@ -158,6 +196,8 @@ function ChatInterface({ userId, onLogout, userEmail, onReady }) {
             chat.sendMessage(question, { regenerate })
           }
         />
+          </>
+        )}
       </div>
     </div>
   );
