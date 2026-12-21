@@ -1,7 +1,6 @@
 import { useRef, useState } from 'react';
 import { ACCEPTED_FILE_TYPES } from '../../utils/fileValidation';
 import { fileTokenEstimate } from '../../data/docchatRepository';
-import { authRepository } from '../../data/authRepository';
 
 const UploadIcon = () => (
   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -346,50 +345,3 @@ export function HelpPanel({ onOpenChat, onOpenDocuments }) {
   );
 }
 
-export function SettingsPanel({ userDisplayName, onLogout }) {
-  const deleteAccount = async () => {
-    const typed = prompt(
-      'Delete your account and all documents and chats permanently? Type DELETE to confirm.'
-    );
-    if (typed !== 'DELETE') return;
-    const password = prompt('Re-enter your password to confirm account deletion.');
-    if (!password) return;
-    try {
-      await authRepository.deleteAccount(password);
-      alert('Your account has been deleted.');
-      onLogout();
-    } catch (error) {
-      alert(error.message);
-    }
-  };
-
-  return (
-    <section className="app-panel" aria-labelledby="settings-heading">
-      <div className="app-panel-header">
-        <div>
-          <p className="app-panel-eyebrow">Account</p>
-          <h1 id="settings-heading">Settings</h1>
-          <p>Manage your account.</p>
-        </div>
-      </div>
-      <div className="settings-list">
-        <article className="app-card settings-row">
-          <div>
-            <h2>Signed in as</h2>
-            <p>{userDisplayName}</p>
-          </div>
-          <button type="button" onClick={onLogout}>Logout</button>
-        </article>
-        <article className="app-card settings-row danger-card">
-          <div>
-            <h2>Delete account</h2>
-            <p>Permanently remove your account, documents and chats.</p>
-          </div>
-          <button type="button" className="danger-btn" onClick={deleteAccount}>
-            Delete account
-          </button>
-        </article>
-      </div>
-    </section>
-  );
-}

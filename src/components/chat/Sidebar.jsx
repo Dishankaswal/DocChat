@@ -5,7 +5,7 @@
 // dependency is added. All colours come from semantic theme tokens.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { GEMINI_TOKEN_LIMIT } from '../../hooks/useDocChat';
-import { resolvedTheme, setThemePreference, storedThemePreference } from '../../utils/theme';
+import { THEME_CHANGE_EVENT, resolvedTheme, setThemePreference, storedThemePreference } from '../../utils/theme';
 
 const iconProps = {
   viewBox: '0 0 24 24',
@@ -123,9 +123,16 @@ function Sidebar({
 
   useEffect(() => {
     const media = window.matchMedia?.('(prefers-color-scheme: dark)');
-    const sync = () => setResolved(resolvedTheme());
+    const sync = () => {
+      setTheme(storedThemePreference());
+      setResolved(resolvedTheme());
+    };
     media?.addEventListener?.('change', sync);
-    return () => media?.removeEventListener?.('change', sync);
+    window.addEventListener(THEME_CHANGE_EVENT, sync);
+    return () => {
+      media?.removeEventListener?.('change', sync);
+      window.removeEventListener(THEME_CHANGE_EVENT, sync);
+    };
   }, []);
 
   const chooseTheme = (value) => {
@@ -255,7 +262,7 @@ function Sidebar({
                 {group.chats.map((chat) => (
                   <div
                     key={chat.id}
-                    className={`sidebar-chat-item${currentChatId === chat.id ? ' active' : ''}`}
+                    className={`sidebar-chat-item${view === 'home' && currentChatId === chat.id ? ' active' : ''}`}
                   >
                     {renamingId === chat.id ? (
                       <form
@@ -277,7 +284,7 @@ function Sidebar({
                       <button
                         type="button"
                         className="sidebar-chat-main"
-                        aria-current={currentChatId === chat.id ? 'page' : undefined}
+                        aria-current={view === 'home' && currentChatId === chat.id ? 'page' : undefined}
                         title={chat.title}
                         onClick={() => { setActiveNav(null); onLoadChat(chat.id); }}
                       >

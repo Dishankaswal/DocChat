@@ -6,11 +6,12 @@ import Sidebar from './chat/Sidebar';
 import MessageList from './chat/MessageList';
 import Composer from './chat/Composer';
 import DocumentViewer from './chat/DocumentViewer';
-import { HelpPanel, SettingsPanel } from './chat/AppPanels';
+import { HelpPanel } from './chat/AppPanels';
+import SettingsPage from './chat/SettingsPage';
 import DocumentsPage from './chat/DocumentsPage';
 import { appViewPath, chatPath } from '../utils/navigation';
 
-function ChatInterface({ userId, onLogout, userDisplayName, onReady, route, onNavigate }) {
+function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail, avatarUrl, onReady, route, onNavigate }) {
   const chat = useDocChat(userId);
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth > 768);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
@@ -373,10 +374,14 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady, route, onNa
             />
           </div>
         ) : view === 'settings' ? (
-          <div className="chat-messages-area app-panel-scroll">
-            <SettingsPanel
+          <div className="settings-scroll">
+            <SettingsPage
               userDisplayName={userDisplayName}
-              onLogout={onLogout}
+              username={username}
+              userEmail={userEmail}
+              avatarUrl={avatarUrl}
+              onSignOut={onLogout}
+              onAccountDeleted={onLogout}
             />
           </div>
         ) : (

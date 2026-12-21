@@ -87,8 +87,9 @@ function App() {
   }, []);
 
   const handleLogout = async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
     navigate('/', { replace: true });
-    await supabase.auth.signOut();
   };
 
   // Route guards, applied once the session check has finished.
@@ -189,6 +190,17 @@ function App() {
           <ChatInterface
             userId={session.user.id}
             userDisplayName={userDisplayName(session.user)}
+            username={
+              session.user.user_metadata?.username ||
+              session.user.user_metadata?.user_name ||
+              session.user.user_metadata?.preferred_username ||
+              session.user.email?.split('@')[0]
+            }
+            userEmail={session.user.email}
+            avatarUrl={
+              session.user.user_metadata?.avatar_url ||
+              session.user.user_metadata?.picture
+            }
             onLogout={handleLogout}
             route={route}
             onNavigate={navigate}
