@@ -25,6 +25,16 @@ describe('landing page', () => {
     expect(onGetStarted).toHaveBeenCalledOnce();
     expect(onDemo).toHaveBeenCalledOnce();
   });
+
+  it('shows six balanced use cases including lawyers and consultants', () => {
+    const { container } = render(<LandingPage onSignIn={vi.fn()} onGetStarted={vi.fn()} onDemo={vi.fn()} />);
+    for (const title of ['Students', 'Leases & contracts', 'Work documents', 'Personal paperwork', 'Lawyers', 'Consultants']) {
+      expect(screen.getByRole('heading', { name: title })).toBeTruthy();
+    }
+    expect(screen.getByText(/Search case files and agreements faster/i)).toBeTruthy();
+    expect(screen.getByText(/Read client reports and proposals quickly/i)).toBeTruthy();
+    expect(container.querySelectorAll('.landing-grid-six .landing-card')).toHaveLength(6);
+  });
 });
 
 describe('landing smooth animations', () => {
