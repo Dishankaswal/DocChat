@@ -7,11 +7,14 @@ import OceanSplash from './components/OceanSplash';
 import ErrorBoundary from './components/ErrorBoundary';
 import { userDisplayName } from './utils/userDisplayName';
 import {
-  clearViewParams,
+  AUTH_PATHS,
+  applyLegacyRedirect,
+  navigate,
+  parseRoute,
   prepareInitialScroll,
-  resetScrollForViewChange,
-  setAuthParam,
-  setDemoParam,
+  safeNext,
+  scrollToHashTarget,
+  subscribeToRoute,
 } from './utils/navigation';
 // Lazy-load the chat UI (incl. Markdown rendering) so the sign-in screen
 // stays small on slow connections and free-tier bandwidth.
@@ -21,26 +24,27 @@ const DemoMode = lazy(() => import('./components/DemoMode'));
 function App() {
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [demo, setDemo] = useState(
-    () => new URLSearchParams(window.location.search).has('demo')
-  );
-  const [authMode, setAuthMode] = useState(() => {
-    const auth = new URLSearchParams(window.location.search).get('auth');
-    return auth === 'login' || auth === 'signup' || auth === 'forgot' ? auth : null;
+  const [route, setRoute] = useState(() => {
+    applyLegacyRedirect();
+    return parseRoute();
   });
   const [showSplash, setShowSplash] = useState(false);
   const [appReady, setAppReady] = useState(false);
   const initialSessionCheckedRef = useRef(false);
   const sessionRef = useRef(null);
-  const authModeRef = useRef(authMode);
+  const routeRef = useRef(route);
   useEffect(() => {
-    authModeRef.current = authMode;
-  }, [authMode]);
-  const [recovering, setRecovering] = useState(
-    () =>
-      window.location.hash.includes('type=recovery') ||
-      new URLSearchParams(window.location.search).get('type') === 'recovery'
-  );
+    routeRef.current = route;
+  }, [route]);
+
+  // Back / forward: re-read the URL and render that page.
+  useEffect(() => subscribeToRoute((next) => {
+    applyLegacyRedirect();
+    setRoute(parseRoute());
+    if (next.name === 'landing') {
+      requestAnimationFrame(() => scrollToHashTarget(window.location.hash));
+    }
+  }), []);
 
   useEffect(() => {
     prepareInitialScroll();
@@ -59,17 +63,17 @@ function App() {
         Boolean(session) &&
         initialSessionCheckedRef.current &&
         !sessionRef.current &&
-        Boolean(authModeRef.current);
+        routeRef.current.name === 'auth';
       sessionRef.current = session;
       setSession(session);
-      if (event === 'PASSWORD_RECOVERY') setRecovering(true);
+      if (event === 'PASSWORD_RECOVERY' && routeRef.current.name !== 'reset') {
+        navigate(`/reset-password${window.location.search}${window.location.hash}`, { replace: true });
+      }
       if (freshSignIn) {
         // The splash is only for a sign in completed in this tab. A
         // restored session on reload emits INITIAL_SESSION and the
         // initial check above also guards against a splash there.
-        clearViewParams();
-        setAuthMode(null);
-        setDemo(false);
+        navigate(safeNext(routeRef.current.params.get('next')) || '/app', { replace: true });
         setAppReady(false);
         setShowSplash(true);
       }
@@ -83,32 +87,27 @@ function App() {
   }, []);
 
   const handleLogout = async () => {
-    clearViewParams();
-    setAuthMode(null);
-    setDemo(false);
+    navigate('/', { replace: true });
     await supabase.auth.signOut();
   };
 
-  const openAuth = (mode) => {
-    // Put the view in the URL so a reload stays on Welcome Back /
-    // Create Account instead of returning to the landing page.
-    setAuthParam(mode);
-    resetScrollForViewChange();
-    setDemo(false);
-    setAuthMode(mode);
-  };
-  const openDemo = () => {
-    setDemoParam();
-    resetScrollForViewChange();
-    setAuthMode(null);
-    setDemo(true);
-  };
-  const backHome = () => {
-    clearViewParams();
-    resetScrollForViewChange();
-    setAuthMode(null);
-    setDemo(false);
-  };
+  // Route guards, applied once the session check has finished.
+  // Redirects replace the current entry so Back never loops.
+  useEffect(() => {
+    if (loading) return;
+    if (route.name === 'not-found') {
+      navigate(session ? '/app' : '/', { replace: true });
+    } else if (!session && route.name === 'app') {
+      const intended = `${route.path}${route.params.toString() ? `?${route.params}` : ''}`;
+      navigate(`/signin?next=${encodeURIComponent(intended)}`, { replace: true });
+    } else if (session && (route.name === 'auth' || route.name === 'demo' || route.name === 'landing')) {
+      navigate(safeNext(route.params.get('next')) || '/app', { replace: true });
+    }
+  }, [loading, session, route]);
+
+  const openAuth = (mode) => navigate(AUTH_PATHS[mode]);
+  const openDemo = () => navigate('/demo');
+  const backHome = () => navigate('/');
 
   if (loading) {
     return (
@@ -120,20 +119,17 @@ function App() {
 
   return (
     <ErrorBoundary>
-      {recovering ? (
+      {route.name === 'reset' ? (
         <div className="auth-container">
           <PasswordRecovery
-            onDone={() => {
-              setRecovering(false);
-              window.history.replaceState(null, '', window.location.pathname);
-            }}
+            onDone={() => navigate('/signin', { replace: true })}
           />
         </div>
-      ) : demo && !session ? (
+      ) : route.name === 'demo' && !session ? (
         <Suspense fallback={<div className="loading-screen"><h1>Loading...</h1></div>}>
           <DemoMode onExit={backHome} />
         </Suspense>
-      ) : !session && !authMode ? (
+      ) : !session && route.name === 'landing' ? (
         <LandingPage
           onSignIn={() => openAuth('login')}
           onGetStarted={() => openAuth('signup')}
@@ -161,7 +157,7 @@ function App() {
               </p>
             </section>
             <div className="auth-shell">
-              <Auth initialMode={authMode} onModeChange={setAuthParam} />
+              <Auth key={route.authMode || 'login'} initialMode={route.authMode || 'login'} onModeChange={(mode) => navigate(AUTH_PATHS[mode])} />
               <button
                 type="button"
                 className="demo-entry-btn"
@@ -194,6 +190,8 @@ function App() {
             userId={session.user.id}
             userDisplayName={userDisplayName(session.user)}
             onLogout={handleLogout}
+            route={route}
+            onNavigate={navigate}
             onReady={() => setAppReady(true)}
           />
           {showSplash && (

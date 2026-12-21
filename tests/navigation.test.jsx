@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  clearLandingHash,
-  clearViewParams,
-  prepareInitialScroll,
-  resetScrollForViewChange,
-  setAuthParam,
-  setDemoParam,
+  appViewPath,
+  applyLegacyRedirect,
+  chatPath,
+  navigate,
+  parseRoute,
+  safeNext,
+  subscribeToRoute,
 } from '../src/utils/navigation.js';
 
 beforeEach(() => {
@@ -14,66 +16,104 @@ beforeEach(() => {
   window.scrollTo = vi.fn();
 });
 
-describe('reload hash handling', () => {
-  it('clears a stale landing hash on initial load and scrolls to top', () => {
-    window.history.replaceState(null, '', '/#how');
-    prepareInitialScroll();
-    expect(window.location.hash).toBe('');
-    expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'auto' });
+describe('route table', () => {
+  it.each([
+    ['/', 'landing'],
+    ['/signin', 'auth'],
+    ['/signup', 'auth'],
+    ['/forgot-password', 'auth'],
+    ['/reset-password', 'reset'],
+    ['/demo', 'demo'],
+    ['/app', 'app'],
+    ['/app/chat/abc-123', 'app'],
+    ['/app/documents', 'app'],
+    ['/app/help', 'app'],
+    ['/app/settings', 'app'],
+    ['/nope', 'not-found'],
+  ])('%s parses as %s', (path, name) => {
+    window.history.replaceState(null, '', path);
+    expect(parseRoute().name).toBe(name);
   });
 
-  it('preserves query params while clearing the hash', () => {
-    window.history.replaceState(null, '', '/?auth=login#how');
-    expect(clearLandingHash()).toBe(true);
-    expect(window.location.search).toBe('?auth=login');
-    expect(window.location.hash).toBe('');
+  it('extracts auth mode, chat id and view', () => {
+    window.history.replaceState(null, '', '/signup');
+    expect(parseRoute().authMode).toBe('signup');
+    window.history.replaceState(null, '', '/app/chat/abc%20123?document=f1&page=2');
+    const route = parseRoute();
+    expect(route.chatId).toBe('abc 123');
+    expect(route.params.get('document')).toBe('f1');
+    window.history.replaceState(null, '', '/app/documents');
+    expect(parseRoute().view).toBe('documents');
   });
 
-  it('leaves recovery hashes untouched', () => {
-    window.history.replaceState(null, '', '/#access_token=x&type=recovery');
-    prepareInitialScroll();
-    expect(window.location.hash).toContain('type=recovery');
-    expect(window.scrollTo).not.toHaveBeenCalled();
-  });
-
-  it('view changes clear hash and scroll to top', () => {
-    window.history.replaceState(null, '', '/#features');
-    resetScrollForViewChange();
-    expect(window.location.hash).toBe('');
-    expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'auto' });
+  it('builds dedicated paths', () => {
+    expect(chatPath(null)).toBe('/app');
+    expect(chatPath('a/b')).toBe('/app/chat/a%2Fb');
+    expect(appViewPath('documents', 'c1')).toBe('/app/documents');
+    expect(appViewPath('home', 'c1')).toBe('/app/chat/c1');
   });
 });
 
-describe('view params survive reload', () => {
-  it('opening sign in sets ?auth=login and drops stale hash/demo', () => {
-    window.history.replaceState(null, '', '/?demo=1#how');
-    setAuthParam('login');
-    expect(window.location.search).toBe('?auth=login');
-    expect(window.location.hash).toBe('');
+describe('history entries', () => {
+  it('internal navigation pushes and back/forward re-reads the URL', async () => {
+    const seen = [];
+    const unsubscribe = subscribeToRoute((route) => seen.push(route.path));
+    navigate('/signin');
+    navigate('/signup');
+    expect(window.location.pathname).toBe('/signup');
+    window.history.back();
+    await vi.waitFor(() => expect(window.location.pathname).toBe('/signin'));
+    window.history.forward();
+    await vi.waitFor(() => expect(window.location.pathname).toBe('/signup'));
+    expect(seen).toContain('/signin');
+    unsubscribe();
   });
 
-  it('opening get started sets ?auth=signup', () => {
-    window.history.replaceState(null, '', '/');
-    setAuthParam('signup');
-    expect(window.location.search).toBe('?auth=signup');
+  it('replace navigation adds no entry and same-path is a no-op', async () => {
+    navigate('/signin');
+    navigate('/app', { replace: true });
+    expect(navigate('/app')).toBe(false);
+    window.history.back();
+    await vi.waitFor(() => expect(window.location.pathname).toBe('/'));
+  });
+});
+
+describe('legacy URLs', () => {
+  it.each([
+    ['/?auth=login', '/signin'],
+    ['/?auth=signup&utm=x', '/signup?utm=x'],
+    ['/?auth=forgot', '/forgot-password'],
+    ['/?demo=1', '/demo'],
+  ])('%s rewrites to %s', (from, to) => {
+    window.history.replaceState(null, '', from);
+    expect(applyLegacyRedirect()).toBe(true);
+    expect(`${window.location.pathname}${window.location.search}`).toBe(to);
   });
 
-  it('demo sets ?demo=1 and clears auth', () => {
-    window.history.replaceState(null, '', '/?auth=login');
-    setDemoParam();
-    expect(window.location.search).toBe('?demo=1');
-  });
-
-  it('back home clears auth and demo but keeps other params', () => {
-    window.history.replaceState(null, '', '/?auth=signup&utm=x');
-    clearViewParams();
-    expect(window.location.search).toBe('?utm=x');
-  });
-
-  it('preserves recovery hash when updating params', () => {
+  it('recovery links land on /reset-password with tokens preserved', () => {
     window.history.replaceState(null, '', '/#access_token=x&type=recovery');
-    setAuthParam('login');
+    applyLegacyRedirect();
+    expect(window.location.pathname).toBe('/reset-password');
     expect(window.location.hash).toContain('type=recovery');
-    expect(window.location.search).toBe('?auth=login');
+  });
+});
+
+describe('protected destination', () => {
+  it('only allows same-site app paths as next', () => {
+    expect(safeNext('/app/documents')).toBe('/app/documents');
+    expect(safeNext('/app/chat/c1')).toBe('/app/chat/c1');
+    expect(safeNext('https://evil.example/app')).toBeNull();
+    expect(safeNext('//evil.example')).toBeNull();
+    expect(safeNext('/signin')).toBeNull();
+    expect(safeNext(null)).toBeNull();
+  });
+});
+
+describe('hosting fallback', () => {
+  it('netlify serves the SPA shell for direct route access', () => {
+    const toml = readFileSync('netlify.toml', 'utf8');
+    expect(toml).toContain('from = "/*"');
+    expect(toml).toContain('to = "/index.html"');
+    expect(toml).toContain('status = 200');
   });
 });

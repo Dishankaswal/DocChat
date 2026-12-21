@@ -32,14 +32,14 @@ function Sidebar({
       <div className="sidebar-panel">
         <div className="sidebar-search-row">
           <div className="sidebar-chat-search"><span aria-hidden="true">⌕</span><input type="search" aria-label="Search chats" placeholder="Search chats" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
-          <button type="button" className="sidebar-new-chat-icon" aria-label="New chat" title="New chat" onClick={() => { onNewChat(); onNavigate('home'); }}>＋</button>
+          <button type="button" className="sidebar-new-chat-icon" aria-label="New chat" title="New chat" onClick={onNewChat}>＋</button>
         </div>
         <button type="button" className={`workspace-row${view === 'documents' ? ' active' : ''}`} onClick={() => onNavigate('documents')} aria-label="Documents" aria-current={view === 'documents' ? 'page' : undefined}>
           <span className="workspace-grip" aria-hidden="true">⠿</span>
           <span className="workspace-name">My documents</span>
           <span className="workspace-actions" aria-hidden="true"><span title="Documents">⇪</span><span title="Documents">⚙</span></span>
         </button>
-        <button className="new-chat-btn" onClick={() => { onNewChat(); onNavigate('home'); }}>
+        <button className="new-chat-btn" onClick={onNewChat}>
           <span>+</span> New chat
         </button>
 
@@ -54,7 +54,7 @@ function Sidebar({
                 <div
                   key={chat.id}
                   className={`sidebar-chat-item ${currentChatId === chat.id ? 'active' : ''}`}
-                  onClick={() => { onLoadChat(chat.id); onNavigate('home'); }}
+                  onClick={() => onLoadChat(chat.id)}
                 >
                   <div className="sidebar-chat-info">
                     <div className="sidebar-chat-title">{chat.title}</div>
