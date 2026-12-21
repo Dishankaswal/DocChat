@@ -126,6 +126,12 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
     setHeaderMenuOpen(false);
     onNavigate?.(appViewPath(next, chat.currentChatId));
   };
+  const settingsTab = route?.params?.get('tab') || 'general';
+  useEffect(() => {
+    if (view === 'settings' && !['general', 'account', 'privacy'].includes(settingsTab)) {
+      onNavigate?.('/app/settings', { replace: true });
+    }
+  }, [view, settingsTab, onNavigate]);
   const [openedCitation, setOpenedCitation] = useState(null);
   // Historical citations stay usable after refresh, conversation
   // switches and selection changes: restore the excerpt from the
@@ -254,7 +260,9 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
         chats={chat.chats}
         currentChatId={chat.currentChatId}
         selectedTokens={chat.selectedTokens}
+        selectedCount={chat.selectedFiles.length}
         userDisplayName={userDisplayName}
+        avatarUrl={avatarUrl}
         view={view}
         onNavigate={(next) => { goView(next); if (window.innerWidth <= 768) setSidebarOpen(false); }}
         onNewChat={() => { goNewChat(); if (window.innerWidth <= 768) setSidebarOpen(false); }}
@@ -263,6 +271,11 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
         onDeleteChat={async (id) => { await chat.deleteChat(id); if (routeChatId === id) onNavigate?.('/app', { replace: true }); }}
         onCollapse={() => setSidebarOpen(false)}
         onExpand={() => setSidebarOpen(true)}
+        onOpenSettingsTab={(tab) => {
+          onNavigate?.(tab === 'general' ? '/app/settings' : `/app/settings?tab=${tab}`);
+          if (window.innerWidth <= 768) setSidebarOpen(false);
+        }}
+        onSignOut={onLogout}
       />
 
       <div
@@ -382,6 +395,10 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
               avatarUrl={avatarUrl}
               onSignOut={onLogout}
               onAccountDeleted={onLogout}
+              settingsTab={settingsTab}
+              onTabChange={(tab) => onNavigate?.(
+                tab === 'general' ? '/app/settings' : `/app/settings?tab=${tab}`
+              )}
             />
           </div>
         ) : (

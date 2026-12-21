@@ -453,8 +453,22 @@ export default function SettingsPage({
   onSignOut,
   onAccountDeleted,
   deleteAccount = (password) => authRepository.deleteAccount(password),
+  settingsTab = 'general',
+  onTabChange,
 }) {
-  const [activeTab, setActiveTab] = useState('general');
+  const tabFromRoute = settingsTab === 'privacy' ? 'data' : settingsTab;
+  const [activeTab, setActiveTab] = useState(
+    TABS.some((tab) => tab.id === tabFromRoute) ? tabFromRoute : 'general'
+  );
+  const [previousRouteTab, setPreviousRouteTab] = useState(tabFromRoute);
+  if (tabFromRoute !== previousRouteTab) {
+    setPreviousRouteTab(tabFromRoute);
+    setActiveTab(TABS.some((tab) => tab.id === tabFromRoute) ? tabFromRoute : 'general');
+  }
+  const selectTab = (id) => {
+    setActiveTab(id);
+    onTabChange?.(id === 'data' ? 'privacy' : id);
+  };
   const tabRefs = useRef([]);
 
   const onTabKeyDown = (event, index) => {
@@ -465,7 +479,7 @@ export default function SettingsPage({
     else if (event.key === 'End') next = TABS.length - 1;
     if (next === null) return;
     event.preventDefault();
-    setActiveTab(TABS[next].id);
+    selectTab(TABS[next].id);
     tabRefs.current[next]?.focus();
   };
 
@@ -488,7 +502,7 @@ export default function SettingsPage({
               aria-controls={`settings-panel-${tab.id}`}
               tabIndex={selected ? 0 : -1}
               className={`settings-tab${selected ? ' active' : ''}`}
-              onClick={() => setActiveTab(tab.id)}
+              onClick={() => selectTab(tab.id)}
               onKeyDown={(event) => onTabKeyDown(event, index)}
             >
               <span className="settings-icon" aria-hidden="true">{tab.icon}</span>

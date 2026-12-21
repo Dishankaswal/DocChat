@@ -3,9 +3,11 @@
 // collapsed state), implemented with plain React because DocChat has
 // no Tailwind/shadcn stack. Icons are Lucide-style inline SVGs so no
 // dependency is added. All colours come from semantic theme tokens.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { GEMINI_TOKEN_LIMIT } from '../../hooks/useDocChat';
-import { THEME_CHANGE_EVENT, resolvedTheme, setThemePreference, storedThemePreference } from '../../utils/theme';
+import { THEME_CHANGE_EVENT, resolvedTheme, setThemePreference } from '../../utils/theme';
+import { documentContextSummary, formatTokenCount } from '../../utils/documentContext';
 
 const iconProps = {
   viewBox: '0 0 24 24',
@@ -30,9 +32,13 @@ const ICONS = {
   trash: <svg {...iconProps}><path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /></svg>,
   sun: <svg {...iconProps} data-icon="sun"><circle cx="12" cy="12" r="4" /><path d="M12 2v2" /><path d="M12 20v2" /><path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" /><path d="M2 12h2" /><path d="M20 12h2" /><path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" /></svg>,
   moon: <svg {...iconProps} data-icon="moon"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>,
-  monitor: <svg {...iconProps}><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg>,
   chevrons: <svg {...iconProps} data-icon="chevrons-up-down"><path d="m7 15 5 5 5-5" /><path d="m7 9 5-5 5 5" /></svg>,
-  check: <svg {...iconProps}><path d="M20 6 9 17l-5-5" /></svg>,
+  userRound: <svg {...iconProps} data-icon="user-round"><circle cx="12" cy="8" r="5" /><path d="M20 21a8 8 0 0 0-16 0" /></svg>,
+  shield: <svg {...iconProps} data-icon="shield"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /></svg>,
+  logOut: <svg {...iconProps} data-icon="log-out"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></svg>,
+  info: <svg {...iconProps} data-icon="info"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></svg>,
+  chevronRight: <svg {...iconProps} data-icon="chevron-right"><path d="m9 18 6-6-6-6" /></svg>,
+  loader: <svg {...iconProps} data-icon="loader-circle" className="account-spinner"><path d="M21 12a9 9 0 1 1-6.219-8.56" /></svg>,
 };
 
 export const CHAT_GROUPS = ['Today', 'Yesterday', 'Previous 7 Days', 'Previous 30 Days', 'Older'];
@@ -62,7 +68,10 @@ function Sidebar({
   chats,
   currentChatId,
   selectedTokens,
+  selectedCount = null,
+  documentTokenLimit = GEMINI_TOKEN_LIMIT,
   userDisplayName,
+  avatarUrl,
   view,
   onNavigate,
   onNewChat,
@@ -71,6 +80,8 @@ function Sidebar({
   onDeleteChat,
   onCollapse,
   onExpand,
+  onOpenSettingsTab,
+  onSignOut,
 }) {
   // Search input is temporary and scoped to the route it was opened
   // on, so it never lingers across navigation.
@@ -84,11 +95,15 @@ function Sidebar({
   const [renamingId, setRenamingId] = useState(null);
   const [renameValue, setRenameValue] = useState('');
   const [accountOpen, setAccountOpen] = useState(false);
-  const [theme, setTheme] = useState(() => storedThemePreference());
+  const [accountPos, setAccountPos] = useState(null);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState('');
   const [resolved, setResolved] = useState(() => resolvedTheme());
   const [activeNav, setActiveNav] = useState(null);
   const searchRef = useRef(null);
   const rootRef = useRef(null);
+  const accountTriggerRef = useRef(null);
+  const accountPopoverRef = useRef(null);
 
   const visibleChats = chats.filter((c) =>
     c.title.toLowerCase().includes(query.trim().toLowerCase())
@@ -97,12 +112,16 @@ function Sidebar({
   const initials = (userDisplayName || 'DocChat')
     .split(/\s+/).filter(Boolean).slice(0, 2)
     .map((part) => part[0]).join('').toUpperCase();
+  const context = documentContextSummary(selectedTokens, documentTokenLimit, selectedCount);
+  const tokenSummary = context.limit
+    ? `${formatTokenCount(context.tokens)} / ${formatTokenCount(context.limit)} tokens`
+    : `${formatTokenCount(context.tokens)} tokens`;
 
   // Close menus on outside click or Escape, like shadcn dropdowns.
   useEffect(() => {
     if (!menuChatId && !accountOpen) return undefined;
     const onPointer = (e) => {
-      if (!rootRef.current?.contains(e.target)) {
+      if (!rootRef.current?.contains(e.target) && !accountPopoverRef.current?.contains(e.target)) {
         setMenuChatId(null);
         setAccountOpen(false);
       }
@@ -110,7 +129,10 @@ function Sidebar({
     const onKey = (e) => {
       if (e.key === 'Escape') {
         setMenuChatId(null);
-        setAccountOpen(false);
+        if (accountOpen) {
+          setAccountOpen(false);
+          accountTriggerRef.current?.focus();
+        }
       }
     };
     document.addEventListener('pointerdown', onPointer);
@@ -123,10 +145,7 @@ function Sidebar({
 
   useEffect(() => {
     const media = window.matchMedia?.('(prefers-color-scheme: dark)');
-    const sync = () => {
-      setTheme(storedThemePreference());
-      setResolved(resolvedTheme());
-    };
+    const sync = () => setResolved(resolvedTheme());
     media?.addEventListener?.('change', sync);
     window.addEventListener(THEME_CHANGE_EVENT, sync);
     return () => {
@@ -136,8 +155,60 @@ function Sidebar({
   }, []);
 
   const chooseTheme = (value) => {
-    setTheme(setThemePreference(value));
+    setThemePreference(value);
     setResolved(resolvedTheme());
+  };
+
+  const positionAccountPopover = useCallback(() => {
+    const rect = accountTriggerRef.current?.getBoundingClientRect();
+    if (!rect) return;
+    const width = Math.min(276, window.innerWidth - 16);
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+    const availableAbove = rect.top - 15;
+    setAccountPos({
+      left,
+      width,
+      bottom: Math.max(8, window.innerHeight - rect.top + 7),
+      maxHeight: availableAbove >= 280 ? availableAbove : window.innerHeight - 16,
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!accountOpen) return undefined;
+    positionAccountPopover();
+    window.addEventListener('resize', positionAccountPopover);
+    window.addEventListener('scroll', positionAccountPopover, true);
+    return () => {
+      window.removeEventListener('resize', positionAccountPopover);
+      window.removeEventListener('scroll', positionAccountPopover, true);
+    };
+  }, [accountOpen, positionAccountPopover]);
+
+  // Route changes dismiss the non-modal account popover.
+  const [previousView, setPreviousView] = useState(view);
+  if (view !== previousView) {
+    setPreviousView(view);
+    if (accountOpen) setAccountOpen(false);
+  }
+
+  const openSettingsTab = (tab) => {
+    setAccountOpen(false);
+    if (onOpenSettingsTab) onOpenSettingsTab(tab);
+    else navigate('settings', 'settings');
+  };
+
+  const signOut = async () => {
+    if (signingOut) return;
+    setSigningOut(true);
+    setSignOutError('');
+    try {
+      await onSignOut?.();
+      setAccountOpen(false);
+    } catch (err) {
+      setSignOutError(err?.message || 'Sign out failed. Please try again.');
+    } finally {
+      setSigningOut(false);
+    }
   };
 
   useEffect(() => {
@@ -362,70 +433,136 @@ function Sidebar({
 
           <div className="sidebar-account-wrap">
             <button
+              ref={accountTriggerRef}
               type="button"
-              className="sidebar-account"
+              className={`sidebar-account${accountOpen ? ' active' : ''}`}
               aria-label="Account menu"
-              aria-haspopup="menu"
+              aria-haspopup="dialog"
               aria-expanded={accountOpen}
+              title={open ? userDisplayName : undefined}
               data-tooltip={open ? undefined : userDisplayName}
               onClick={() => setAccountOpen(!accountOpen)}
             >
-              <span className="sidebar-avatar" aria-hidden="true">{initials}</span>
+              {avatarUrl ? (
+                <img className="sidebar-avatar sidebar-avatar-image" src={avatarUrl} alt="" />
+              ) : (
+                <span className="sidebar-avatar" aria-hidden="true">{initials}</span>
+              )}
               <span className="sidebar-label sidebar-account-text">
                 <span className="user-name-sidebar">{userDisplayName}</span>
-                <span className="sidebar-account-tokens">
-                  {selectedTokens.toLocaleString()} / {GEMINI_TOKEN_LIMIT.toLocaleString()} tokens
-                </span>
+                <span className="sidebar-account-tokens">{tokenSummary}</span>
               </span>
               <span className="sidebar-label sidebar-account-chevron" aria-hidden="true">
                 {ICONS.chevrons}
               </span>
             </button>
 
-            {accountOpen && (
-              <div className="sidebar-dropdown sidebar-account-menu" role="menu" aria-label="Account">
-                <div className="sidebar-account-menu-head">
-                  <span className="sidebar-avatar" aria-hidden="true">{initials}</span>
-                  <span className="sidebar-account-text">
-                    <span className="user-name-sidebar">{userDisplayName}</span>
-                    <span className="sidebar-account-tokens">
-                      {selectedTokens.toLocaleString()} / {GEMINI_TOKEN_LIMIT.toLocaleString()} tokens
-                    </span>
+            {accountOpen && createPortal(
+              <div
+                ref={accountPopoverRef}
+                className="account-popover"
+                role="dialog"
+                aria-modal="false"
+                aria-label="Account"
+                style={accountPos ? {
+                  left: accountPos.left,
+                  bottom: accountPos.bottom,
+                  width: accountPos.width,
+                  maxHeight: accountPos.maxHeight,
+                } : undefined}
+              >
+                <div className="account-popover-head">
+                  {avatarUrl ? (
+                    <img className="account-popover-avatar account-avatar-image" src={avatarUrl} alt="" />
+                  ) : (
+                    <span className="account-popover-avatar" aria-hidden="true">{initials}</span>
+                  )}
+                  <span className="account-popover-identity">
+                    <span className="account-popover-name" title={userDisplayName}>{userDisplayName}</span>
+                    <span className="account-popover-subtitle">Personal account</span>
                   </span>
                 </div>
-                <div className="sidebar-menu-separator" role="separator" />
-                <p className="sidebar-menu-label" id="sidebar-appearance-label">Appearance</p>
-                <div role="group" aria-labelledby="sidebar-appearance-label">
-                  {[
-                    ['light', 'Light', ICONS.sun],
-                    ['dark', 'Dark', ICONS.moon],
-                    ['system', 'System', ICONS.monitor],
-                  ].map(([value, label, icon]) => (
-                    <button
-                      key={value}
-                      type="button"
-                      role="menuitemradio"
-                      aria-checked={theme === value}
-                      onClick={() => chooseTheme(value)}
+                <div className="account-popover-separator" role="separator" />
+                <section className="account-context" aria-labelledby="account-context-heading">
+                  <div className="account-context-heading-row">
+                    <h3 id="account-context-heading">Document context</h3>
+                    <span className="account-info-wrap">
+                      <button
+                        type="button"
+                        className="account-info-button"
+                        aria-label="About document context"
+                        aria-describedby="account-context-tooltip"
+                      >
+                        {ICONS.info}
+                      </button>
+                      <span className="account-info-tooltip" id="account-context-tooltip" role="tooltip">
+                        Estimated tokens in documents selected for the current conversation.
+                        DocChat retrieves relevant sections when generating an answer.
+                        This is a document selection limit, not a monthly account allowance.
+                      </span>
+                    </span>
+                  </div>
+                  <p className="account-context-count">
+                    <span className="account-context-current">{formatTokenCount(context.tokens)}</span>
+                    {context.limit && (
+                      <span className="account-context-limit">
+                        {' / '}{formatTokenCount(context.limit)} tokens
+                      </span>
+                    )}
+                    {!context.limit && <span className="account-context-limit"> tokens</span>}
+                  </p>
+                  {context.limit && (
+                    <div
+                      className={`account-context-progress${context.isNearLimit || context.isOverLimit ? ' warning' : ''}`}
+                      role="progressbar"
+                      aria-label="Document context used"
+                      aria-valuemin="0"
+                      aria-valuemax={context.limit}
+                      aria-valuenow={Math.min(context.tokens, context.limit)}
+                      aria-valuetext={context.isEmpty
+                        ? 'No documents selected'
+                        : `${context.percentLabel} of document context limit`}
                     >
-                      <span className="sidebar-nav-icon" aria-hidden="true">{icon}</span>
-                      {label}
-                      {theme === value && (
-                        <span className="sidebar-menu-check" aria-hidden="true">{ICONS.check}</span>
-                      )}
-                    </button>
-                  ))}
+                      <span style={{ width: `${context.progressPercent}%` }} />
+                    </div>
+                  )}
+                  <p className={`account-context-note${context.isNearLimit || context.isOverLimit ? ' warning' : ''}`}>
+                    {context.isEmpty
+                      ? 'No documents selected'
+                      : context.isOverLimit
+                        ? `${context.percentLabel} of document context limit. Selection is over the limit.`
+                        : context.isNearLimit
+                          ? `${context.percentLabel} of document context limit. Approaching the limit.`
+                          : context.percentLabel
+                            ? `${context.percentLabel} of document context limit`
+                            : 'Estimated from selected documents'}
+                  </p>
+                </section>
+                <div className="account-popover-separator" role="separator" />
+                <div className="account-popover-actions">
+                  <button type="button" onClick={() => openSettingsTab('account')}>
+                    <span className="account-action-icon" aria-hidden="true">{ICONS.userRound}</span>
+                    <span>Manage account</span>
+                    <span className="account-action-chevron" aria-hidden="true">{ICONS.chevronRight}</span>
+                  </button>
+                  <button type="button" onClick={() => openSettingsTab('privacy')}>
+                    <span className="account-action-icon" aria-hidden="true">{ICONS.shield}</span>
+                    <span>Data &amp; privacy</span>
+                    <span className="account-action-chevron" aria-hidden="true">{ICONS.chevronRight}</span>
+                  </button>
                 </div>
-                <div className="sidebar-menu-separator" role="separator" />
-                <button type="button" role="menuitem" onClick={() => navigate('settings', 'settings')}>
-                  <span className="sidebar-nav-icon" aria-hidden="true">{ICONS.settings}</span>
-                  Settings
-                </button>
-                <button type="button" role="menuitem" onClick={() => navigate('help', 'help')}>
-                  <span className="sidebar-nav-icon" aria-hidden="true">{ICONS.help}</span>
-                  Help
-                </button>
-              </div>
+                <div className="account-popover-separator" role="separator" />
+                <div className="account-popover-actions">
+                  <button type="button" disabled={signingOut} aria-busy={signingOut || undefined} onClick={signOut}>
+                    <span className="account-action-icon" aria-hidden="true">
+                      {signingOut ? ICONS.loader : ICONS.logOut}
+                    </span>
+                    <span>{signingOut ? 'Signing out' : 'Sign out'}</span>
+                  </button>
+                </div>
+                {signOutError && <p className="account-popover-error" role="alert">{signOutError}</p>}
+              </div>,
+              document.body
             )}
           </div>
         </div>

@@ -65,6 +65,14 @@
   --code-string: #15803D;
   --code-number: #B45309;
   --code-comment: #71717A;
+  --account-popover: #FFFFFF;
+  --account-popover-border: #E4E4E7;
+  --account-menu-hover: #EFEFF1;
+  --account-avatar-bg: #E8E8EB;
+  --account-avatar-fg: #18181B;
+  --progress-track: #E4E4E7;
+  --warning-text: #92400E;
+  --focus-indicator: #2563EB;
   color-scheme: light;
 }
 
@@ -111,6 +119,14 @@
   --code-string: #86EFAC;
   --code-number: #FBBF24;
   --code-comment: #999999;
+  --account-popover: #202020;
+  --account-popover-border: #383838;
+  --account-menu-hover: #292929;
+  --account-avatar-bg: #383838;
+  --account-avatar-fg: #EEEEEE;
+  --progress-track: #383838;
+  --warning-text: #FBBF24;
+  --focus-indicator: #60A5FA;
   color-scheme: dark;
 }
 
