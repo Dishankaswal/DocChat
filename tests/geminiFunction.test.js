@@ -88,15 +88,39 @@ describe('Gemini Netlify function', () => {
     expect(generateContentStream).not.toHaveBeenCalled();
   });
 
-  it('rejects unverified users', async () => {
+  it('rejects unverified users with a clear 403', async () => {
     getUser.mockResolvedValue({
-      data: { user: { id: 'user-1', email_confirmed_at: null } },
+      data: { user: { id: 'user-1', email_confirmed_at: null, confirmed_at: null } },
       error: null,
     });
     const response = await handler(
       request(validBody, { Authorization: 'Bearer token' })
     );
+    expect(response.status).toBe(403);
+    const body = await response.json();
+    expect(body.code).toBe('email_not_confirmed');
+    expect(body.error).toContain('verify your email');
+  });
+
+  it('accepts confirmed_at when email_confirmed_at is absent', async () => {
+    getUser.mockResolvedValue({
+      data: { user: { id: 'user-1', email_confirmed_at: null, confirmed_at: '2026-01-01T00:00:00Z' } },
+      error: null,
+    });
+    const response = await handler(
+      request(validBody, { Authorization: 'Bearer token' })
+    );
+    expect(response.status).toBe(200);
+    await response.text();
+  });
+
+  it('returns session_expired for an invalid token', async () => {
+    getUser.mockResolvedValue({ data: { user: null }, error: { message: 'bad jwt' } });
+    const response = await handler(
+      request(validBody, { Authorization: 'Bearer token' })
+    );
     expect(response.status).toBe(401);
+    expect((await response.json()).code).toBe('session_expired');
   });
 
   it('rejects legacy client-built contents before calling Gemini', async () => {

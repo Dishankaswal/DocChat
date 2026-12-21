@@ -1,7 +1,7 @@
 import { forwardRef } from 'react';
 
 const Composer = forwardRef(function Composer(
-  { input, loading, failedQuestion, lastRole, onInput, onSend, onStop, onRetry },
+  { input, loading, failedQuestion, onInput, onSend, onStop, onRetry },
   textareaRef
 ) {
   const handleInput = (e) => {
@@ -19,7 +19,7 @@ const Composer = forwardRef(function Composer(
           <button
             type="button"
             className="sample-prompt-btn"
-            onClick={() => onRetry(failedQuestion, lastRole === 'assistant')}
+            onClick={() => onRetry(failedQuestion)}
           >
             Retry last question
           </button>

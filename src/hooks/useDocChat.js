@@ -154,15 +154,30 @@ export function useDocChat(userId) {
   );
 
   const sendMessage = useCallback(
-    async (questionOverride, { regenerate = false } = {}) => {
+    async (questionOverride, { regenerate = false, retry = false } = {}) => {
       const question = (questionOverride ?? input).trim();
       if (!question || loading) return;
-      const history = (regenerate ? messages.slice(0, -2) : messages)
+      // Retry reuses the user turn already on screen (the failed
+      // attempt added it), so it must never append a duplicate.
+      const lastUserIndex = messages.map((m) => m.role).lastIndexOf('user');
+      const reuseTurn =
+        (retry || regenerate) &&
+        lastUserIndex >= 0 &&
+        messages[lastUserIndex].content === question;
+      const historySource = reuseTurn
+        ? messages.slice(0, lastUserIndex)
+        : regenerate
+          ? messages.slice(0, -2)
+          : messages;
+      const history = historySource
         .filter((msg) => msg.content?.trim())
         .slice(-10)
         .map((msg) => ({ role: msg.role, text: msg.content.slice(0, 2000) }));
 
-      if (!regenerate) {
+      if (reuseTurn) {
+        // Drop any partial assistant reply after the reused question.
+        setMessages((prev) => prev.slice(0, lastUserIndex + 1));
+      } else if (!regenerate) {
         setMessages((prev) => [...prev, { role: 'user', content: question }]);
         setInput('');
       } else {

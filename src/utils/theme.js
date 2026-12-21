@@ -1,8 +1,7 @@
-// Resolve the initial theme: an explicit saved choice wins, otherwise
-// follow the operating system preference.
-export function resolveTheme(savedTheme, prefersLight) {
-  if (savedTheme === 'light' || savedTheme === 'dark') return savedTheme;
-  return prefersLight ? 'light' : 'dark';
+// Resolve the initial theme: light (white workspace) by default,
+// dark only when the user explicitly chose it before.
+export function resolveTheme(savedTheme) {
+  return savedTheme === 'dark' ? 'dark' : 'light';
 }
 
 export function initialTheme() {
@@ -12,9 +11,5 @@ export function initialTheme() {
   } catch {
     saved = null;
   }
-  const prefersLight =
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-color-scheme: light)').matches;
-  return resolveTheme(saved, prefersLight);
+  return resolveTheme(saved);
 }

@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getSession = vi.fn();
+const refreshSession = vi.fn();
 
 vi.mock('../src/supabaseClient.js', () => ({
-  default: { auth: { getSession } },
+  default: { auth: { getSession, refreshSession } },
 }));
 
 const { indexDocument, retrieveSources } = await import(

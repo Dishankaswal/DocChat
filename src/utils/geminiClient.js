@@ -1,18 +1,4 @@
-import supabase from '../supabaseClient';
-
-async function authHeaders() {
-  const {
-    data: { session },
-    error,
-  } = await supabase.auth.getSession();
-  if (error || !session?.access_token) {
-    throw new Error('Please sign in to continue.');
-  }
-  return {
-    'Content-Type': 'application/json',
-    Authorization: `Bearer ${session.access_token}`,
-  };
-}
+import { fetchFunction } from './authHeaders';
 
 /**
  * POST to the Netlify function and yield NDJSON events:
@@ -23,12 +9,7 @@ async function authHeaders() {
  * support a Stop button.
  */
 export async function* streamFunctionEvents(payload, { signal } = {}) {
-  const response = await fetch('/.netlify/functions/gemini', {
-    method: 'POST',
-    headers: await authHeaders(),
-    body: JSON.stringify(payload),
-    signal,
-  });
+  const response = await fetchFunction('/.netlify/functions/gemini', payload, { signal });
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
     throw new Error(errorData.error || `AI request failed (${response.status})`);

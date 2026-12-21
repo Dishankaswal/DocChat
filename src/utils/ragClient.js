@@ -1,22 +1,8 @@
-import supabase from '../supabaseClient';
+import { fetchFunction } from './authHeaders';
 import { mergeRetrievalResults, retrieveLocally } from '../../shared/rag.mjs';
 
 async function callFunction(payload) {
-  const {
-    data: { session },
-    error,
-  } = await supabase.auth.getSession();
-  if (error || !session?.access_token) {
-    throw new Error('Please sign in to continue.');
-  }
-  const response = await fetch('/.netlify/functions/gemini', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${session.access_token}`,
-    },
-    body: JSON.stringify(payload),
-  });
+  const response = await fetchFunction('/.netlify/functions/gemini', payload);
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     throw new Error(data.error || `Request failed (${response.status})`);

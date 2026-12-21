@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const getSession = vi.fn();
+const refreshSession = vi.fn();
 vi.mock('../src/supabaseClient.js', () => ({
-  default: { auth: { getSession } },
+  default: { auth: { getSession, refreshSession } },
 }));
 const { streamChat, analyzeDocument } = await import('../src/utils/geminiClient.js');
 
@@ -20,7 +21,7 @@ describe('streamChat', () => {
     getSession.mockResolvedValue({ data: { session: null }, error: null });
     await expect(
       streamChat({ question: 'hi', documentIds: [], history: [] }).next()
-    ).rejects.toThrow('Please sign in');
+    ).rejects.toThrow('session has expired');
   });
 
   it('sends question + document ids (never contents) and yields events', async () => {
@@ -97,5 +98,21 @@ describe('streamChat', () => {
     await expect(analyzeDocument({
       fileName: 'a.txt', mimeType: 'text/plain', text: 'hello',
     })).resolves.toBe('Summary');
+  });
+});
+
+describe('session refresh', () => {
+  it('refreshes once and retries after a 401', async () => {
+    getSession.mockResolvedValue({ data: { session: { access_token: 'stale' } }, error: null });
+    refreshSession.mockResolvedValue({ data: { session: { access_token: 'fresh' } }, error: null });
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({ error: 'expired', code: 'session_expired' }, { status: 401 }))
+      .mockResolvedValueOnce(ndjson([{ type: 'citations', citations: [] }, { type: 'delta', text: 'ok' }, { type: 'done' }]));
+    vi.stubGlobal('fetch', fetchMock);
+    const events = [];
+    for await (const e of streamChat({ question: 'hi', documentIds: [], history: [] })) events.push(e);
+    expect(refreshSession).toHaveBeenCalledOnce();
+    expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer fresh');
+    expect(events.some((e) => e.type === 'delta')).toBe(true);
   });
 });
