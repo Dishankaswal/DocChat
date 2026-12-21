@@ -8,7 +8,7 @@ import MessageList from './chat/MessageList';
 import Composer from './chat/Composer';
 import { DocumentsPanel, HelpPanel, SettingsPanel } from './chat/AppPanels';
 
-function ChatInterface({ userId, onLogout, userEmail, onReady }) {
+function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
   const chat = useDocChat(userId);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [view, setView] = useState('home');
@@ -63,7 +63,7 @@ function ChatInterface({ userId, onLogout, userEmail, onReady }) {
         indexedIds={chat.indexedIds}
         indexingId={chat.indexingId}
         uploadProgress={chat.uploadProgress}
-        userEmail={userEmail}
+        userDisplayName={userDisplayName}
         view={view}
         onNavigate={(next) => { setView(next); if (window.innerWidth <= 768) setSidebarOpen(false); }}
         onNewChat={chat.newChat}
@@ -161,7 +161,7 @@ function ChatInterface({ userId, onLogout, userEmail, onReady }) {
         ) : view === 'settings' ? (
           <div className="chat-messages-area app-panel-scroll">
             <SettingsPanel
-              userEmail={userEmail}
+              userDisplayName={userDisplayName}
               theme={theme}
               onToggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
               onLogout={onLogout}

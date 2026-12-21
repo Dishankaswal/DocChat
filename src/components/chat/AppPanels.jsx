@@ -154,7 +154,7 @@ export function HelpPanel({ onOpenChat, onOpenDocuments }) {
   );
 }
 
-export function SettingsPanel({ userEmail, theme, onToggleTheme, onLogout }) {
+export function SettingsPanel({ userDisplayName, theme, onToggleTheme, onLogout }) {
   const deleteAccount = async () => {
     const typed = prompt(
       'Delete your account and all documents and chats permanently? Type DELETE to confirm.'
@@ -184,7 +184,7 @@ export function SettingsPanel({ userEmail, theme, onToggleTheme, onLogout }) {
         <article className="app-card settings-row">
           <div>
             <h2>Signed in as</h2>
-            <p>{userEmail}</p>
+            <p>{userDisplayName}</p>
           </div>
           <button type="button" onClick={onLogout}>Logout</button>
         </article>

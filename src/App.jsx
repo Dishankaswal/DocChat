@@ -5,6 +5,7 @@ import LandingPage from './components/LandingPage';
 import PasswordRecovery from './components/PasswordRecovery';
 import OceanSplash from './components/OceanSplash';
 import ErrorBoundary from './components/ErrorBoundary';
+import { userDisplayName } from './utils/userDisplayName';
 import {
   clearViewParams,
   prepareInitialScroll,
@@ -191,7 +192,7 @@ function App() {
         >
           <ChatInterface
             userId={session.user.id}
-            userEmail={session.user.email}
+            userDisplayName={userDisplayName(session.user)}
             onLogout={handleLogout}
             onReady={() => setAppReady(true)}
           />
