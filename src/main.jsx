@@ -2,8 +2,13 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import ErrorBoundary from './components/ErrorBoundary';
+import { initTheme } from './utils/theme';
 import './styles/design-system.css';
 import './index.css';
+import './styles/sidebar.css';
+import './styles/workspace.css';
+
+initTheme();
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>

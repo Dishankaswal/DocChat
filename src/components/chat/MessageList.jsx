@@ -9,15 +9,13 @@ import {
 } from '../../../shared/rag.mjs';
 
 export const SAMPLE_PROMPTS = [
-  'Summarise the key points of my documents',
-  'What dates or deadlines are mentioned?',
-  'List the main names, amounts and obligations',
-  'What should I pay attention to or follow up on?',
+  'Summarise my documents',
+  'Find important deadlines',
+  'Extract key information',
 ];
 
 function MessageList({
   messages,
-  files,
   selectedFiles,
   loading,
   copiedIndex,
@@ -63,29 +61,36 @@ function MessageList({
   if (messages.length === 0) {
     return (
       <div className="chat-empty-state">
+        <div className="welcome-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+            <path d="M14 3v5h5M9 13h6M9 17h4" />
+          </svg>
+        </div>
         <h1>Ready when you are.</h1>
         <p className="empty-hint">
-          {files.length === 0
-            ? 'Upload a PDF, image or text file to get started.'
-            : selectedFiles.length === 0
-              ? 'Select a document from Files, then ask a question. Answers cite the exact sections they came from.'
-              : 'Ask anything about your selected documents. Answers cite the exact sections they came from.'}
+          Ask questions about your documents and get answers with cited sources.
         </p>
-        {selectedFiles.length === 0 && (
-          <label htmlFor="composer-attach-input" className="chat-upload-prompt">
-            <span aria-hidden="true">⇪</span> Upload a document
-          </label>
-        )}
-        <div className="sample-prompts">
+        <label htmlFor="composer-attach-input" className="chat-upload-prompt">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 16V4m0 0 4 4m-4-4L8 8" /><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
+          </svg>
+          Upload a document
+        </label>
+        <div className="sample-prompts" aria-label="Suggested prompts">
           {SAMPLE_PROMPTS.map((prompt) => (
-            <Chip
+            <button
               key={prompt}
-              className="sample-prompt-btn"
+              type="button"
+              className="sample-prompt-btn suggestion-card"
               onClick={() => onSendPrompt(prompt)}
               disabled={loading}
             >
-              {prompt}
-            </Chip>
+              <span>{prompt}</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M7 17 17 7M9 7h8v8" />
+              </svg>
+            </button>
           ))}
         </div>
       </div>

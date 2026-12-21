@@ -9,7 +9,7 @@ const Composer = forwardRef(function Composer(
   {
     input, loading, failedQuestion, onInput, onSend, onStop, onRetry,
     files = [], selectedFiles = [], wouldExceedLimit = () => false,
-    uploadProgress = '', onToggleFile, onUploadFile, onOpenDocuments,
+    uploadProgress = '', onToggleFile, onUploadFile, onOpenDocuments, knowledgeOpenSignal = 0,
   },
   textareaRef
 ) {
@@ -26,6 +26,10 @@ const Composer = forwardRef(function Composer(
     textarea.style.height = `${Math.min(Math.max(textarea.scrollHeight, MIN_TEXTAREA_HEIGHT), MAX_TEXTAREA_HEIGHT)}px`;
     textarea.style.overflowY = textarea.scrollHeight > MAX_TEXTAREA_HEIGHT ? 'auto' : 'hidden';
   }, [input, textareaRef]);
+
+  useEffect(() => {
+    if (knowledgeOpenSignal > 0) setOpenPanel('knowledge');
+  }, [knowledgeOpenSignal]);
 
   useEffect(() => {
     if (!openPanel) return undefined;
@@ -73,7 +77,7 @@ const Composer = forwardRef(function Composer(
                 style={{ display: 'none' }} onChange={handleFile}
               />
               <label htmlFor="composer-attach-input" className="composer-attach-btn" aria-label="Attach document" title="Attach document">
-                <span aria-hidden="true">+</span><span className="sr-only">Attach</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg><span className="sr-only">Attach</span>
               </label>
               <button
                 type="button"
@@ -97,7 +101,7 @@ const Composer = forwardRef(function Composer(
                 onClick={() => setOpenPanel(documentsOpen ? null : 'documents')}
               >
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l4 4v14H8zM16 3v5h5M5 7v14h11" /></svg> Documents
-                {files.length > 0 && <span className="sources-count">{files.length}</span>}
+                <span className="sources-count" aria-label={`${files.length} documents`}>{files.length}</span>
               </button>
             </div>
             {loading ? (
@@ -109,7 +113,7 @@ const Composer = forwardRef(function Composer(
                 type="button" aria-label="Send message" onClick={() => onSend()}
                 disabled={!input.trim()} className="send-btn"
               >
-                ↑
+                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5m0 0-6 6m6-6 6 6" /></svg>
               </button>
             )}
           </div>

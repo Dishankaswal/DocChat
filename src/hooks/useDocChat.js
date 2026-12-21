@@ -136,6 +136,23 @@ export function useDocChat(userId) {
     [currentChatId, newChat, refreshChats, showToast]
   );
 
+  const renameChat = useCallback(
+    async (chatId, title) => {
+      const clean = title.trim().slice(0, 120);
+      if (!clean) return;
+      setChats((prev) =>
+        prev.map((chat) => (chat.id === chatId ? { ...chat, title: clean } : chat))
+      );
+      try {
+        await docChatRepository.renameChat(chatId, clean);
+      } catch (error) {
+        showToast(`Could not rename chat: ${error.message}`);
+        refreshChats();
+      }
+    },
+    [refreshChats, showToast]
+  );
+
   const toggleFileSelection = useCallback(
     (fileId) => {
       if (selectedFiles.includes(fileId)) {
@@ -431,6 +448,7 @@ export function useDocChat(userId) {
     wouldExceedLimit,
     newChat,
     loadChat,
+    renameChat,
     deleteChat,
     toggleFileSelection,
     sendMessage,
