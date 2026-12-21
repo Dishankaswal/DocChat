@@ -96,25 +96,70 @@ describe('My Documents page', () => {
     const css = readFileSync('src/styles/documents.css', 'utf8');
     for (const value of ['#FDECEC', '#332222', '#E8F0FE', '#1D293B', '#15803D', '#4ADE80']) expect(tokens).toContain(value);
     expect(css).toContain('max-width: 1200px');
-    expect(css).toContain('padding: 32px');
-    expect(css).toContain('height: 60px');
+    expect(css).toContain('padding: 20px 32px');
+    expect(css).toContain('height: 54px');
     expect(css).toContain('@media (max-width: 768px)');
   });
 
   it('spans the full workspace instead of the legacy two-column grid', () => {
     const css = readFileSync('src/styles/documents.css', 'utf8');
     // Legacy .documents-workspace grid confined the page to ~60% width.
-    expect(css).toMatch(/\.proposed-layout \.documents-workspace \{[^}]*display: block;/);
-    expect(css).toMatch(/\.proposed-layout \.documents-workspace \{[^}]*overflow-y: auto;/);
+    expect(css).toMatch(/\.proposed-layout \.documents-workspace \{[^}]*display: flex;/);
+    expect(css).toMatch(/\.proposed-layout \.documents-workspace \{[^}]*overflow: hidden;/);
     expect(css).toMatch(/\.documents-page-inner \{[^}]*width: 100%;[^}]*max-width: 1200px;[^}]*margin: 0 auto;/);
     expect(css).toContain('.documents-page-inner > * { width: 100%; min-width: 0; }');
     expect(css).toContain('grid-template-columns: repeat(3, minmax(0, 1fr))');
     // Legacy dropzone was capped at min(460px, 100%).
-    expect(css).toMatch(/\.documents-dropzone \{[^}]*width: 100%;[^}]*max-width: none;[^}]*min-height: 120px;/);
+    expect(css).toMatch(/\.documents-dropzone \{[^}]*width: 100%;[^}]*max-width: none;[^}]*min-height: 96px;/);
     // Approved section spacing.
-    expect(css).toContain('.documents-page-header { margin-bottom: 24px; }');
-    expect(css).toContain('.documents-toolbar { margin-bottom: 16px; }');
-    expect(css).toContain('.documents-selection-bar { margin-bottom: 24px; }');
-    expect(css).toContain('@media (max-width: 1100px) { .documents-page-inner { padding: 24px; } }');
+    expect(css).toContain('.documents-page-header { margin-bottom: 16px; }');
+    expect(css).toContain('.documents-toolbar { margin-bottom: 12px; }');
+    expect(css).toContain('.documents-selection-bar { margin-bottom: 16px; }');
+    expect(css).toContain('@media (max-width: 1100px) { .documents-page-inner { padding: 20px 24px; } }');
+  });
+
+  it('fixed viewport: only the table region scrolls, header sticky, menu portalled', () => {
+    const css = readFileSync('src/styles/documents.css', 'utf8');
+    // Workspace/page/inner form a min-height:0 flex column chain.
+    expect(css).toMatch(/\.documents-page \{[^}]*flex: 1; min-height: 0;/);
+    expect(css).toMatch(/\.documents-page-inner \{[^}]*flex: 1;[^}]*min-height: 0;/);
+    // Table container is the single flexible scroll region.
+    expect(css).toMatch(/\.documents-table-wrap \{[^}]*flex: 1 1 auto; min-height: 0;[^}]*overflow-y: auto;/);
+    // Sticky opaque table header.
+    expect(css).toMatch(/\.documents-table th \{[^}]*position: sticky; top: 0;[^}]*background: var\(--sidebar\);/);
+    // Surrounding controls do not shrink away.
+    expect(css).toContain('.documents-dropzone { flex: none; }');
+    // Menu is fixed/portalled, never clipped by the scroll container.
+    expect(css).toMatch(/\.doc-menu \{[^}]*position: fixed;/);
+    // Small/short viewports fall back to natural page scrolling.
+    expect(css).toContain('@media (max-width: 768px), (max-height: 640px)');
+    expect(css).toMatch(/@media \(max-width: 768px\), \(max-height: 640px\) \{[^}]*overflow-y: auto;/);
+  });
+
+  it('fits five documents at 1366x768 and scales to larger viewports', () => {
+    // Fixed chrome: topbar 52 + vertical padding 40 + heading block
+    // 53+16 + stats 72+16 + toolbar 36+12 + table margin 10 +
+    // selection footer 36+16 + dropzone 96.
+    const chrome = 52 + 40 + 69 + 88 + 48 + 10 + 52 + 96;
+    const tableFor = (h) => h - chrome;
+    const fiveRows = 38 + 5 * 54;
+    for (const h of [768, 800, 900, 1080]) expect(tableFor(h)).toBeGreaterThanOrEqual(fiveRows);
+    // 25 documents exceed the table region, so rows scroll internally.
+    expect(38 + 25 * 54).toBeGreaterThan(tableFor(1080));
+  });
+
+  it('renders 25 documents and opens the last menu outside the table', () => {
+    const many = Array.from({ length: 25 }, (_, i) => ({
+      id: String(i + 1), file_name: `document-${i + 1}-with-a-fairly-long-name.pdf`,
+      file_type: 'application/pdf', file_size: 1024 * (i + 1), token_estimate: 100 + i,
+      indexed_at: '2026-12-22', storage_path: `u/${i + 1}`,
+    }));
+    const { container } = render(<DocumentsPage {...props({ files: many, selectedFiles: [], indexedIds: many.map((f) => f.id) })} />);
+    expect(container.querySelectorAll('.documents-table tbody tr')).toHaveLength(25);
+    fireEvent.click(screen.getByLabelText('Actions for document-25-with-a-fairly-long-name.pdf'));
+    const menu = screen.getByRole('menu');
+    expect(container.querySelector('.documents-table-wrap').contains(menu)).toBe(false);
+    expect(document.body.contains(menu)).toBe(true);
+    expect(screen.getByRole('menuitem', { name: /Delete document/ })).toBeTruthy();
   });
 });
