@@ -22,18 +22,19 @@ function Sidebar({
   onCollapse,
 }) {
   const [query, setQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [menuChatId, setMenuChatId] = useState(null);
   const visibleChats = chats.filter((c) => c.title.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <div className={`chat-sidebar ${open ? 'open' : 'closed'}`}>
       <div className="sidebar-header">
-        <div className="sidebar-brand-row"><div className="sidebar-brand"><span className="sidebar-brand-icon" aria-hidden="true">▤</span><span>DocChat<small>Workspace</small></span></div><button type="button" className="sidebar-collapse-btn" aria-label="Collapse sidebar" onClick={onCollapse}>‹</button></div>
+        <div className="sidebar-brand-row"><div className="sidebar-brand"><span className="sidebar-brand-icon" aria-hidden="true">▤</span><span>DocChat<small>Only you</small></span></div><button type="button" className="sidebar-collapse-btn" aria-label="Collapse sidebar" onClick={onCollapse}>‹</button></div>
         <button className="new-chat-btn" onClick={() => { onNewChat(); onNavigate('home'); }}>
           <span>+</span> New chat
         </button>
         <nav className="sidebar-nav" aria-label="App">
           {[
             ['documents', NAV_ICONS.documents, 'Documents'],
-            ['help', NAV_ICONS.help, 'Help'],
           ].map(([key, icon, label]) => (
             <button
               key={key}
@@ -50,8 +51,8 @@ function Sidebar({
 
       <div className="sidebar-content">
         <div className="sidebar-section">
-          <h3>Chats</h3>
-          <div className="sidebar-chat-search"><span aria-hidden="true">⌕</span><input type="search" aria-label="Search chats" placeholder="Search chats" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
+          <div className="sidebar-chats-head"><h3>Chats</h3><button type="button" className="sidebar-search-toggle" aria-label="Open chat search" aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}>⌕</button></div>
+          {searchOpen && <div className="sidebar-chat-search"><span aria-hidden="true">⌕</span><input type="search" aria-label="Search chats" placeholder="Search chats" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus /></div>}
           <div className="sidebar-chats">
             {visibleChats.length === 0 ? (
               <p className="no-chats-sidebar">{chats.length ? 'No chats match your search.' : 'No chat history yet'}</p>
@@ -64,22 +65,25 @@ function Sidebar({
                 >
                   <div className="sidebar-chat-info">
                     <div className="sidebar-chat-title">{chat.title}</div>
-                    <div className="sidebar-chat-date">
-                      {new Date(chat.updated_at).toLocaleDateString()}
-                    </div>
                   </div>
-                  <button
-                    type="button"
-                    className="delete-chat-btn"
-                    aria-label={`Delete chat ${chat.title}`}
-                    title="Delete chat"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (confirm('Delete this chat?')) onDeleteChat(chat.id);
-                    }}
-                  >
-                    ×
-                  </button>
+                  <span className="sidebar-chat-overflow">
+                    <button
+                      type="button"
+                      className="delete-chat-btn"
+                      aria-label={`Chat actions for ${chat.title}`}
+                      aria-haspopup="menu"
+                      aria-expanded={menuChatId === chat.id}
+                      onClick={(e) => { e.stopPropagation(); setMenuChatId(menuChatId === chat.id ? null : chat.id); }}
+                    >⋮</button>
+                    {menuChatId === chat.id && (
+                      <span className="sidebar-chat-menu" role="menu">
+                        <button type="button" role="menuitem" onClick={(e) => {
+                          e.stopPropagation(); setMenuChatId(null);
+                          if (confirm('Delete this chat?')) onDeleteChat(chat.id);
+                        }}>Delete chat</button>
+                      </span>
+                    )}
+                  </span>
                 </div>
               ))
             )}
@@ -88,7 +92,7 @@ function Sidebar({
 
       </div>
 
-      <div className="sidebar-footer"><button type="button" className={`sidebar-settings-row${view === 'settings' ? ' active' : ''}`} onClick={() => onNavigate('settings')}><span className="sidebar-nav-icon" aria-hidden="true">{NAV_ICONS.settings}</span> Settings</button>
+      <div className="sidebar-footer">
         <button
           type="button"
           className="sidebar-account"
@@ -103,6 +107,8 @@ function Sidebar({
             <span className="sidebar-account-tokens">{selectedTokens.toLocaleString()} / {GEMINI_TOKEN_LIMIT.toLocaleString()} tokens</span>
           </span>
         </button>
+        <button type="button" className={`sidebar-settings-row${view === 'settings' ? ' active' : ''}`} onClick={() => onNavigate('settings')}><span className="sidebar-nav-icon" aria-hidden="true">{NAV_ICONS.settings}</span> Settings</button>
+        <button type="button" className={`sidebar-settings-row sidebar-help-row${view === 'help' ? ' active' : ''}`} onClick={() => onNavigate('help')}><span className="sidebar-nav-icon" aria-hidden="true">{NAV_ICONS.help}</span> Help</button>
       </div>
     </div>
   );
