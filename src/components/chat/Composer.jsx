@@ -58,7 +58,7 @@ const Composer = forwardRef(function Composer(
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSend(); }
             }}
-            placeholder="Ask me anything about your documents..."
+            placeholder="How can DocChat help you?"
             disabled={loading}
             rows={2}
           />
@@ -71,7 +71,7 @@ const Composer = forwardRef(function Composer(
                 aria-expanded={sourcesOpen}
                 onClick={() => setSourcesOpen(!sourcesOpen)}
               >
-                <span aria-hidden="true">▤</span> Sources
+                <span aria-hidden="true">▤</span> Knowledge
                 {selectedFiles.length > 0 && <span className="sources-count">{selectedFiles.length}</span>}
                 <span aria-hidden="true">▾</span>
               </button>
@@ -97,9 +97,9 @@ const Composer = forwardRef(function Composer(
             )}
           </div>
           {sourcesOpen && (
-            <div className="sources-popover" role="dialog" aria-label="Choose sources">
+            <div className="sources-popover" role="dialog" aria-label="Choose knowledge sources">
               <div className="sources-popover-head">
-                <strong>Sources</strong>
+                <strong>Knowledge</strong>
                 <button type="button" onClick={() => { setSourcesOpen(false); onOpenDocuments?.(); }}>
                   Manage documents
                 </button>
@@ -141,7 +141,7 @@ const Composer = forwardRef(function Composer(
             </div>
           )}
         </div>
-        <p className="composer-hint">Answers cite the exact sections they came from. Check important details against the source.</p>
+        <p className="composer-hint">DocChat can make mistakes. Please review critical information using the cited sources.</p>
       </div>
     </>
   );

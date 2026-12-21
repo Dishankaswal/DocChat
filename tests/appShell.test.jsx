@@ -208,8 +208,10 @@ describe('signed in app shell', () => {
       />
     );
     expect(screen.getByLabelText('Ask a question about your documents').style.height).toBe('56px');
-    expect(screen.getByRole('button', { name: /Sources/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Knowledge/ })).toBeTruthy();
     expect(screen.getByText('Attach')).toBeTruthy();
+    expect(screen.getByPlaceholderText('How can DocChat help you?')).toBeTruthy();
+    expect(screen.getByText(/review critical information using the cited sources/)).toBeTruthy();
     expect(screen.queryByText(/model|agent/i)).toBeNull();
   });
   it('sources popover searches and selects documents', () => {
@@ -223,8 +225,8 @@ describe('signed in app shell', () => {
         onToggleFile={onToggleFile} onUploadFile={vi.fn()} onOpenDocuments={vi.fn()}
       />
     );
-    fireEvent.click(screen.getByRole('button', { name: /Sources/ }));
-    expect(screen.getByRole('dialog', { name: 'Choose sources' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Knowledge/ }));
+    expect(screen.getByRole('dialog', { name: 'Choose knowledge sources' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Search documents'), { target: { value: 'paper' } });
     expect(screen.queryByText('lease.pdf')).toBeNull();
     fireEvent.click(screen.getByLabelText('Select document paper.pdf'));
@@ -241,7 +243,9 @@ describe('signed in app shell', () => {
         { id: 'c2', title: 'Paper summary', updated_at: '2026-12-21' },
       ],
     })} />);
+    expect(screen.getByText('Only you')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Chats' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Open chat search' }));
     fireEvent.change(screen.getByLabelText('Search chats'), { target: { value: 'paper' } });
     expect(screen.queryByText('Lease questions')).toBeNull();
     expect(screen.getByText('Paper summary')).toBeTruthy();
