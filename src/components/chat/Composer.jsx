@@ -67,7 +67,7 @@ const Composer = forwardRef(function Composer(
               if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSend(); }
             }}
             placeholder="How can DocChat help you?"
-            disabled={loading}
+            aria-disabled={loading}
             rows={1}
           />
           <div className="composer-toolbar">

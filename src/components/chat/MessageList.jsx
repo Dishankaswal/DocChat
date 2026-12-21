@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Chip } from '../ui';
@@ -14,49 +14,353 @@ export const SAMPLE_PROMPTS = [
   'Extract key information',
 ];
 
+const ANCHOR_OFFSET = 24;
+const BOTTOM_THRESHOLD = 160;
+
+function messageKey(msg, index) {
+  return msg.id || `${msg.role}-${index}`;
+}
+
+const MessageItem = memo(function MessageItem({
+  msg,
+  isLatest,
+  isLatestUser,
+  generating,
+  copied,
+  onCopy,
+  onRegenerate,
+  onOpenCitation,
+}) {
+  const citedNumbers = useMemo(
+    () => (msg.role === 'assistant' ? extractCitationNumbers(msg.content || '') : []),
+    [msg.role, msg.content]
+  );
+  const citedDocs = useMemo(
+    () =>
+      new Set(
+        (msg.citations || [])
+          .map((c) => c.documentId ?? c.fileId ?? c.file_id ?? c.fileName ?? c.file_name)
+          .filter(Boolean)
+      ),
+    [msg.citations]
+  );
+  const pending = msg.role === 'assistant' && generating && !msg.content;
+  const showActions = msg.role === 'assistant' && Boolean(msg.content);
+  const actionsReserved = msg.role === 'assistant' && (showActions || generating);
+
+  return (
+    <div
+      className={`chat-message ${msg.role}`}
+      data-message-id={msg.id || undefined}
+      data-message-anchor={isLatestUser ? 'latest-user' : undefined}
+    >
+      <div className="message-text">
+        {msg.role === 'assistant' && pending && (
+          <div className="retrieval-status retrieval-pending" role="status">
+            <span className="status-spinner" aria-hidden="true" />
+            <span>
+              {msg.retrieval
+                ? citedDocs.size > 0
+                  ? `Analysed ${citedDocs.size} document${citedDocs.size === 1 ? '' : 's'}`
+                  : 'Preparing your answer'
+                : 'Waiting for response'}
+            </span>
+            <span className="typing-dots" aria-hidden="true">
+              <span /><span /><span />
+            </span>
+          </div>
+        )}
+        {msg.role === 'assistant' && !pending && citedDocs.size > 0 && (
+          <details className="retrieval-status">
+            <summary>
+              <span className="status-check" aria-hidden="true">✓</span>{' '}
+              Analysed {citedDocs.size} document{citedDocs.size === 1 ? '' : 's'}{' '}
+              <span aria-hidden="true">›</span>
+            </summary>
+            <p>
+              Answer grounded in {(msg.citations || []).length} cited section
+              {(msg.citations || []).length === 1 ? '' : 's'} from the selected documents.
+            </p>
+          </details>
+        )}
+        {msg.role === 'assistant' ? (
+          msg.content ? (
+            <div className={generating ? 'streaming-markdown' : undefined}>
+              <ReactMarkdown remarkPlugins={[remarkGfm]} components={safeMarkdownComponents}>
+                {msg.content}
+              </ReactMarkdown>
+            </div>
+          ) : null
+        ) : (
+          msg.content
+        )}
+        {msg.role === 'assistant' && msg.citations?.length > 0 && msg.content && (
+          <div className="citation-list" aria-label="Sources">
+            {msg.citations
+              .filter((chunk) => citedNumbers.includes(chunk.citation))
+              .map((chunk) => (
+                <span key={chunk.citation} className="citation-entry">
+                  <Chip
+                    className="citation-chip"
+                    onClick={() => onOpenCitation?.(chunk)}
+                    aria-label={`Open source ${formatCitationSource(chunk)} in document viewer`}
+                  >
+                    <span aria-hidden="true">▤</span>
+                    {chunk.fileName || chunk.file_name || 'Document'}
+                    {(chunk.pageNumber ?? chunk.page_number)
+                      ? ` · Page ${chunk.pageNumber ?? chunk.page_number}`
+                      : ` · Section ${(chunk.chunkIndex ?? chunk.chunk_index ?? 0) + 1}`}
+                    <span aria-hidden="true">↗</span>
+                  </Chip>
+                  <details className="citation-item">
+                    <summary>{formatCitationSource(chunk)}</summary>
+                    <p>{chunk.content || 'This source was removed when its document was deleted.'}</p>
+                    {typeof chunk.similarity === 'number' && (
+                      <p className="citation-score">
+                        Relevance {(chunk.similarity * 100).toFixed(0)}%
+                      </p>
+                    )}
+                  </details>
+                </span>
+              ))}
+          </div>
+        )}
+        {actionsReserved && (
+          <div
+            className={`message-actions${showActions && !generating ? '' : ' message-actions-reserved'}`}
+            aria-hidden={showActions && !generating ? undefined : true}
+          >
+            {showActions && !generating ? (
+              <>
+                <button
+                  type="button"
+                  aria-label={copied ? 'Copied' : 'Copy answer'}
+                  title={copied ? 'Copied' : 'Copy'}
+                  onClick={() => onCopy(msg.content, msg.id)}
+                >
+                  {copied ? '✓' : (
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M8 7h11v13H8zM5 4h11v3H8v11H5z" />
+                    </svg>
+                  )}
+                </button>
+                {isLatest && (
+                  <button
+                    type="button"
+                    aria-label="Regenerate answer"
+                    title="Regenerate"
+                    onClick={onRegenerate}
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M12 5a7 7 0 1 1-6.3 4H3.5A9 9 0 1 0 12 3v3l4-4-4-4z" transform="translate(0 2)" />
+                    </svg>
+                  </button>
+                )}
+              </>
+            ) : (
+              <span className="message-actions-placeholder" />
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+});
+
 function MessageList({
   messages,
-  selectedFiles,
   loading,
+  copiedId,
   copiedIndex,
-  messagesEndRef,
   onSendPrompt,
   onCopy,
   onRegenerate,
   onOpenCitation,
 }) {
   const listRef = useRef(null);
-  const previousRef = useRef({ count: 0, lastRole: null, lastLength: 0 });
+  const spacerRef = useRef(null);
+  const previousRef = useRef({ ids: [], lastUserId: null, lastLength: 0 });
+  // anchored: latest question pinned near the top, answer grows below.
+  // following: reader is at the bottom, keep the tail visible.
+  // detached: reader scrolled away manually, never force them back.
+  const modeRef = useRef('following');
+  const manualScrollRef = useRef(0);
+  const reserveRef = useRef(0);
+  const [showLatest, setShowLatest] = useState(false);
 
-  // Message Scroller anchoring: a new question settles near the top,
-  // then the streamed answer grows underneath it. Streaming only
-  // follows when the reader is already near the bottom.
-  useEffect(() => {
+  const latestUserIndex = useMemo(
+    () => messages.map((m) => m.role).lastIndexOf('user'),
+    [messages]
+  );
+  const last = messages[messages.length - 1];
+  const generatingId =
+    loading && last?.role === 'assistant' ? messageKey(last, messages.length - 1) : null;
+
+  const getScroller = useCallback(() => {
     const list = listRef.current;
-    const scroller = list?.closest('.chat-messages-area') || list?.parentElement;
+    return list?.closest('.chat-messages-area') || list?.parentElement || null;
+  }, []);
+
+  const distanceToBottom = useCallback((scroller) => {
+    if (!scroller) return 0;
+    return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+  }, []);
+
+  const scrollToLatest = useCallback(() => {
+    const scroller = getScroller();
+    if (!scroller) return;
+    modeRef.current = 'following';
+    setShowLatest(false);
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    scroller.scrollTo?.({
+      top: scroller.scrollHeight,
+      behavior: reduced ? 'auto' : 'smooth',
+    });
+  }, [getScroller]);
+
+  // Manual scrolling detaches; reaching the bottom re-attaches.
+  // Programmatic scrolls never carry a recent wheel/touch/key gesture,
+  // so they cannot detach the reader by accident.
+  useEffect(() => {
+    const scroller = getScroller();
+    if (!scroller || messages.length === 0) return undefined;
+    const markManual = () => {
+      manualScrollRef.current = Date.now();
+    };
+    const onKey = (event) => {
+      if (['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown', ' '].includes(event.key)) {
+        markManual();
+      }
+    };
+    const onScroll = () => {
+      const distance = distanceToBottom(scroller);
+      if (distance <= BOTTOM_THRESHOLD) {
+        if (modeRef.current === 'detached') modeRef.current = 'following';
+        setShowLatest(false);
+      } else if (Date.now() - manualScrollRef.current < 400) {
+        modeRef.current = 'detached';
+        setShowLatest(true);
+      }
+    };
+    scroller.addEventListener('wheel', markManual, { passive: true });
+    scroller.addEventListener('touchmove', markManual, { passive: true });
+    scroller.addEventListener('pointerdown', markManual, { passive: true });
+    scroller.addEventListener('keydown', onKey);
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      scroller.removeEventListener('wheel', markManual);
+      scroller.removeEventListener('touchmove', markManual);
+      scroller.removeEventListener('pointerdown', markManual);
+      scroller.removeEventListener('keydown', onKey);
+      scroller.removeEventListener('scroll', onScroll);
+    };
+  }, [getScroller, distanceToBottom, messages.length]);
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const scroller = getScroller();
     const previous = previousRef.current;
-    const last = messages[messages.length - 1];
+    const ids = messages.map(messageKey);
+    const latestUser = latestUserIndex >= 0 ? messages[latestUserIndex] : null;
+    const latestUserId = latestUser ? messageKey(latestUser, latestUserIndex) : null;
+
     if (list && scroller && messages.length) {
-      const addedUser = messages.length > previous.count && last?.role === 'user';
-      const addedAssistant = messages.length > previous.count && last?.role === 'assistant';
-      const streaming =
-        messages.length === previous.count &&
+      const isExtension =
+        previous.ids.length > 0 &&
+        previous.ids.every((id, index) => ids[index] === id);
+      const submitted =
+        latestUserId !== null &&
+        latestUserId !== previous.lastUserId &&
+        (previous.ids.length === 0 || isExtension) &&
+        (loading || last?.status === 'pending' || last?.status === 'streaming');
+      const switchedConversation =
+        !submitted &&
+        latestUserId !== previous.lastUserId &&
+        (previous.ids.length === 0 || !isExtension);
+      const regenerated =
+        !submitted &&
+        !switchedConversation &&
+        loading &&
         last?.role === 'assistant' &&
-        (last.content?.length || 0) > previous.lastLength;
-      if (addedUser) {
+        previous.ids.length > 0 &&
+        ids.length <= previous.ids.length &&
+        ids[ids.length - 1] !== previous.ids[previous.ids.length - 1] &&
+        (last.content?.length || 0) === 0;
+
+      if (switchedConversation) {
+        // Opening another chat lands at its latest message, instantly.
+        modeRef.current = 'following';
+        reserveRef.current = 0;
+        if (spacerRef.current) spacerRef.current.style.minHeight = '24px';
+        setShowLatest(false);
+        scroller.scrollTop = scroller.scrollHeight;
+      } else if (submitted || regenerated) {
+        // One smooth anchor per submission, never per token. The
+        // reserved space below lets the question reach the top and
+        // is handed back as the answer grows, so nothing jumps when
+        // generation completes.
+        modeRef.current = 'anchored';
+        setShowLatest(false);
         const anchor = list.querySelector('[data-message-anchor="latest-user"]');
-        anchor?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
-      } else if (addedAssistant || streaming) {
-        const distance = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
-        if (distance < 240) scroller.scrollTo?.({ top: scroller.scrollHeight, behavior: 'smooth' });
+        if (anchor && scroller.clientHeight) {
+          reserveRef.current = Math.max(
+            0,
+            scroller.clientHeight - anchor.offsetHeight - 160
+          );
+          if (spacerRef.current) {
+            spacerRef.current.style.minHeight = `${Math.max(24, reserveRef.current)}px`;
+          }
+          const target =
+            scroller.scrollTop +
+            anchor.getBoundingClientRect().top -
+            scroller.getBoundingClientRect().top -
+            ANCHOR_OFFSET;
+          const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+          if (typeof scroller.scrollTo === 'function') {
+            scroller.scrollTo({
+              top: Math.max(0, target),
+              behavior: reduced ? 'auto' : 'smooth',
+            });
+          } else {
+            anchor.scrollIntoView?.({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+          }
+        } else {
+          anchor?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+        }
+      } else if (modeRef.current !== 'detached') {
+        // Streaming or completion: hand reserved space back as the
+        // answer grows, then keep the tail visible with instant,
+        // minimal adjustments only once it passes the viewport.
+        const assistantEl = list.querySelector(
+          `[data-message-id="${globalThis.CSS?.escape ? CSS.escape(last?.id || '') : last?.id || ''}"]`
+        );
+        if (spacerRef.current && reserveRef.current > 0 && assistantEl) {
+          const remaining = Math.max(24, reserveRef.current - assistantEl.offsetHeight);
+          spacerRef.current.style.minHeight = `${remaining}px`;
+        }
+        const distance = distanceToBottom(scroller);
+        if (modeRef.current === 'following') {
+          if (distance > 0) scroller.scrollTop = scroller.scrollHeight;
+        } else if (modeRef.current === 'anchored' && assistantEl) {
+          const bottom =
+            assistantEl.getBoundingClientRect().bottom -
+            scroller.getBoundingClientRect().bottom;
+          if (bottom > -ANCHOR_OFFSET) {
+            scroller.scrollTop += bottom + ANCHOR_OFFSET;
+            if (distanceToBottom(scroller) <= BOTTOM_THRESHOLD) {
+              modeRef.current = 'following';
+            }
+          }
+        }
       }
     }
+
     previousRef.current = {
-      count: messages.length,
-      lastRole: last?.role || null,
+      ids,
+      lastUserId: latestUserId,
       lastLength: last?.content?.length || 0,
     };
-  }, [messages]);
+  }, [messages, loading, latestUserIndex, last, getScroller, distanceToBottom]);
 
   if (messages.length === 0) {
     return (
@@ -98,94 +402,39 @@ function MessageList({
   }
 
   return (
-    <div className="messages-list message-scroller" ref={listRef} aria-live="polite">
-      {messages.map((msg, idx) => (
-        <div
-          key={idx}
-          className={`chat-message ${msg.role}`}
-          data-message-anchor={msg.role === 'user' && idx === messages.map((m) => m.role).lastIndexOf('user') ? 'latest-user' : undefined}
-        >
-          <div className="message-text">
-            {msg.role === 'assistant' && (() => {
-              const citedDocs = new Set((msg.citations || []).map((c) => c.documentId ?? c.fileId ?? c.file_id ?? c.fileName ?? c.file_name).filter(Boolean));
-              const isLatest = idx === messages.length - 1;
-              if (loading && isLatest && !msg.content) {
-                return (
-                  <details className="retrieval-status" open>
-                    <summary><span className="status-spinner" aria-hidden="true" /> {selectedFiles.length ? `Analysing ${selectedFiles.length} selected document${selectedFiles.length === 1 ? '' : 's'}…` : 'Thinking…'} <span aria-hidden="true">›</span></summary>
-                    <p>{selectedFiles.length ? 'Searching the selected documents for relevant sections.' : 'Preparing your answer.'}</p>
-                  </details>
-                );
-              }
-              if (citedDocs.size > 0) {
-                return (
-                  <details className="retrieval-status">
-                    <summary><span className="status-check" aria-hidden="true">✓</span> Analysed {citedDocs.size} document{citedDocs.size === 1 ? '' : 's'} <span aria-hidden="true">›</span></summary>
-                    <p>Answer grounded in {(msg.citations || []).length} cited section{(msg.citations || []).length === 1 ? '' : 's'} from the selected documents.</p>
-                  </details>
-                );
-              }
-              return null;
-            })()}
-            {msg.role === 'assistant' ? (
-              <ReactMarkdown remarkPlugins={[remarkGfm]} components={safeMarkdownComponents}>
-                {msg.content}
-              </ReactMarkdown>
-            ) : (
-              msg.content
-            )}
-            {msg.role === 'assistant' && msg.citations?.length > 0 && (
-              <div className="citation-list" aria-label="Sources">
-                {msg.citations
-                  .filter(
-                    (chunk) =>
-                      extractCitationNumbers(msg.content).includes(chunk.citation) ||
-                      !msg.content
-                  )
-                  .map((chunk) => (
-                    <span key={chunk.citation} className="citation-entry">
-                      <Chip
-                        className="citation-chip"
-                        onClick={() => onOpenCitation?.(chunk)}
-                        aria-label={`Open source ${formatCitationSource(chunk)} in document viewer`}
-                      >
-                        <span aria-hidden="true">▤</span>
-                        {chunk.fileName || chunk.file_name || 'Document'}
-                        {(chunk.pageNumber ?? chunk.page_number)
-                          ? ` · Page ${chunk.pageNumber ?? chunk.page_number}`
-                          : ` · Section ${(chunk.chunkIndex ?? chunk.chunk_index ?? 0) + 1}`}
-                        <span aria-hidden="true">↗</span>
-                      </Chip>
-                      <details className="citation-item">
-                        <summary>{formatCitationSource(chunk)}</summary>
-                        <p>{chunk.content || 'This source was removed when its document was deleted.'}</p>
-                        {typeof chunk.similarity === 'number' && (
-                          <p className="citation-score">
-                            Relevance {(chunk.similarity * 100).toFixed(0)}%
-                          </p>
-                        )}
-                      </details>
-                    </span>
-                  ))}
-              </div>
-            )}
-            {msg.role === 'assistant' && msg.content && (
-              <div className="message-actions">
-                <button type="button" aria-label={copiedIndex === idx ? 'Copied' : 'Copy answer'} title={copiedIndex === idx ? 'Copied' : 'Copy'} onClick={() => onCopy(msg.content, idx)}>
-                  {copiedIndex === idx ? '✓' : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7h11v13H8zM5 4h11v3H8v11H5z" /></svg>}
-                </button>
-                {idx === messages.length - 1 && (
-                  <button type="button" aria-label="Regenerate answer" title="Regenerate" onClick={onRegenerate} disabled={loading}>
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5a7 7 0 1 1-6.3 4H3.5A9 9 0 1 0 12 3v3l4-4-4-4z" transform="translate(0 2)" /></svg>
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
+    <div className="messages-list message-scroller" ref={listRef}>
+      {messages.map((msg, idx) => {
+        const key = messageKey(msg, idx);
+        const isLatest = idx === messages.length - 1;
+        return (
+          <MessageItem
+            key={key}
+            msg={msg}
+            isLatest={isLatest}
+            isLatestUser={idx === latestUserIndex}
+            generating={key === generatingId}
+            copied={copiedId ? copiedId === msg.id : copiedIndex === idx}
+            onCopy={onCopy}
+            onRegenerate={isLatest ? onRegenerate : undefined}
+            onOpenCitation={onOpenCitation}
+          />
+        );
+      })}
+      <div className="message-scroller-spacer" ref={spacerRef} aria-hidden="true" />
+      {showLatest && (
+        <div className="scroll-to-latest-wrap">
+          <button
+            type="button"
+            className="scroll-to-latest"
+            aria-label="Scroll to latest message"
+            onClick={scrollToLatest}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M12 5v14m0 0 6-6m-6 6-6-6" />
+            </svg>
+          </button>
         </div>
-      ))}
-      <div className="message-scroller-spacer" aria-hidden="true" />
-      <div ref={messagesEndRef} />
+      )}
     </div>
   );
 }

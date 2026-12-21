@@ -40,6 +40,11 @@ export async function* streamFunctionEvents(payload, { signal } = {}) {
       yield event;
     }
   } finally {
+    // Stop/Cancel must tear the connection down immediately rather
+    // than leaving the function streaming into a dead reader.
+    if (signal?.aborted) {
+      try { await reader.cancel(); } catch { /* already closed */ }
+    }
     reader.releaseLock();
   }
 }

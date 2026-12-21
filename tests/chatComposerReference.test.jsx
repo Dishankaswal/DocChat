@@ -90,7 +90,16 @@ describe('reference conversation', () => {
       onRegenerate: vi.fn(), onOpenCitation: vi.fn(),
     };
     const { rerender } = render(<MessageList {...props} messages={[]} />);
-    rerender(<MessageList {...props} messages={[{ role: 'user', content: 'New question' }]} />);
+    rerender(
+      <MessageList
+        {...props}
+        loading
+        messages={[
+          { id: 'u1', role: 'user', content: 'New question' },
+          { id: 'a1', role: 'assistant', content: '', citations: [], status: 'pending' },
+        ]}
+      />
+    );
     expect(scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'start' }));
     expect(document.querySelector('[data-message-anchor="latest-user"]')).toBeTruthy();
     expect(document.querySelector('.message-scroller-spacer')).toBeTruthy();

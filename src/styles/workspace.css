@@ -292,7 +292,11 @@
   padding: 0 24px;
   background: var(--background);
   color: var(--foreground);
-  scroll-behavior: smooth;
+  /* Scroll behaviour is chosen per action in MessageList: one smooth
+     anchor on submit, instant minimal follows while streaming. A
+     blanket smooth rule made every token restart an animation. */
+  scroll-behavior: auto;
+  overflow-anchor: none;
 }
 
 .proposed-layout .chat-empty-state {
@@ -1169,4 +1173,92 @@
 }
 .fullscreen-chat.proposed-layout .empty-hint {
   color: var(--text-secondary);
+}
+
+
+/* Streaming/scroll refinement: stable pending state, reserved action
+   row and a scroll-to-latest affordance, in approved tokens only. */
+.proposed-layout .retrieval-pending {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  margin: 0 0 12px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+.proposed-layout .typing-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+.proposed-layout .typing-dots span {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--muted-foreground);
+  animation: docchat-typing 1.2s ease-in-out infinite;
+}
+.proposed-layout .typing-dots span:nth-child(2) { animation-delay: 0.15s; }
+.proposed-layout .typing-dots span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes docchat-typing {
+  0%, 60%, 100% { opacity: 0.3; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-2px); }
+}
+.proposed-layout .message-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 30px;
+  margin-top: 10px;
+}
+.proposed-layout .message-actions-reserved {
+  visibility: hidden;
+}
+.proposed-layout .message-actions-placeholder {
+  display: block;
+  width: 30px;
+  height: 30px;
+}
+.proposed-layout .message-scroller-spacer {
+  min-height: 24px;
+  flex: 0 0 auto;
+}
+.proposed-layout .scroll-to-latest-wrap {
+  position: sticky;
+  bottom: 16px;
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  height: 0;
+  margin-top: -36px;
+  pointer-events: none;
+}
+.proposed-layout .scroll-to-latest {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--dropdown);
+  color: var(--foreground);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.12);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: background-color 160ms ease;
+}
+.proposed-layout .scroll-to-latest:hover {
+  background: var(--sidebar-hover);
+}
+.proposed-layout .scroll-to-latest svg {
+  width: 18px;
+  height: 18px;
+}
+.proposed-layout .streaming-markdown > :last-child {
+  margin-bottom: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .proposed-layout .typing-dots span {
+    animation: none;
+  }
 }
