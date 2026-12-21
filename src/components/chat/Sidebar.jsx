@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { GEMINI_TOKEN_LIMIT } from '../../hooks/useDocChat';
 
 const NAV_ICONS = {
@@ -18,20 +19,21 @@ function Sidebar({
   onNewChat,
   onLoadChat,
   onDeleteChat,
+  onCollapse,
 }) {
+  const [query, setQuery] = useState('');
+  const visibleChats = chats.filter((c) => c.title.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <div className={`chat-sidebar ${open ? 'open' : 'closed'}`}>
       <div className="sidebar-header">
-        <div className="sidebar-brand"><span className="sidebar-brand-icon" aria-hidden="true">▤</span> DocChat</div>
+        <div className="sidebar-brand-row"><div className="sidebar-brand"><span className="sidebar-brand-icon" aria-hidden="true">▤</span><span>DocChat<small>Workspace</small></span></div><button type="button" className="sidebar-collapse-btn" aria-label="Collapse sidebar" onClick={onCollapse}>‹</button></div>
         <button className="new-chat-btn" onClick={() => { onNewChat(); onNavigate('home'); }}>
           <span>+</span> New chat
         </button>
         <nav className="sidebar-nav" aria-label="App">
           {[
-            ['home', NAV_ICONS.home, 'Home'],
             ['documents', NAV_ICONS.documents, 'Documents'],
             ['help', NAV_ICONS.help, 'Help'],
-            ['settings', NAV_ICONS.settings, 'Settings'],
           ].map(([key, icon, label]) => (
             <button
               key={key}
@@ -48,12 +50,13 @@ function Sidebar({
 
       <div className="sidebar-content">
         <div className="sidebar-section">
-          <h3>Current chat</h3>
+          <h3>Chats</h3>
+          <div className="sidebar-chat-search"><span aria-hidden="true">⌕</span><input type="search" aria-label="Search chats" placeholder="Search chats" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
           <div className="sidebar-chats">
-            {chats.length === 0 ? (
-              <p className="no-chats-sidebar">No chat history yet</p>
+            {visibleChats.length === 0 ? (
+              <p className="no-chats-sidebar">{chats.length ? 'No chats match your search.' : 'No chat history yet'}</p>
             ) : (
-              chats.map((chat) => (
+              visibleChats.map((chat) => (
                 <div
                   key={chat.id}
                   className={`sidebar-chat-item ${currentChatId === chat.id ? 'active' : ''}`}
@@ -85,7 +88,7 @@ function Sidebar({
 
       </div>
 
-      <div className="sidebar-footer">
+      <div className="sidebar-footer"><button type="button" className={`sidebar-settings-row${view === 'settings' ? ' active' : ''}`} onClick={() => onNavigate('settings')}><span className="sidebar-nav-icon" aria-hidden="true">{NAV_ICONS.settings}</span> Settings</button>
         <button
           type="button"
           className="sidebar-account"
