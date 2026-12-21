@@ -2309,13 +2309,6 @@ body { background: #f7f7f8; color: #1a1a1a; }
 }
 .sample-prompt-btn:hover:not(:disabled) { background: #fff; transform: translateY(-2px); }
 .messages-list { gap: 1rem; padding: 1.5rem 1rem 2rem; }
-.chat-message {
-  max-width: 880px; padding: 1.15rem 1.25rem; border-radius: 20px;
-  background: rgba(255,255,255,0.88); color: #17303d;
-  border: 1px solid rgba(255,255,255,0.72); box-shadow: 0 14px 36px rgba(16,43,57,0.1);
-}
-.chat-message.user { background: rgba(255,255,255,0.96); }
-.chat-message.assistant { background: rgba(248,250,250,0.82); }
 .message-avatar { border-radius: 50%; background: rgba(102,126,234,0.14); }
 .message-text, .message-text strong, .message-text h1, .message-text h2, .message-text h3, .message-text h4 { color: #17303d; }
 .citation-item { background: rgba(102,126,234,0.08); border-color: rgba(102,126,234,0.18); }
@@ -2420,9 +2413,6 @@ body { background: #f7f7f8; color: #1a1a1a; }
 .sidebar-nav button.active { background: rgba(255,255,255,0.24); }
 .chat-main-area { background: #f3f5f7; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .chat-topbar { background: rgba(255,255,255,0.92); border-bottom-color: #e3e8ec; }
-.chat-message { background: #ffffff; border-color: #e6ebef; box-shadow: 0 10px 28px rgba(23, 52, 72, 0.07); }
-.chat-message.user { background: #ffffff; }
-.chat-message.assistant { background: #fbfcfd; }
 .message-avatar { width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center; }
 .message-avatar svg { width: 24px; height: 24px; fill: currentColor; }
 .message-avatar.user { background: linear-gradient(135deg, #0b6fa4, #123c69); color: #fff; }
@@ -2884,7 +2874,6 @@ body { background: #f7f7f8; color: #1a1a1a; }
   border: 1px solid rgba(255,255,255,0.28); backdrop-filter: blur(8px);
 }
 .viewer-layout .sample-prompt-btn:hover:not(:disabled) { background: rgba(255,255,255,0.26); }
-.viewer-layout .chat-message.assistant .message-text { background: rgba(255,255,255,0.88); color: #1d2733; border: 0; }
 .viewer-layout .chat-message.user .message-text { background: rgba(38,48,86,0.88); color: #f2f4f8; }
 .viewer-layout .citation-item p { color: #3c4a5a; }
 .viewer-layout .message-actions button { color: #4a5a6c; }
@@ -3262,16 +3251,44 @@ body { background: #f7f7f8; color: #1a1a1a; }
   .docsgpt-layout .chat-input-area { padding-left: 12px; padding-right: 12px; }
 }
 
-/* Screenshot bug fixes: no white message cards, readable sidebar, plain New chat. */
-.docsgpt-layout .chat-message,
-.docsgpt-layout .chat-message.assistant,
-.docsgpt-layout .chat-message.assistant .message-text { background: transparent; border: 0; box-shadow: none; }
-.docsgpt-layout .chat-message.user .message-text { background: #37304d; color: #ffffff; }
-.docsgpt-layout .sidebar-account,
-.docsgpt-layout .user-name-sidebar { color: #ffffff; }
-.docsgpt-layout .sidebar-account-tokens { color: #a3a3a3; }
-.docsgpt-layout .new-chat-btn { background: transparent; color: #f2f2f2; border: 0; box-shadow: none; }
-.docsgpt-layout .new-chat-btn:hover { background: #222222; color: #ffffff; }
-.docsgpt-layout .chat-input-area { width: 100%; box-sizing: border-box; }
-.docsgpt-layout .input-wrapper { width: min(980px, 100%); max-width: 980px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
-.docsgpt-layout .composer-hint { width: min(980px, 100%); max-width: 980px; margin-left: auto; margin-right: auto; text-align: center; }
+/* Final chat layout: decisive overrides over legacy layout rules.
+   Legacy causes fixed here: .chat-message white card backgrounds,
+   .message-text { flex: 1 } stretching the user bubble full width,
+   and .chat-input-area { display: flex } placing the disclaimer
+   beside the composer instead of below it. */
+.fullscreen-chat.docsgpt-layout .messages-list .chat-message,
+.fullscreen-chat.docsgpt-layout .messages-list .chat-message.user,
+.fullscreen-chat.docsgpt-layout .messages-list .chat-message.assistant {
+  background: transparent; border: 0; box-shadow: none; padding: 0;
+  width: 100%; max-width: 100%; margin: 0; color: #ececec;
+}
+.fullscreen-chat.docsgpt-layout .chat-message.user { justify-content: flex-end; }
+.fullscreen-chat.docsgpt-layout .chat-message.user .message-text {
+  flex: 0 1 auto; width: fit-content; max-width: min(620px, 78%);
+  margin-left: auto; background: #37304d; color: #ffffff;
+  padding: 14px 20px; border-radius: 26px; border: 0; box-shadow: none;
+}
+.fullscreen-chat.docsgpt-layout .chat-message.assistant .message-text {
+  flex: 1 1 auto; background: transparent; color: #ececec;
+  border: 0; box-shadow: none; padding: 2px 0; border-radius: 0;
+}
+.fullscreen-chat.docsgpt-layout .chat-message.assistant .message-text strong,
+.fullscreen-chat.docsgpt-layout .chat-message.assistant .message-text h1,
+.fullscreen-chat.docsgpt-layout .chat-message.assistant .message-text h2,
+.fullscreen-chat.docsgpt-layout .chat-message.assistant .message-text h3,
+.fullscreen-chat.docsgpt-layout .chat-message.assistant .message-text h4 { color: #ffffff; }
+.fullscreen-chat.docsgpt-layout .sidebar-account,
+.fullscreen-chat.docsgpt-layout .sidebar-account .user-name-sidebar { color: #ffffff; }
+.fullscreen-chat.docsgpt-layout .sidebar-account-tokens { color: #a3a3a3; }
+.fullscreen-chat.docsgpt-layout .new-chat-btn { background: transparent; color: #f2f2f2; border: 0; box-shadow: none; }
+.fullscreen-chat.docsgpt-layout .new-chat-btn:hover { background: #222222; color: #ffffff; }
+.fullscreen-chat.docsgpt-layout .chat-input-area {
+  display: flex; flex-direction: column; align-items: center;
+  width: 100%; box-sizing: border-box;
+}
+.fullscreen-chat.docsgpt-layout .chat-input-area .input-wrapper {
+  width: min(980px, 100%); max-width: 980px; margin: 0 auto; box-sizing: border-box;
+}
+.fullscreen-chat.docsgpt-layout .chat-input-area .composer-hint {
+  width: min(980px, 100%); max-width: 980px; margin: 10px auto 0; text-align: center;
+}
