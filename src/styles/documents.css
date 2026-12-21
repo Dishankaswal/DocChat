@@ -135,8 +135,11 @@
 .doc-icon-btn svg { width: 18px; height: 18px; }
 .doc-menu {
   /* Portalled to body with fixed coordinates so the scrolling table
-     container can never clip it. */
-  position: fixed; z-index: 200; width: 220px; padding: 6px;
+     container can never clip it. Body-level portals must stack above
+     the authenticated shell (.fullscreen-chat is fixed at z-index
+     9999), matching the account popover layer; in-shell dialogs and
+     toasts order themselves inside that stacking context. */
+  position: fixed; z-index: 10010; width: 220px; padding: 6px;
   border: 1px solid var(--border); border-radius: 8px; background: var(--dropdown); color: var(--foreground);
   box-shadow: 0 10px 28px color-mix(in srgb, var(--foreground) 14%, transparent);
 }
