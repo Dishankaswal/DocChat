@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Chip } from './ui';
 import { extractCitationNumbers, formatCitationSource } from '../../shared/rag.mjs';
 import { answerDemoQuestion, DEMO_QUESTIONS, SAMPLE_DOCUMENT } from '../data/sampleDocument';
 
@@ -89,9 +90,9 @@ export default function DemoMode({ onExit }) {
         <section className="demo-chat-card" aria-label="Demo chat">
           <div className="sample-prompts demo-prompts">
             {DEMO_QUESTIONS.map((q) => (
-              <button key={q} type="button" className="sample-prompt-btn" disabled={loading} onClick={() => ask(q)}>
+              <Chip key={q} className="sample-prompt-btn" disabled={loading} onClick={() => ask(q)}>
                 {q}
-              </button>
+              </Chip>
             ))}
           </div>
 

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button } from './ui';
 import { authRepository } from '../data/authRepository';
 import PrivacyNotice from './PrivacyNotice';
 import Turnstile, { TURNSTILE_SITE_KEY } from './Turnstile';
@@ -328,7 +329,7 @@ function Auth({ initialMode = 'login', onModeChange }) {
         )}
 
         <Turnstile onToken={setCaptchaToken} />
-        <button className="auth-button" type="submit" disabled={loading}>
+        <Button className="auth-button" type="submit" disabled={loading}>
           {loading ? (
             <>
               <span className="spinner"></span>
@@ -337,7 +338,7 @@ function Auth({ initialMode = 'login', onModeChange }) {
           ) : (
             mode === 'forgot' ? 'Send Reset Link' : isLogin ? 'Sign In' : 'Create Account'
           )}
-        </button>
+        </Button>
       </form>
 
       <div className="auth-footer">

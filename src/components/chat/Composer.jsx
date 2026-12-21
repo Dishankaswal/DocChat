@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Chip } from '../ui';
 import { ACCEPTED_FILE_TYPES } from '../../utils/fileValidation';
 
 const MAX_TEXTAREA_HEIGHT = 160;
@@ -43,9 +44,9 @@ const Composer = forwardRef(function Composer(
     <>
       {failedQuestion && !loading && (
         <div className="chat-input-area composer-retry">
-          <button type="button" className="sample-prompt-btn" onClick={() => onRetry(failedQuestion)}>
+          <Chip className="sample-prompt-btn" onClick={() => onRetry(failedQuestion)}>
             Retry last question
-          </button>
+          </Chip>
         </div>
       )}
       <div className="chat-input-area">

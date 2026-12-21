@@ -1,4 +1,4 @@
-.landing{--ink:#14101f;--muted:#5d5870;--surface:#fff;--alt:#f7f6fb;--line:#e6e2f0;--violet:#6d28d9;--violet-dark:#5b21b6;--ease:cubic-bezier(.22,1,.36,1);background:var(--surface);color:var(--ink);min-height:100dvh;overflow-x:clip;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+.landing{--ink:var(--ds-ink);--muted:var(--ds-ink-muted);--surface:var(--ds-paper);--alt:var(--ds-paper-alt);--line:var(--ds-line);--violet:var(--ds-violet);--violet-dark:var(--ds-violet-dark);--ease:var(--ds-ease);background:var(--surface);color:var(--ink);min-height:100dvh;overflow-x:clip;font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
 .landing-skip{position:absolute;left:-9999px}.landing-skip:focus{left:1rem;top:1rem;z-index:30;background:#fff;color:#111;padding:.6rem 1rem;border-radius:.5rem}
 .landing section[id],.landing main[id]{scroll-margin-top:76px}
 /* Slim sticky white header */
