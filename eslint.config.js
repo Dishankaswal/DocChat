@@ -30,7 +30,7 @@ export default [
     settings: { react: { version: 'detect' } },
   },
   {
-    files: ['netlify/**/*.mjs', 'tests/**/*.js', '*.config.js'],
+    files: ['netlify/**/*.mjs', 'shared/**/*.mjs', 'tests/**/*.js', '*.config.js'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',

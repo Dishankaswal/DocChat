@@ -89,3 +89,62 @@ export function createRateLimiter({ limit = 20, windowMs = 60_000 } = {}) {
     },
   };
 }
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Validate the non-generation actions (index-document / retrieve).
+ * Returns an error string, or null when the request is well-formed.
+ * Ownership is still enforced by Row Level Security in Postgres; this
+ * only rejects malformed or oversized input before any work is done.
+ */
+export function validateRagRequest(body) {
+  if (!body || typeof body !== 'object') return 'Invalid request body';
+
+  if (body.action === 'index-document') {
+    if (!UUID_PATTERN.test(body.documentId || '')) {
+      return 'Invalid document id';
+    }
+    return null;
+  }
+
+  if (body.action === 'retrieve') {
+    if (typeof body.query !== 'string' || !body.query.trim()) {
+      return 'Query is required';
+    }
+    if (body.query.length > 2000) return 'Query is too long';
+    if (
+      !Array.isArray(body.documentIds) ||
+      body.documentIds.length === 0 ||
+      body.documentIds.length > 20 ||
+      !body.documentIds.every((id) => UUID_PATTERN.test(id || ''))
+    ) {
+      return 'Invalid document selection';
+    }
+    if (
+      body.limit !== undefined &&
+      (!Number.isInteger(body.limit) || body.limit < 1 || body.limit > 20)
+    ) {
+      return 'Invalid result limit';
+    }
+    return null;
+  }
+
+  return 'Unsupported action';
+}
+
+/** True when Postgres/PostgREST says the RAG table or function is absent. */
+export function isRagNotConfigured(error) {
+  if (!error) return false;
+  const code = error.code || '';
+  const message = `${error.message || ''}`.toLowerCase();
+  return (
+    code === '42P01' || // undefined_table
+    code === '42883' || // undefined_function
+    code === 'PGRST202' || // function not found in schema cache
+    code === 'PGRST205' || // table not found in schema cache
+    message.includes('document_chunks') ||
+    message.includes('match_document_chunks')
+  );
+}
