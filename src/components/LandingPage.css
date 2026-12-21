@@ -38,6 +38,7 @@ html[data-theme='dark'] .landing{--ink:#f4f1ff;--muted:#bdb5d6;--surface:#17141f
 .landing-steps b{width:42px;height:42px;margin:auto;display:grid;place-items:center;border-radius:50%;color:#fff;background:linear-gradient(135deg,#667eea,#764ba2)}
 .landing-steps span,.landing-card p,.landing-demo p,.landing-faq p{color:var(--muted);line-height:1.6}
 .landing-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+.landing-grid-six{grid-template-columns:repeat(3,1fr)}
 .landing-card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:1.5rem;transition:transform .18s,box-shadow .18s}.landing-card:hover{transform:translateY(-4px);box-shadow:0 16px 38px rgba(80,55,170,.13)}
 .landing-card>span{font-size:1.7rem}.landing-card h3{margin:.8rem 0 .45rem}
 .landing-demo{display:grid;grid-template-columns:1.1fr .9fr;gap:3rem;align-items:center}.landing-demo .landing-kicker,.landing-demo h2{text-align:left;margin-left:0}.landing-demo h2{margin-bottom:1rem}.landing-demo p{margin-bottom:1.5rem}

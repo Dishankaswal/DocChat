@@ -15,6 +15,8 @@ const USE_CASES = [
   ['🏠', 'Leases & contracts', 'Find dates, notice periods, amounts and obligations without reading every clause.'],
   ['💼', 'Work documents', 'Summarise reports and policies, then jump straight to the passage behind each point.'],
   ['🧾', 'Personal paperwork', 'Keep track of deadlines and details across the documents that matter to you.'],
+  ['⚖️', 'Lawyers', 'Search case files and agreements faster, then check every answer against the cited clause.'],
+  ['📊', 'Consultants', 'Read client reports and proposals quickly, pulling out key findings with their sources.'],
 ];
 
 const FAQS = [
@@ -164,7 +166,7 @@ function LandingPage({ onSignIn, onGetStarted, onDemo }) {
         <section data-reveal className="landing-section landing-section-alt">
           <p className="landing-kicker">Use cases</p>
           <h2>Useful wherever documents pile up</h2>
-          <div className="landing-grid landing-grid-four">
+          <div className="landing-grid landing-grid-six">
             {USE_CASES.map(([icon, title, text], index) => (
               <article data-reveal className="landing-card" key={title} style={{ '--reveal-delay': `${index * 70}ms` }}>
                 <span aria-hidden="true">{icon}</span><h3>{title}</h3><p>{text}</p>
