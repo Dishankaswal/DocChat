@@ -1,7 +1,7 @@
 // Rendering shell for the signed-in chat. State and side effects
 // live in useDocChat; Supabase queries live in the data layer.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { GEMINI_TOKEN_LIMIT, useDocChat } from '../hooks/useDocChat';
+import { useDocChat } from '../hooks/useDocChat';
 import Sidebar from './chat/Sidebar';
 import MessageList from './chat/MessageList';
 import Composer from './chat/Composer';
@@ -11,7 +11,12 @@ import { appViewPath, chatPath } from '../utils/navigation';
 
 function ChatInterface({ userId, onLogout, userDisplayName, onReady, route, onNavigate }) {
   const chat = useDocChat(userId);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth > 768);
+  const [knowledgeOpenSignal, setKnowledgeOpenSignal] = useState(0);
+  const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
+  const [renamingHeader, setRenamingHeader] = useState(false);
+  const [headerRenameValue, setHeaderRenameValue] = useState('');
+  const topbarRef = useRef(null);
   const view = route?.view || 'home';
   const routeChatId = route?.chatId || null;
   const viewerDocId = route?.params?.get('document') || null;
@@ -65,7 +70,16 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady, route, onNa
     }
   }, [view, currentChatId, routeChatId, onNavigate]);
 
-  const goView = (next) => onNavigate?.(appViewPath(next, chat.currentChatId));
+  const goView = (next) => {
+    setKnowledgeOpenSignal(0);
+    setHeaderMenuOpen(false);
+    onNavigate?.(appViewPath(next, chat.currentChatId));
+  };
+  const openKnowledge = () => {
+    if (view !== 'home') onNavigate?.(appViewPath('home', chat.currentChatId));
+    setKnowledgeOpenSignal((value) => value + 1);
+    if (window.innerWidth <= 768) setSidebarOpen(false);
+  };
   const viewerFile = viewerDocId ? chat.files.find((f) => f.id === viewerDocId) : null;
   const [openedCitation, setOpenedCitation] = useState(null);
   const viewer = viewerFile
@@ -98,13 +112,62 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady, route, onNa
     ) || chat.files.find((f) => f.file_name === (citation.fileName || citation.file_name));
     if (file) openViewer(file, citation);
   };
-  const openSelectedDocument = () => {
-    const file = chat.files.find((f) => chat.selectedFiles.includes(f.id));
-    if (file) openViewer(file, null);
+  useEffect(() => {
+    if (!headerMenuOpen) return undefined;
+    const onPointer = (e) => {
+      if (!topbarRef.current?.contains(e.target)) setHeaderMenuOpen(false);
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape') setHeaderMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [headerMenuOpen]);
+
+  const submitHeaderRename = async () => {
+    const title = headerRenameValue.trim();
+    setRenamingHeader(false);
+    if (currentChat && title && title !== currentChat.title) {
+      await chat.renameChat(currentChat.id, title);
+    }
   };
 
+  const conversationMenu = headerMenuOpen && currentChat && view === 'home' ? (
+    <div className="header-conversation-menu" role="menu" aria-label="Conversation actions">
+      <button
+        type="button"
+        role="menuitem"
+        onClick={() => {
+          setHeaderMenuOpen(false);
+          setHeaderRenameValue(currentChat.title);
+          setRenamingHeader(true);
+        }}
+      >
+        Rename
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        className="destructive"
+        onClick={async () => {
+          setHeaderMenuOpen(false);
+          if (confirm('Delete this chat?')) {
+            await chat.deleteChat(currentChat.id);
+            if (routeChatId === currentChat.id) onNavigate?.('/app', { replace: true });
+          }
+        }}
+      >
+        Delete
+      </button>
+    </div>
+  ) : null;
+
   return (
-    <div className={`fullscreen-chat docsgpt-layout anything-layout${view === 'documents' ? ' documents-mode' : ''}`}>
+    <div className={`fullscreen-chat docsgpt-layout anything-layout proposed-layout${view === 'documents' ? ' documents-mode' : ''}`}>
       <Sidebar
         open={sidebarOpen}
         chats={chat.chats}
@@ -113,74 +176,82 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady, route, onNa
         userDisplayName={userDisplayName}
         view={view}
         onNavigate={(next) => { goView(next); if (window.innerWidth <= 768) setSidebarOpen(false); }}
-        onNewChat={goNewChat}
-        onLoadChat={(id) => onNavigate?.(chatPath(id))}
+        onNewChat={() => { goNewChat(); if (window.innerWidth <= 768) setSidebarOpen(false); }}
+        onLoadChat={(id) => { onNavigate?.(chatPath(id)); if (window.innerWidth <= 768) setSidebarOpen(false); }}
+        onRenameChat={chat.renameChat}
         onDeleteChat={async (id) => { await chat.deleteChat(id); if (routeChatId === id) onNavigate?.('/app', { replace: true }); }}
         onCollapse={() => setSidebarOpen(false)}
+        onExpand={() => setSidebarOpen(true)}
+        onOpenKnowledge={openKnowledge}
       />
 
       <div className={`chat-workspace ${viewer ? 'viewer-open' : ''}`}>
       <div className="chat-main-area">
-        <div className="chat-topbar">
-          {!sidebarOpen && (<button
-            type="button"
-            className="sidebar-toggle"
-            aria-label={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
-            aria-expanded={sidebarOpen}
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-          >
-            ☰
-          </button>)}
-          <div className="chat-topbar-title" title={chatTitle}>
-            <span aria-hidden="true">▤</span> {view === 'home' ? chatTitle : view[0].toUpperCase() + view.slice(1)}
-          </div>
-          <span className="chat-topbar-spacer" />
-          {view === 'home' && chat.selectedFiles.length > 0 && !viewer && (
-            <button type="button" className="viewer-open-btn" onClick={openSelectedDocument}>
-              View document
+        <div className="chat-topbar" ref={topbarRef}>
+          {!sidebarOpen && (
+            <button
+              type="button"
+              className="sidebar-toggle sidebar-mobile-toggle"
+              aria-label="Open sidebar"
+              aria-expanded={sidebarOpen}
+              onClick={() => setSidebarOpen(true)}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
             </button>
           )}
+          {renamingHeader && currentChat ? (
+            <form
+              className="header-rename-form"
+              onSubmit={(e) => { e.preventDefault(); submitHeaderRename(); }}
+            >
+              <input
+                aria-label={`Rename ${currentChat.title}`}
+                value={headerRenameValue}
+                autoFocus
+                onChange={(e) => setHeaderRenameValue(e.target.value)}
+                onBlur={submitHeaderRename}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') setRenamingHeader(false);
+                }}
+              />
+            </form>
+          ) : currentChat && view === 'home' ? (
+            <button
+              type="button"
+              className="chat-topbar-title chat-title-menu-btn"
+              title={chatTitle}
+              aria-haspopup="menu"
+              aria-expanded={headerMenuOpen}
+              onClick={() => setHeaderMenuOpen((value) => !value)}
+            >
+              <span>{chatTitle}</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6" /></svg>
+            </button>
+          ) : (
+            <div className="chat-topbar-title" title={chatTitle}>
+              {view === 'home' ? chatTitle : view[0].toUpperCase() + view.slice(1)}
+            </div>
+          )}
+          <span className="chat-topbar-spacer" />
           {chat.toast && (
             <div className="toast" role="status" aria-live="polite">
               {chat.toast}
             </div>
           )}
-          {chat.selectedFiles.length > 0 && (
-            <div className="topbar-info">
-              <div className="selected-chips" aria-label="Selected documents">
-                {chat.files
-                  .filter((file) => chat.selectedFiles.includes(file.id))
-                  .map((file) => (
-                    <span key={file.id} className="document-chip">
-                      <span className="document-chip-name">{file.file_name}</span>
-                      <button
-                        type="button"
-                        aria-label={`Remove ${file.file_name} from this chat`}
-                        onClick={() => chat.toggleFileSelection(file.id)}
-                      >
-                        ×
-                      </button>
-                    </span>
-                  ))}
-                <button
-                  type="button"
-                  className="clear-selection-btn"
-                  onClick={() => chat.setSelectedFiles([])}
-                >
-                  Clear all
-                </button>
-              </div>
-              <span className="selected-tokens-badge">
-                {chat.selectedTokens.toLocaleString()} /{' '}
-                {GEMINI_TOKEN_LIMIT.toLocaleString()} tokens
-              </span>
-            </div>
+          {currentChat && view === 'home' && (
+            <button
+              type="button"
+              className="header-menu-btn"
+              aria-label="Conversation actions"
+              aria-haspopup="menu"
+              aria-expanded={headerMenuOpen}
+              onClick={() => setHeaderMenuOpen((value) => !value)}
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
+            </button>
           )}
-          <button type="button" className="topbar-avatar" aria-label="Open settings" title={userDisplayName} onClick={() => goView('settings')}>
-            {(userDisplayName || 'DocChat').split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}
-          </button>
+          {conversationMenu}
         </div>
-
         {view === 'documents' ? (
           <div className="documents-workspace">
             <DocumentsPanel
@@ -245,6 +316,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady, route, onNa
           onToggleFile={chat.toggleFileSelection}
           onUploadFile={chat.uploadFile}
           onOpenDocuments={() => goView('documents')}
+          knowledgeOpenSignal={knowledgeOpenSignal}
         />
           </>
         )}

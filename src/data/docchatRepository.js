@@ -174,6 +174,14 @@ export function createDocChatRepository(client = supabase) {
     };
   }
 
+  async function renameChat(chatId, title) {
+    const { error } = await client
+      .from('chats')
+      .update({ title })
+      .eq('id', chatId);
+    if (error) throw error;
+  }
+
   async function deleteChat(chatId) {
     const { error } = await client.from('chats').delete().eq('id', chatId);
     if (error) throw error;
@@ -312,6 +320,7 @@ export function createDocChatRepository(client = supabase) {
     fetchChats,
     saveChat,
     loadChat,
+    renameChat,
     deleteChat,
     insertDocument,
     uploadOriginal,

@@ -15,6 +15,55 @@
  *   1100px compact sidebar
  *   1250px document viewer squeeze
  */
+/*
+ * Semantic theme tokens (shadcn/ui naming pattern). Components must
+ * read these variables, never hardcode palette values. Light is the
+ * default; [data-theme='dark'] is set before first paint by
+ * public/theme-init.js from the Light/Dark/System preference.
+ */
+:root,
+:root[data-theme='light'] {
+  --background: #FFFFFF;
+  --sidebar: #F7F7F8;
+  --foreground: #18181B;
+  --text-secondary: #52525B;
+  --muted-foreground: #71717A;
+  --sidebar-accent: #E8E8EB;
+  --sidebar-hover: #EFEFF1;
+  --border: #E4E4E7;
+  --icon: #71717A;
+  --dropdown: #FFFFFF;
+  --composer: #F7F7F8;
+  --user-bubble: #F0F0F2;
+  --avatar: #E4E4E7;
+  --primary: #2563EB;
+  --primary-hover: #1D4ED8;
+  --primary-foreground: #FFFFFF;
+  --destructive: #DC2626;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --background: #0D0D0D;
+  --sidebar: #151515;
+  --foreground: #EEEEEE;
+  --text-secondary: #BBBBBB;
+  --muted-foreground: #999999;
+  --sidebar-accent: #292929;
+  --sidebar-hover: #222222;
+  --border: #333333;
+  --icon: #AAAAAA;
+  --dropdown: #202020;
+  --composer: #1C1C1C;
+  --user-bubble: #272727;
+  --avatar: #333333;
+  --primary: #2563EB;
+  --primary-hover: #1D4ED8;
+  --primary-foreground: #FFFFFF;
+  --destructive: #F87171;
+  color-scheme: dark;
+}
+
 :root {
   /* Brand */
   --ds-violet: #6d28d9;
@@ -60,11 +109,12 @@
 
   /* Motion */
   --ds-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --ds-duration: 0.25s;
+  --ds-duration: 0.18s;
 
   /* Layout */
-  --ds-sidebar-width: 292px;
-  --ds-composer-width: 750px;
+  --ds-sidebar-width: 260px;
+  --ds-sidebar-collapsed-width: 56px;
+  --ds-composer-width: 800px;
   --ds-content-width: 1240px;
 }
 

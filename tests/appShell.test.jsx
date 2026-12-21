@@ -119,25 +119,24 @@ describe('signed in app shell', () => {
     expect(screen.getByText(/Check the source/)).toBeTruthy();
   });
 
-  it('uses two pane dark layout with wide sidebar and centred chat column', () => {
-    const css = readFileSync('src/index.css', 'utf8');
-    expect(css).toContain('.fullscreen-chat.viewer-layout');
-    expect(css).toContain('width: 384px; flex: 0 0 384px;');
-    expect(css).toContain('.fullscreen-chat.docsgpt-layout');
-    expect(css).toContain('max-width: 780px;');
-    expect(css).toContain('.sources-popover {');
-    expect(css).toContain('background: #0d0d0d;');
-    expect(css).toContain('.files-column {');
-    expect(css).toContain('width: 370px; flex: 0 0 370px;');
-    expect(css).toContain('background: #212121;');
-    expect(css).toContain('.chat-sidebar.closed');
-    expect(css).toContain('.document-viewer {');
-    expect(css).toContain('.citation-chip {');
-    expect(css).not.toContain('data-theme');
-    expect(css).not.toContain('.theme-toggle');
-    expect(readFileSync('index.html', 'utf8')).not.toContain('theme-init');
+  it('uses the proposed flat workspace with exact theme tokens', () => {
+    const css = readFileSync('src/styles/workspace.css', 'utf8');
+    const tokens = readFileSync('src/styles/design-system.css', 'utf8');
+    const sidebarCss = readFileSync('src/styles/sidebar.css', 'utf8');
+    expect(css).toContain('.fullscreen-chat.proposed-layout');
+    expect(css).toContain('max-width: 800px');
+    expect(css).toContain('border-radius: 16px');
+    expect(css).toContain('background: var(--user-bubble)');
+    expect(css).not.toContain('linear-gradient');
+    expect(sidebarCss).toContain('width: var(--ds-sidebar-width)');
+    expect(tokens).toContain('--ds-sidebar-width: 260px');
+    expect(tokens).toContain('--ds-sidebar-collapsed-width: 56px');
+    expect(tokens).toContain('--background: #FFFFFF');
+    expect(tokens).toContain('--background: #0D0D0D');
+    expect(tokens).toContain('--composer: #F7F7F8');
+    expect(tokens).toContain('--composer: #1C1C1C');
+    expect(readFileSync('index.html', 'utf8')).toContain('theme-init');
   });
-
   it('files column searches, lists and shows storage usage', () => {
     const onOpenFile = vi.fn();
     const props = {
@@ -243,9 +242,9 @@ describe('signed in app shell', () => {
         { id: 'c2', title: 'Paper summary', updated_at: '2026-12-21' },
       ],
     })} />);
-    expect(screen.getByText('Only you')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Chats' })).toBeTruthy();
-    expect(screen.getByText('My documents')).toBeTruthy();
+    expect(screen.getByText('Personal workspace')).toBeTruthy();
+    expect(screen.getByText('My Documents')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Search Chats' }));
     fireEvent.change(screen.getByLabelText('Search chats'), { target: { value: 'paper' } });
     expect(screen.queryByText('Lease questions')).toBeNull();
     expect(screen.getByText('Paper summary')).toBeTruthy();
