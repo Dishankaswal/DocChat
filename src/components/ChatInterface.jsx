@@ -6,7 +6,7 @@ import Sidebar from './chat/Sidebar';
 import MessageList from './chat/MessageList';
 import Composer from './chat/Composer';
 import DocumentViewer from './chat/DocumentViewer';
-import { DocumentsPanel, FilesColumn, HelpPanel, SettingsPanel } from './chat/AppPanels';
+import { DocumentsPanel, HelpPanel, SettingsPanel } from './chat/AppPanels';
 
 function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
   const chat = useDocChat(userId);
@@ -55,7 +55,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
   };
 
   return (
-    <div className={`fullscreen-chat viewer-layout${view === 'documents' ? ' documents-mode' : ''}`}>
+    <div className={`fullscreen-chat viewer-layout docsgpt-layout${view === 'documents' ? ' documents-mode' : ''}`}>
       <Sidebar
         open={sidebarOpen}
         chats={chat.chats}
@@ -67,27 +67,13 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
         onNewChat={chat.newChat}
         onLoadChat={chat.loadChat}
         onDeleteChat={chat.deleteChat}
+        onCollapse={() => setSidebarOpen(false)}
       />
 
       <div className={`chat-workspace ${viewer ? 'viewer-open' : ''}`}>
-      <FilesColumn
-        files={chat.files}
-        selectedFiles={chat.selectedFiles}
-        selectedTokens={chat.selectedTokens}
-        indexedIds={chat.indexedIds}
-        indexingId={chat.indexingId}
-        uploadProgress={chat.uploadProgress}
-        wouldExceedLimit={chat.wouldExceedLimit}
-        onToggleFile={chat.toggleFileSelection}
-        onIndexFile={chat.indexFile}
-        onDeleteFile={chat.deleteFile}
-        onUploadFile={chat.uploadFile}
-        onRetryFile={chat.retryFile}
-        onOpenFile={(file) => setViewer({ file, citation: null })}
-      />
       <div className="chat-main-area">
         <div className="chat-topbar">
-          <button
+          {!sidebarOpen && (<button
             type="button"
             className="sidebar-toggle"
             aria-label={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
@@ -95,7 +81,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
             onClick={() => setSidebarOpen(!sidebarOpen)}
           >
             ☰
-          </button>
+          </button>)}
           <div className="chat-topbar-title" title={chatTitle}>
             <span aria-hidden="true">▤</span> {view === 'home' ? chatTitle : view[0].toUpperCase() + view.slice(1)}
           </div>
@@ -141,6 +127,9 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
               </span>
             </div>
           )}
+          <button type="button" className="topbar-avatar" aria-label="Open settings" title={userDisplayName} onClick={() => setView('settings')}>
+            {(userDisplayName || 'DocChat').split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}
+          </button>
         </div>
 
         {view === 'documents' ? (
@@ -200,6 +189,13 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
           onSend={() => chat.sendMessage()}
           onStop={chat.stopGenerating}
           onRetry={(question) => chat.sendMessage(question, { retry: true })}
+          files={chat.files}
+          selectedFiles={chat.selectedFiles}
+          wouldExceedLimit={chat.wouldExceedLimit}
+          uploadProgress={chat.uploadProgress}
+          onToggleFile={chat.toggleFileSelection}
+          onUploadFile={chat.uploadFile}
+          onOpenDocuments={() => setView('documents')}
         />
           </>
         )}

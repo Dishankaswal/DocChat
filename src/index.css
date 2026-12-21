@@ -2941,3 +2941,267 @@ body { background: #f7f7f8; color: #1a1a1a; }
   }
   .viewer-layout .chat-sidebar.closed { margin-left: 0; transform: translateX(-105%); }
 }
+
+/* DocsGPT-style two pane chat (original DocChat design) */
+.fullscreen-chat.docsgpt-layout {
+  display: flex; height: 100dvh; padding: 0; gap: 0;
+  background: #171717; color: #ececec; overflow: hidden;
+}
+.fullscreen-chat.docsgpt-layout::before,
+.fullscreen-chat.docsgpt-layout::after { display: none; }
+.docsgpt-layout .chat-sidebar {
+  width: 384px; flex: 0 0 384px; height: 100%; margin: 0; border-radius: 0;
+  background: #0d0d0d; color: #ececec; border-right: 1px solid #262626;
+  backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none;
+  display: flex; flex-direction: column; transition: margin-left 0.25s ease, transform 0.25s ease;
+}
+.docsgpt-layout .chat-sidebar.closed { margin-left: -384px; transform: none; }
+.docsgpt-layout .sidebar-header { padding: 18px 16px 8px; background: transparent; border: 0; }
+.docsgpt-layout .sidebar-brand-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.docsgpt-layout .sidebar-brand { display: flex; align-items: center; gap: 10px; font-size: 1.05rem; font-weight: 700; color: #fff; }
+.docsgpt-layout .sidebar-brand small { display: block; font-size: 0.72rem; font-weight: 500; color: #9a9a9a; margin-top: 1px; }
+.docsgpt-layout .sidebar-brand-icon {
+  width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px;
+  background: linear-gradient(135deg, #7c6cf6, #5b4bc4); color: #fff; font-size: 1rem;
+}
+.docsgpt-layout .sidebar-collapse-btn {
+  width: 34px; height: 34px; border-radius: 9px; border: 1px solid #2c2c2c;
+  background: #1a1a1a; color: #cfcfcf; font-size: 1.25rem; cursor: pointer; line-height: 1;
+}
+.docsgpt-layout .sidebar-collapse-btn:hover { background: #242424; color: #fff; }
+.docsgpt-layout .new-chat-btn {
+  width: 100%; margin: 16px 0 10px; padding: 11px 16px; border-radius: 999px;
+  border: 1px solid #333; background: #f5f5f5; color: #111; font-weight: 650;
+  display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer;
+}
+.docsgpt-layout .new-chat-btn:hover { background: #fff; }
+.docsgpt-layout .sidebar-nav { display: flex; flex-direction: column; gap: 2px; }
+.docsgpt-layout .sidebar-nav button,
+.docsgpt-layout .sidebar-settings-row {
+  display: flex; align-items: center; gap: 11px; width: 100%; text-align: left;
+  padding: 10px 12px; border: 0; border-radius: 10px; background: transparent;
+  color: #d8d8d8; font-size: 0.94rem; cursor: pointer;
+}
+.docsgpt-layout .sidebar-nav button:hover,
+.docsgpt-layout .sidebar-settings-row:hover { background: #1e1e1e; color: #fff; }
+.docsgpt-layout .sidebar-nav button.active,
+.docsgpt-layout .sidebar-settings-row.active { background: #262626; color: #fff; }
+.docsgpt-layout .sidebar-nav-icon { width: 19px; height: 19px; display: grid; place-items: center; flex: 0 0 19px; }
+.docsgpt-layout .sidebar-nav-icon svg { width: 18px; height: 18px; fill: currentColor; }
+.docsgpt-layout .sidebar-content { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 10px; }
+.docsgpt-layout .sidebar-section h3 {
+  margin: 4px 8px 10px; font-size: 0.78rem; letter-spacing: 0.08em;
+  text-transform: uppercase; color: #8f8f8f; font-weight: 650;
+}
+.docsgpt-layout .sidebar-chat-search,
+.docsgpt-layout .sources-search {
+  display: flex; align-items: center; gap: 8px; margin: 0 4px 10px; padding: 8px 12px;
+  border-radius: 999px; background: #1a1a1a; border: 1px solid #2b2b2b; color: #9a9a9a;
+}
+.docsgpt-layout .sidebar-chat-search input,
+.docsgpt-layout .sources-search input {
+  flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: #f0f0f0; font: inherit; font-size: 0.9rem;
+}
+.docsgpt-layout .sidebar-chats { display: flex; flex-direction: column; gap: 2px; }
+.docsgpt-layout .sidebar-chat-item {
+  display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px;
+  cursor: pointer; color: #dcdcdc; background: transparent; border: 0;
+}
+.docsgpt-layout .sidebar-chat-item:hover { background: #1c1c1c; }
+.docsgpt-layout .sidebar-chat-item.active { background: #262626; color: #fff; }
+.docsgpt-layout .sidebar-chat-info { flex: 1; min-width: 0; }
+.docsgpt-layout .sidebar-chat-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 0.93rem; }
+.docsgpt-layout .sidebar-chat-date { font-size: 0.74rem; color: #8a8a8a; margin-top: 2px; }
+.docsgpt-layout .delete-chat-btn {
+  border: 0; background: transparent; color: #9a9a9a; font-size: 1.05rem; cursor: pointer;
+  width: 28px; height: 28px; border-radius: 8px; opacity: 0;
+}
+.docsgpt-layout .sidebar-chat-item:hover .delete-chat-btn,
+.docsgpt-layout .delete-chat-btn:focus-visible { opacity: 1; }
+.docsgpt-layout .delete-chat-btn:hover { background: #333; color: #fff; }
+.docsgpt-layout .no-chats-sidebar { color: #8a8a8a; font-size: 0.9rem; padding: 8px 12px; }
+.docsgpt-layout .sidebar-footer { padding: 10px 12px 14px; border-top: 1px solid #232323; background: transparent; }
+.docsgpt-layout .sidebar-account {
+  display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 10px;
+  border: 0; border-radius: 12px; background: transparent; color: #f0f0f0; cursor: pointer; text-align: left;
+}
+.docsgpt-layout .sidebar-account:hover { background: #1e1e1e; }
+.docsgpt-layout .sidebar-avatar,
+.docsgpt-layout .topbar-avatar {
+  width: 36px; height: 36px; flex: 0 0 36px; border-radius: 50%; display: grid; place-items: center;
+  background: linear-gradient(135deg, #7c6cf6, #5b4bc4); color: #fff; font-weight: 700; font-size: 0.82rem; border: 0;
+}
+.docsgpt-layout .sidebar-account-text { display: flex; flex-direction: column; min-width: 0; }
+.docsgpt-layout .user-name-sidebar { font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.docsgpt-layout .sidebar-account-tokens { font-size: 0.74rem; color: #8f8f8f; margin-top: 1px; }
+
+.docsgpt-layout .chat-workspace { flex: 1; min-width: 0; min-height: 0; display: flex; margin: 0; border-radius: 0; background: #212121; }
+.docsgpt-layout .chat-main-area {
+  flex: 1; min-width: 0; display: flex; flex-direction: column;
+  background: #212121; backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.docsgpt-layout .chat-topbar {
+  position: static; height: 58px; flex: 0 0 58px; display: flex; align-items: center; gap: 12px;
+  padding: 0 18px; background: #212121; border-bottom: 1px solid #2c2c2c; pointer-events: auto;
+}
+.docsgpt-layout .chat-topbar > * { display: revert; }
+.docsgpt-layout .sidebar-toggle {
+  width: 36px; height: 36px; border-radius: 10px; border: 1px solid #333;
+  background: #2a2a2a; color: #eee; cursor: pointer;
+}
+.docsgpt-layout .chat-topbar-title { font-weight: 650; color: #f2f2f2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.docsgpt-layout .chat-topbar-spacer { flex: 1; }
+.docsgpt-layout .topbar-avatar { cursor: pointer; margin-left: auto; }
+.docsgpt-layout .viewer-open-btn {
+  border: 1px solid #3a3a3a; background: #2a2a2a; color: #eee; border-radius: 999px;
+  padding: 8px 14px; cursor: pointer; font-weight: 600;
+}
+.docsgpt-layout .topbar-info { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.docsgpt-layout .selected-chips { display: flex; gap: 6px; overflow-x: auto; max-width: 38vw; }
+.docsgpt-layout .document-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 6px 5px 11px;
+  border-radius: 999px; background: #2e2a4d; color: #ddd6ff; font-size: 0.8rem; white-space: nowrap;
+}
+.docsgpt-layout .document-chip button { border: 0; background: transparent; color: inherit; cursor: pointer; }
+.docsgpt-layout .clear-selection-btn { border: 0; background: transparent; color: #b9b9b9; cursor: pointer; white-space: nowrap; }
+.docsgpt-layout .selected-tokens-badge { color: #9a9a9a; font-size: 0.78rem; white-space: nowrap; }
+.docsgpt-layout .toast { color: #d8d8d8; font-size: 0.86rem; }
+
+.docsgpt-layout .chat-messages-area { flex: 1; min-height: 0; overflow-y: auto; padding: 0 20px; }
+.docsgpt-layout .messages-list,
+.docsgpt-layout .chat-empty-state { max-width: 780px; margin: 0 auto; width: 100%; }
+.docsgpt-layout .chat-empty-state {
+  min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: 40px 0 28px; color: #ececec;
+}
+.docsgpt-layout .chat-empty-state h1 { font-size: clamp(2rem, 4vw, 2.7rem); letter-spacing: -0.035em; color: #fff; margin: 0 0 14px; }
+.docsgpt-layout .empty-hint { color: #c9c9c9; line-height: 1.55; max-width: 620px; margin: 0; }
+.docsgpt-layout .chat-upload-prompt {
+  margin-top: 24px; display: inline-flex; align-items: center; gap: 10px; cursor: pointer;
+  padding: 14px 28px; border-radius: 999px; font-weight: 700; color: #fff;
+  background: linear-gradient(135deg, #7c7cf4, #6366e8); box-shadow: 0 14px 34px rgba(99,102,232,0.35);
+}
+.docsgpt-layout .sample-prompts { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 34px; width: 100%; }
+.docsgpt-layout .sample-prompt-btn {
+  max-width: 640px; padding: 13px 24px; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.08); color: #f2f2f2; font: inherit;
+}
+.docsgpt-layout .sample-prompt-btn:hover { background: rgba(255,255,255,0.14); }
+
+.docsgpt-layout .messages-list { display: flex; flex-direction: column; gap: 26px; padding: 34px 0 30px; }
+.docsgpt-layout .chat-message { display: flex; gap: 12px; align-items: flex-start; }
+.docsgpt-layout .chat-message.user { flex-direction: row-reverse; }
+.docsgpt-layout .message-avatar {
+  width: 32px; height: 32px; flex: 0 0 32px; border-radius: 50%; display: grid; place-items: center;
+  background: #333; color: #eee;
+}
+.docsgpt-layout .message-avatar.assistant { background: linear-gradient(135deg, #7c6cf6, #5b4bc4); color: #fff; }
+.docsgpt-layout .message-avatar svg { width: 17px; height: 17px; fill: currentColor; }
+.docsgpt-layout .message-author { display: none; }
+.docsgpt-layout .chat-message .message-text { line-height: 1.65; color: #ececec; min-width: 0; overflow-wrap: anywhere; }
+.docsgpt-layout .chat-message.user .message-text {
+  max-width: 72%; padding: 11px 17px; border-radius: 22px 22px 6px 22px;
+  background: #2f2f2f; color: #fff; white-space: pre-wrap;
+}
+.docsgpt-layout .chat-message.assistant .message-text {
+  flex: 1; padding: 2px 0; background: transparent; border: 0; box-shadow: none; border-radius: 0;
+}
+.docsgpt-layout .message-text p { margin: 0 0 0.8em; }
+.docsgpt-layout .message-actions { display: flex; gap: 6px; margin-top: 10px; }
+.docsgpt-layout .message-actions button {
+  border: 0; background: transparent; color: #a8a8a8; padding: 6px 9px; border-radius: 8px; cursor: pointer; font-size: 0.82rem;
+}
+.docsgpt-layout .message-actions button:hover { background: #2c2c2c; color: #fff; }
+.docsgpt-layout .citation-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.docsgpt-layout .citation-chip {
+  display: inline-flex; gap: 7px; align-items: center; padding: 8px 13px; border-radius: 999px;
+  border: 1px solid #3d3766; background: #292447; color: #ddd6ff; cursor: pointer; font-size: 0.84rem;
+}
+.docsgpt-layout .citation-item { color: #bdbdbd; font-size: 0.86rem; margin-top: 6px; }
+.docsgpt-layout .citation-item summary { cursor: pointer; color: #a99df5; }
+
+.docsgpt-layout .chat-input-area { flex: 0 0 auto; padding: 10px 20px 14px; background: #212121; }
+.docsgpt-layout .composer-retry { display: flex; justify-content: center; padding-bottom: 0; }
+.docsgpt-layout .input-wrapper {
+  position: relative; max-width: 780px; margin: 0 auto; display: flex; flex-direction: column;
+  min-height: 118px; padding: 14px 14px 10px; border-radius: 26px;
+  background: #2b2b2b; border: 1px solid #3a3a3a; box-shadow: 0 18px 44px rgba(0,0,0,0.32);
+}
+.docsgpt-layout .input-wrapper textarea {
+  width: 100%; min-height: 56px; max-height: 160px; resize: none; border: 0; outline: 0;
+  background: transparent; color: #fff; font: inherit; line-height: 1.5; padding: 2px 6px;
+}
+.docsgpt-layout .input-wrapper textarea::placeholder { color: #9a9a9a; }
+.docsgpt-layout .composer-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
+.docsgpt-layout .composer-tools-left { display: flex; align-items: center; gap: 8px; }
+.docsgpt-layout .composer-tool-btn {
+  display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px; border-radius: 999px;
+  border: 1px solid #3d3d3d; background: #333; color: #ececec; font: inherit; font-size: 0.88rem;
+  font-weight: 600; cursor: pointer;
+}
+.docsgpt-layout .composer-tool-btn:hover { background: #3c3c3c; }
+.docsgpt-layout .sources-count {
+  min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; display: grid; place-items: center;
+  background: #6d5df0; color: #fff; font-size: 0.74rem;
+}
+.docsgpt-layout .input-wrapper .send-btn {
+  width: 40px; height: 40px; flex: 0 0 40px; border-radius: 50%; border: 0; cursor: pointer;
+  display: grid; place-items: center; background: #f5f5f5; color: #111; font-size: 1.05rem; font-weight: 800;
+}
+.docsgpt-layout .input-wrapper .send-btn:disabled { background: #3d3d3d; color: #8a8a8a; cursor: not-allowed; }
+.docsgpt-layout .input-wrapper .stop-btn { display: grid; place-items: center; background: #f5f5f5; }
+.docsgpt-layout .stop-icon { width: 11px; height: 11px; border-radius: 2px; background: #111; display: block; }
+.docsgpt-layout .composer-hint { max-width: 780px; margin: 9px auto 0; text-align: center; color: #8f8f8f; font-size: 0.76rem; }
+.docsgpt-layout .sources-popover {
+  position: absolute; left: 10px; bottom: calc(100% + 10px); width: min(420px, calc(100vw - 48px));
+  max-height: min(460px, 62dvh); display: flex; flex-direction: column; z-index: 60;
+  padding: 14px; border-radius: 18px; background: #262626; border: 1px solid #3d3d3d;
+  box-shadow: 0 24px 60px rgba(0,0,0,0.5); color: #ececec;
+}
+.docsgpt-layout .sources-popover-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.docsgpt-layout .sources-popover-head button { border: 0; background: transparent; color: #b7aaff; cursor: pointer; font-weight: 650; }
+.docsgpt-layout .sources-search { margin: 0 0 10px; background: #1d1d1d; }
+.docsgpt-layout .sources-list { overflow-y: auto; display: flex; flex-direction: column; gap: 2px; min-height: 0; }
+.docsgpt-layout .sources-item {
+  display: flex; align-items: center; gap: 10px; padding: 10px 11px; border-radius: 11px; cursor: pointer; color: #dedede;
+}
+.docsgpt-layout .sources-item:hover { background: #303030; }
+.docsgpt-layout .sources-item.selected { background: #2e2a4d; color: #fff; }
+.docsgpt-layout .sources-item-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.docsgpt-layout .sources-item small { color: #9a9a9a; }
+.docsgpt-layout .sources-empty { color: #9a9a9a; padding: 14px 8px; margin: 0; line-height: 1.5; }
+.docsgpt-layout .sources-upload {
+  margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 11px; border-radius: 999px; cursor: pointer; font-weight: 700; color: #fff;
+  background: linear-gradient(135deg, #7c7cf4, #6366e8);
+}
+
+.docsgpt-layout .documents-workspace,
+.docsgpt-layout .app-panel-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 26px 20px; background: #212121; }
+.docsgpt-layout .documents-card,
+.docsgpt-layout .app-panel { max-width: 860px; margin: 0 auto; }
+.docsgpt-layout .document-viewer {
+  width: min(560px, 44vw); flex: 0 0 min(560px, 44vw); height: 100%; min-height: 0;
+  border-left: 1px solid #333; background: #1b1b1b; color: #ececec;
+}
+@media (max-width: 1100px) {
+  .docsgpt-layout .chat-sidebar { width: 320px; flex-basis: 320px; }
+  .docsgpt-layout .chat-sidebar.closed { margin-left: -320px; }
+  .docsgpt-layout .selected-chips { display: none; }
+}
+@media (max-width: 768px) {
+  .docsgpt-layout .chat-sidebar {
+    position: fixed; inset: 0 auto 0 0; z-index: 70; height: 100dvh;
+    width: min(88vw, 360px); flex-basis: auto; box-shadow: 24px 0 60px rgba(0,0,0,0.5);
+  }
+  .docsgpt-layout .chat-sidebar.closed { margin-left: 0; transform: translateX(-105%); }
+  .docsgpt-layout .chat-messages-area, .docsgpt-layout .chat-input-area { padding-left: 12px; padding-right: 12px; }
+  .docsgpt-layout .chat-message.user .message-text { max-width: 86%; }
+  .docsgpt-layout .document-viewer {
+    position: fixed; inset: 0; z-index: 80; width: 100%; flex-basis: auto;
+  }
+  .docsgpt-layout .selected-tokens-badge, .docsgpt-layout .viewer-open-btn { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .docsgpt-layout .chat-sidebar { transition: none; }
+}

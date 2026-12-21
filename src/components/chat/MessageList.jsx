@@ -37,7 +37,7 @@ function MessageList({
               : 'Ask anything about your selected documents. Answers cite the exact sections they came from.'}
         </p>
         {selectedFiles.length === 0 && (
-          <label htmlFor="files-upload-input" className="chat-upload-prompt">
+          <label htmlFor="composer-attach-input" className="chat-upload-prompt">
             <span aria-hidden="true">⇪</span> Upload a document
           </label>
         )}

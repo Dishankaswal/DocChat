@@ -60,11 +60,10 @@ describe('signed in app shell', () => {
     const props = sidebarProps();
     render(<Sidebar {...props} />);
 
-    for (const label of ['Home', 'Documents', 'Help', 'Settings']) {
+    for (const label of ['Documents', 'Help', 'Settings']) {
       fireEvent.click(screen.getByRole('button', { name: new RegExp(label) }));
     }
     expect(props.onNavigate.mock.calls.map(([view]) => view)).toEqual([
-      'home',
       'documents',
       'help',
       'settings',
@@ -120,14 +119,17 @@ describe('signed in app shell', () => {
     expect(screen.getByText(/Check the source/)).toBeTruthy();
   });
 
-  it('uses viewer layout: ocean shell, glass sidebar, files column, frosted chat', () => {
+  it('uses two pane dark layout with wide sidebar and centred chat column', () => {
     const css = readFileSync('src/index.css', 'utf8');
     expect(css).toContain('.fullscreen-chat.viewer-layout');
-    expect(css).toContain('width: 255px; flex: 0 0 255px;');
-    expect(css).toContain('margin-top: 38px;');
+    expect(css).toContain('width: 384px; flex: 0 0 384px;');
+    expect(css).toContain('.fullscreen-chat.docsgpt-layout');
+    expect(css).toContain('max-width: 780px;');
+    expect(css).toContain('.sources-popover {');
+    expect(css).toContain('background: #0d0d0d;');
     expect(css).toContain('.files-column {');
     expect(css).toContain('width: 370px; flex: 0 0 370px;');
-    expect(css).toContain('rgba(122,152,178,0.62)');
+    expect(css).toContain('background: #212121;');
     expect(css).toContain('.chat-sidebar.closed');
     expect(css).toContain('.document-viewer {');
     expect(css).toContain('.citation-chip {');
@@ -170,7 +172,7 @@ describe('signed in app shell', () => {
     expect(screen.getByText(/0 files/)).toBeTruthy();
   });
 
-  it('keeps the composer compact with a balanced stop button', () => {
+  it('composer has sources popover, attach and balanced stop button, no model selector', () => {
     const css = readFileSync('src/index.css', 'utf8');
     expect(css).toContain('min-height: 52px;');
     expect(css).toContain('max-height: 128px;');
@@ -205,7 +207,46 @@ describe('signed in app shell', () => {
         onRetry={vi.fn()}
       />
     );
-    expect(screen.getByLabelText('Ask a question about your documents').style.height).toBe('0px');
+    expect(screen.getByLabelText('Ask a question about your documents').style.height).toBe('56px');
+    expect(screen.getByRole('button', { name: /Sources/ })).toBeTruthy();
+    expect(screen.getByText('Attach')).toBeTruthy();
+    expect(screen.queryByText(/model|agent/i)).toBeNull();
+  });
+  it('sources popover searches and selects documents', () => {
+    const onToggleFile = vi.fn();
+    render(
+      <Composer
+        ref={createRef()} input="" loading={false} failedQuestion=""
+        onInput={vi.fn()} onSend={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()}
+        files={[file, { ...file, id: 'f2', file_name: 'paper.pdf' }]}
+        selectedFiles={['f1']} wouldExceedLimit={() => false}
+        onToggleFile={onToggleFile} onUploadFile={vi.fn()} onOpenDocuments={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Sources/ }));
+    expect(screen.getByRole('dialog', { name: 'Choose sources' })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Search documents'), { target: { value: 'paper' } });
+    expect(screen.queryByText('lease.pdf')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Select document paper.pdf'));
+    expect(onToggleFile).toHaveBeenCalledWith('f2');
+    expect(screen.getByText('Upload a document')).toBeTruthy();
+  });
+
+  it('sidebar searches chats and collapses', () => {
+    const onCollapse = vi.fn();
+    render(<Sidebar {...sidebarProps({
+      onCollapse,
+      chats: [
+        { id: 'c1', title: 'Lease questions', updated_at: '2026-12-21' },
+        { id: 'c2', title: 'Paper summary', updated_at: '2026-12-21' },
+      ],
+    })} />);
+    expect(screen.getByRole('heading', { name: 'Chats' })).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Search chats'), { target: { value: 'paper' } });
+    expect(screen.queryByText('Lease questions')).toBeNull();
+    expect(screen.getByText('Paper summary')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+    expect(onCollapse).toHaveBeenCalled();
   });
 });
 
