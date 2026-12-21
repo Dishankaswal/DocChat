@@ -106,14 +106,14 @@ describe('signed in app shell', () => {
     const { rerender } = render(
       <SettingsPanel
         userDisplayName="Dishank Aswal"
-        theme="dark"
-        onToggleTheme={vi.fn()}
         onLogout={onLogout}
       />
     );
     fireEvent.click(screen.getByRole('button', { name: 'Logout' }));
     expect(onLogout).toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Delete account' })).toBeTruthy();
+    expect(screen.queryByText('Appearance')).toBeNull();
+    expect(screen.queryByRole('button', { name: /switch to (light|dark)/i })).toBeNull();
 
     rerender(<HelpPanel onOpenChat={vi.fn()} onOpenDocuments={vi.fn()} />);
     expect(screen.getByRole('heading', { name: 'Help' })).toBeTruthy();
@@ -131,6 +131,9 @@ describe('signed in app shell', () => {
     expect(css).toContain('.chat-sidebar.closed');
     expect(css).toContain('.document-viewer {');
     expect(css).toContain('.citation-chip {');
+    expect(css).not.toContain('data-theme');
+    expect(css).not.toContain('.theme-toggle');
+    expect(readFileSync('index.html', 'utf8')).not.toContain('theme-init');
   });
 
   it('files column searches, lists and shows storage usage', () => {
@@ -219,7 +222,7 @@ describe('user display name', () => {
     expect(screen.getByText('Dishank Aswal')).toBeTruthy();
     expect(screen.queryByText(/@example\.com/)).toBeNull();
     expect(document.querySelector('.sidebar-avatar').textContent).toBe('DA');
-    rerender(<SettingsPanel userDisplayName="Dishank Aswal" theme="light" onToggleTheme={vi.fn()} onLogout={vi.fn()} />);
+    rerender(<SettingsPanel userDisplayName="Dishank Aswal" onLogout={vi.fn()} />);
     expect(screen.getByText('Dishank Aswal')).toBeTruthy();
     expect(screen.queryByText(/@example\.com/)).toBeNull();
   });

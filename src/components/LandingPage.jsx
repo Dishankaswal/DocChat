@@ -7,7 +7,7 @@ const FEATURES = [
   ['🗂️', 'Many documents, one chat', 'Select several files and ask across all of them, including leases, papers, reports and notes together.'],
   ['🔐', 'Private by design', 'Your files live in a private bucket only your account can open, protected by row-level security.'],
   ['⚡', 'No sign-in demo', 'Try a guided sample document first. See cited answers working before you create an account.'],
-  ['🌗', 'Made for everyday use', 'Light and dark themes, keyboard shortcuts, saved chats and citations that stay with your history.'],
+  ['✨', 'Made for everyday use', 'Keyboard shortcuts, saved chats and citations that stay with your history.'],
 ];
 
 const USE_CASES = [

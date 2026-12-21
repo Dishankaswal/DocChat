@@ -346,7 +346,7 @@ export function HelpPanel({ onOpenChat, onOpenDocuments }) {
   );
 }
 
-export function SettingsPanel({ userDisplayName, theme, onToggleTheme, onLogout }) {
+export function SettingsPanel({ userDisplayName, onLogout }) {
   const deleteAccount = async () => {
     const typed = prompt(
       'Delete your account and all documents and chats permanently? Type DELETE to confirm.'
@@ -369,7 +369,7 @@ export function SettingsPanel({ userDisplayName, theme, onToggleTheme, onLogout 
         <div>
           <p className="app-panel-eyebrow">Account</p>
           <h1 id="settings-heading">Settings</h1>
-          <p>Manage your appearance and account.</p>
+          <p>Manage your account.</p>
         </div>
       </div>
       <div className="settings-list">
@@ -379,15 +379,6 @@ export function SettingsPanel({ userDisplayName, theme, onToggleTheme, onLogout 
             <p>{userDisplayName}</p>
           </div>
           <button type="button" onClick={onLogout}>Logout</button>
-        </article>
-        <article className="app-card settings-row">
-          <div>
-            <h2>Appearance</h2>
-            <p>Currently using the {theme} theme.</p>
-          </div>
-          <button type="button" onClick={onToggleTheme}>
-            Switch to {theme === 'dark' ? 'light' : 'dark'}
-          </button>
         </article>
         <article className="app-card settings-row danger-card">
           <div>
