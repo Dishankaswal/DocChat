@@ -441,7 +441,12 @@ function Sidebar({
               aria-expanded={accountOpen}
               title={open ? userDisplayName : undefined}
               data-tooltip={open ? undefined : userDisplayName}
-              onClick={() => setAccountOpen(!accountOpen)}
+              onClick={() => {
+                // Position before opening so the first painted frame
+                // is already above the footer, not unpositioned.
+                if (!accountOpen) positionAccountPopover();
+                setAccountOpen(!accountOpen);
+              }}
             >
               {avatarUrl ? (
                 <img className="sidebar-avatar sidebar-avatar-image" src={avatarUrl} alt="" />

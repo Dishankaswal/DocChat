@@ -874,7 +874,11 @@
 }
 .account-popover {
   position: fixed;
-  z-index: 120;
+  /* Portalled to document.body, outside the authenticated shell.
+     The shell (.fullscreen-chat in index.css) is fixed with
+     z-index 9999, so the popover must stack above that value or
+     it mounts behind the whole application and never appears. */
+  z-index: 10010;
   width: 276px;
   max-width: calc(100vw - 16px);
   padding: 12px;
