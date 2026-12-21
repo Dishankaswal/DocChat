@@ -2013,11 +2013,16 @@ body { background: #f7f7f8; color: #1a1a1a; }
 }
 
 /* Privacy notice + auth secondary actions (Phase B) */
-.privacy-notice { font-size: 0.82rem; text-align: left; min-width: 0; max-width: 100%; }
-.privacy-notice summary { cursor: pointer; opacity: 0.85; overflow-wrap: anywhere; }
-.privacy-notice-body { min-width: 0; max-width: 100%; }
-.privacy-notice-body ul { margin: 0.5rem 0 0; padding-left: 1.1rem; line-height: 1.45; opacity: 0.9; overflow-wrap: anywhere; }
+/* The auth card is light glass in both themes, so the notice uses
+   fixed dark colours instead of inheriting the white ocean text. */
+.privacy-notice { font-size: 0.82rem; text-align: left; min-width: 0; max-width: 100%; color: #52525b; }
+.privacy-notice summary { cursor: pointer; color: #18181b; font-weight: 600; overflow-wrap: anywhere; }
+.privacy-notice summary:hover { color: #2563eb; }
+.privacy-notice summary:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; border-radius: 4px; }
+.privacy-notice-body { min-width: 0; max-width: 100%; color: #52525b; }
+.privacy-notice-body ul { margin: 0.5rem 0 0; padding-left: 1.1rem; line-height: 1.45; overflow-wrap: anywhere; }
 .privacy-notice-body li { margin-top: 0.35rem; }
+.privacy-notice-body li::marker { color: #52525b; }
 .privacy-notice-auth { margin-top: 1rem; }
 .privacy-notice-sidebar { margin-bottom: 0.75rem; }
 .auth-secondary-actions {
@@ -2122,6 +2127,8 @@ body { background: #f7f7f8; color: #1a1a1a; }
   background: rgba(255, 255, 255, 0.88);
   border-color: rgba(255, 255, 255, 0.65);
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
+  /* Light glass card: never inherit the white ocean-page text. */
+  color: #18181b;
 }
 @media (max-width: 860px) {
   .auth-container,
