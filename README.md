@@ -371,7 +371,8 @@ validated against the retrieved set and invented numbers stripped.
 
 ## 🔏 Privacy and data flow
 
-The same notice is shown in the app (sign-in screen and sidebar):
+A short plain-English overview of this is shown in the app
+(sign-in screen and sidebar); the fuller detail:
 
 - Documents and chats live in Supabase Postgres under Row Level
   Security; only the owning account can read them.

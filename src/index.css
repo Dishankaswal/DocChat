@@ -2023,7 +2023,8 @@ html[data-theme='light'] .demo-mode .demo-composer input { background: transpare
 .privacy-notice { font-size: 0.82rem; text-align: left; min-width: 0; max-width: 100%; }
 .privacy-notice summary { cursor: pointer; opacity: 0.85; overflow-wrap: anywhere; }
 .privacy-notice-body { min-width: 0; max-width: 100%; }
-.privacy-notice-body p { margin-top: 0.5rem; line-height: 1.45; opacity: 0.9; overflow-wrap: anywhere; }
+.privacy-notice-body ul { margin: 0.5rem 0 0; padding-left: 1.1rem; line-height: 1.45; opacity: 0.9; overflow-wrap: anywhere; }
+.privacy-notice-body li { margin-top: 0.35rem; }
 .privacy-notice-auth { margin-top: 1rem; }
 .privacy-notice-sidebar { margin-bottom: 0.75rem; }
 .auth-secondary-actions {
