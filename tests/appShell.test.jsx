@@ -116,11 +116,11 @@ describe('signed in app shell', () => {
     expect(screen.getByText(/Check the source/)).toBeTruthy();
   });
 
-  it('uses a blurred ocean background with a hideable sidebar', () => {
+  it('uses a white main area, blue coast sidebar and hideable sidebar', () => {
     const css = readFileSync('src/index.css', 'utf8');
-    expect(css).toContain("url('./assets/auth-ocean.webp')");
-    expect(css).toContain('filter: blur(18px)');
+    expect(css).toContain("url('./assets/sidebar-coast.webp')");
+    expect(css).toContain('.chat-main-area { background: #f3f5f7;');
     expect(css).toContain('.chat-sidebar.closed');
-    expect(css).toContain('backdrop-filter: blur(22px)');
+    expect(css).toContain('.message-author');
   });
 });
