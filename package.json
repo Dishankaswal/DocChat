@@ -38,7 +38,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "format": "prettier --write \"src/**/*.{js,jsx,css}\" \"netlify/**/*.mjs\" \"tests/**/*.js\"",
-    "eval:rag": "node scripts/eval-rag.mjs"
+    "eval:rag": "node scripts/eval-rag.mjs",
+    "test:coverage": "vitest run --coverage",
+    "audit:prod": "npm audit --omit=dev --audit-level=high"
   },
   "dependencies": {
     "@google/genai": "^1.28.0",
@@ -52,6 +54,7 @@
     "@eslint/js": "^9.39.5",
     "@testing-library/react": "^16.3.3",
     "@vitejs/plugin-react": "^4.2.0",
+    "@vitest/coverage-v8": "^3.2.7",
     "eslint": "^9.39.5",
     "eslint-plugin-react": "^7.37.5",
     "eslint-plugin-react-hooks": "^7.1.1",

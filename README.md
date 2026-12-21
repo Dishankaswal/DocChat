@@ -43,7 +43,10 @@ Try the full product in under a minute:
 - 📌 Inline citations with expandable source sections and relevance scores
 - 💾 Citations persist with saved chats and restore on reload
 - 🎬 Guided demo with a sample document — no account required
-- 🧪 Offline RAG evaluation harness (`npm run eval:rag`) with Recall@k / MRR
+- 🧪 Offline RAG evaluation harness (`npm run eval:rag`): 27 answerable paraphrase cases + 10 unanswerable, Recall@k / MRR / local latency
+- 🔑 Password reset, resend verification, and a recovery screen for reset links
+- 🗑️ Deleting a document also blanks citation excerpts copied into saved chats
+- 🔒 In-app privacy notice explaining the browser → Netlify → Gemini / Supabase data flow
 - ⌨️ Keyboard shortcuts (Ctrl/Cmd+K new chat, Ctrl/Cmd+/ focus, Ctrl/Cmd+Shift+L theme) and light/dark themes
 - 📚 Multi-document context selection with removable document chips
 - ✨ Sample prompts, copy answer and regenerate
@@ -173,17 +176,14 @@ DocChat/
 │   │   ├── embeddings.mjs
 │   │   └── validation.mjs
 │   └── gemini.mjs
-├── shared/rag.mjs
+├── shared/          # chunking, ranking, citations, eval metrics
 ├── supabase/migrations/
 ├── public/
 ├── src/
-│   ├── components/
-│   │   ├── Auth.jsx
-│   │   └── ChatInterface.jsx
+│   ├── components/  # rendering only (chat/, Auth, PrivacyNotice)
+│   ├── data/        # Supabase repositories (documents/chats, auth)
+│   ├── hooks/       # useDocChat orchestration
 │   ├── utils/
-│   │   ├── fileValidation.js
-│   │   ├── geminiClient.js
-│   │   └── ragClient.js
 │   ├── App.jsx
 │   ├── main.jsx
 │   ├── index.css
@@ -234,9 +234,19 @@ semantic search, also run the pgvector migration — see
 [docs/RAG_SETUP.md](docs/RAG_SETUP.md). Then run
 `supabase/migrations/20261221_audit_phase_a.sql` for atomic chat
 saving, RLS ownership fixes, indexed/truncated metadata, the
-similarity threshold and durable AI quotas. Chat degrades gracefully
-before the migrations (local retrieval, duplicate-safe legacy save,
-in-memory quota), but run them for the full guarantees.
+similarity threshold and durable AI quotas, and
+`supabase/migrations/20261221_audit_phase_b.sql` for the stored
+per-document token estimate and citation blanking on document
+delete. Chat degrades gracefully before the migrations (local
+retrieval, duplicate-safe legacy save, in-memory quota, size-based
+token estimate, client-side citation blanking), but run them for
+the full guarantees.
+
+Dashboard settings the code cannot set for you: add your site URL to
+Supabase Auth's redirect allow-list (password reset / verification
+links return there), set the server-side minimum password length,
+and optionally enable Auth CAPTCHA — signup then needs a CAPTCHA
+token, which this UI does not collect yet.
 
 Run the frontend and serverless backend together:
 
@@ -251,7 +261,9 @@ Run quality checks (no real credentials needed):
 ```bash
 npm run lint
 npm test
+npm run test:coverage   # gates netlify/functions + shared (80% lines)
 npm run eval:rag
+npm run audit:prod      # fails on high/critical production advisories
 npm run build
 ```
 
@@ -283,7 +295,9 @@ DocChat is designed to run at $0 on free tiers:
 - Extracted text stored per document is capped to protect the
   Supabase free-tier database (500 MB).
 - Chat/document lists are paginated by limit and select only the
-  columns the UI needs, to save free-tier egress.
+  columns the UI needs, to save free-tier egress. In particular the
+  document list never downloads `extracted_info`; token usage comes
+  from the stored `token_estimate` column.
 - Supabase free projects pause after about a week of inactivity and
   may need a manual restore before a demo; there are no automatic
   backups on the free tier, so export before schema changes.
@@ -293,6 +307,21 @@ DocChat is designed to run at $0 on free tiers:
   chunks, so one document uses well under 1 MB of vector storage.
 - If semantic search is unavailable, local lexical ranking in the
   browser provides the same cited-answer experience at zero cost.
+
+## 📐 Evaluation (honest numbers)
+
+`npm run eval:rag` runs offline against 3 sample documents split
+into small sections: **27 answerable questions** (including
+paraphrases like "can I keep a dog?" and "how big is the deposit?")
+and **10 unanswerable questions** that must retrieve nothing.
+Current local-lexical results: **Recall@3 100% (27/27), MRR 0.963,
+unanswerable 10/10 correctly empty**, local retrieval latency
+p50 ≈ 0.13 ms / p95 ≈ 1 ms on a laptop. That latency is the offline
+keyword ranker on tiny documents — it is **not** a production or
+semantic-search latency claim, and no sub-2-second claim is made.
+The pgvector path is not covered by this offline eval; it needs a
+live Supabase project to measure. Citation markers in answers are
+validated against the retrieved set and invented numbers stripped.
 
 ## 🧠 Engineering Decisions
 
@@ -323,20 +352,33 @@ DocChat is designed to run at $0 on free tiers:
 
 - Original-file storage (Supabase Storage) with page-level citations
   and server-side text extraction, lifting the 4 MB upload cap
-- Hybrid retrieval (vector + keyword) with reranking, and a larger
-  eval set including paraphrases/unanswerable questions (today's
-  offline eval covers local ranking on 7 cases only; no latency
-  claims are made)
-- Privacy notice, account deletion and citation cleanup on delete
-- Password recovery, resend verification, signup CAPTCHA
-- Frontend restructuring (smaller ChatInterface modules)
+  (needs a Storage bucket + Storage RLS policies in the dashboard)
+- Hybrid retrieval (vector + keyword) with reranking, and a live
+  semantic-search eval against a real Supabase project
+- Self-serve account deletion (needs a server-side service key in
+  Netlify env only — deliberately not added yet) and a retention purge
+- Signup CAPTCHA (enable in Supabase Auth dashboard, then collect
+  the token in the UI)
 - DOCX document parsing, end-to-end browser tests, screenshot/GIF
 
-> **Privacy note:** DocChat runs on free tiers. Content sent to the
-> Gemini API on an unpaid tier may be used by Google to improve its
-> products and may be reviewed by humans, per Google's Gemini API
-> terms — do not upload sensitive or confidential documents to the
-> public demo deployment.
+## 🔏 Privacy and data flow
+
+The same notice is shown in the app (sign-in screen and sidebar):
+
+- Documents and chats live in Supabase Postgres under Row Level
+  Security; only the owning account can read them.
+- Questions and retrieved document sections go browser → Netlify
+  Function → Google Gemini (answers + embeddings). The Gemini key
+  stays server-side and never reaches the browser.
+- Original files are not stored; extracted text/summary is.
+  Deleting a document removes its text and search chunks and blanks
+  citation excerpts copied into saved chats.
+- Account deletion is not self-serve yet (see Future Improvements).
+
+> **Free-tier warning:** content sent to the Gemini API on an unpaid
+> tier may be used by Google to improve its products and may be
+> reviewed by humans, per Google's Gemini API terms — do not upload
+> sensitive or confidential documents to the public demo deployment.
 
 ## 👨‍💻 Author
 

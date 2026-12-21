@@ -1,10 +1,16 @@
 import { useState } from 'react';
-import supabase from '../supabaseClient';
+import { authRepository } from '../data/authRepository';
+import PrivacyNotice from './PrivacyNotice';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function validateAuthForm({ isLogin, firstName, lastName, email, password, confirmPassword }) {
+export function validateAuthForm({ isLogin, mode, firstName, lastName, email, password, confirmPassword }) {
   const errors = {};
+  if (mode === 'forgot') {
+    if (!email.trim()) errors.email = 'Email address is required.';
+    else if (!EMAIL_PATTERN.test(email.trim())) errors.email = 'Enter a valid email address.';
+    return errors;
+  }
   if (!isLogin) {
     if (!firstName.trim()) errors.firstName = 'First name is required.';
     if (!lastName.trim()) errors.lastName = 'Last name is required.';
@@ -84,7 +90,8 @@ function PasswordField({
 }
 
 function Auth() {
-  const [isLogin, setIsLogin] = useState(true);
+  const [mode, setMode] = useState('login'); // login | signup | forgot
+  const isLogin = mode !== 'signup';
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
@@ -95,6 +102,7 @@ function Auth() {
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState({ text: '', type: '' });
+  const [resendCooldown, setResendCooldown] = useState(0);
 
   const clearError = (field) => {
     setErrors((prev) => {
@@ -105,8 +113,8 @@ function Auth() {
     });
   };
 
-  const switchMode = () => {
-    setIsLogin((prev) => !prev);
+  const switchMode = (next) => {
+    setMode(next ?? (mode === 'login' ? 'signup' : 'login'));
     setMessage({ text: '', type: '' });
     setErrors({});
     setConfirmPassword('');
@@ -118,6 +126,7 @@ function Auth() {
     e.preventDefault();
     const formErrors = validateAuthForm({
       isLogin,
+      mode,
       firstName,
       lastName,
       email,
@@ -134,26 +143,26 @@ function Auth() {
     setMessage({ text: '', type: '' });
 
     try {
-      if (isLogin) {
-        const { error } = await supabase.auth.signInWithPassword({
+      if (mode === 'forgot') {
+        const { error } = await authRepository.requestPasswordReset(email.trim());
+        if (error) throw error;
+        setMessage({
+          text: 'If an account exists for that email, a password reset link is on its way.',
+          type: 'success',
+        });
+      } else if (mode === 'login') {
+        const { error } = await authRepository.signIn({
           email: email.trim(),
           password,
         });
         if (error) throw error;
         setMessage({ text: 'Login successful!', type: 'success' });
       } else {
-        const trimmedFirstName = firstName.trim();
-        const trimmedLastName = lastName.trim();
-        const { error } = await supabase.auth.signUp({
+        const { error } = await authRepository.signUp({
           email: email.trim(),
           password,
-          options: {
-            data: {
-              first_name: trimmedFirstName,
-              last_name: trimmedLastName,
-              full_name: `${trimmedFirstName} ${trimmedLastName}`,
-            },
-          },
+          firstName: firstName.trim(),
+          lastName: lastName.trim(),
         });
         if (error) throw error;
         setMessage({
@@ -168,6 +177,37 @@ function Auth() {
     }
   };
 
+  const handleResend = async () => {
+    if (resendCooldown > 0) return;
+    if (!EMAIL_PATTERN.test(email.trim())) {
+      setErrors({ email: 'Enter your email address first.' });
+      return;
+    }
+    setLoading(true);
+    try {
+      const { error } = await authRepository.resendVerification(email.trim());
+      if (error) throw error;
+      setMessage({
+        text: 'Verification email resent. Check your inbox (and spam).',
+        type: 'success',
+      });
+      setResendCooldown(60);
+      const timer = setInterval(() => {
+        setResendCooldown((prev) => {
+          if (prev <= 1) {
+            clearInterval(timer);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    } catch (error) {
+      setMessage({ text: error.message, type: 'error' });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="auth-card">
       <div className="auth-header">
@@ -175,11 +215,13 @@ function Auth() {
           <span className="logo-icon">📄</span>
           <span className="logo-text">DocChat</span>
         </div>
-        <h1 className="auth-title">{isLogin ? 'Welcome Back' : 'Create Account'}</h1>
+        <h1 className="auth-title">{mode === 'forgot' ? 'Reset Password' : isLogin ? 'Welcome Back' : 'Create Account'}</h1>
         <p className="auth-subtitle">
-          {isLogin
-            ? 'Sign in to continue to your documents'
-            : 'Sign up to start analyzing your documents'}
+          {mode === 'forgot'
+            ? 'We will email you a link to choose a new password'
+            : isLogin
+              ? 'Sign in to continue to your documents'
+              : 'Sign up to start analyzing your documents'}
         </p>
       </div>
 
@@ -236,6 +278,7 @@ function Auth() {
           <FieldError id="email-error" error={errors.email} />
         </div>
 
+        {mode !== 'forgot' && (
         <PasswordField
           id="password"
           label="Password"
@@ -247,6 +290,7 @@ function Auth() {
           show={showPassword}
           onToggleShow={() => setShowPassword((prev) => !prev)}
         />
+        )}
 
         {!isLogin && (
           <PasswordField
@@ -277,22 +321,44 @@ function Auth() {
               Processing...
             </>
           ) : (
-            isLogin ? 'Sign In' : 'Create Account'
+            mode === 'forgot' ? 'Send Reset Link' : isLogin ? 'Sign In' : 'Create Account'
           )}
         </button>
       </form>
 
       <div className="auth-footer">
+        {mode === 'login' && (
+          <div className="auth-secondary-actions">
+            <button type="button" className="auth-toggle-button" onClick={() => switchMode('forgot')}>
+              Forgot password?
+            </button>
+            <button
+              type="button"
+              className="auth-toggle-button"
+              onClick={handleResend}
+              disabled={loading || resendCooldown > 0}
+            >
+              {resendCooldown > 0
+                ? `Resend verification (${resendCooldown}s)`
+                : 'Resend verification email'}
+            </button>
+          </div>
+        )}
         <p className="auth-toggle-text">
-          {isLogin ? "Don't have an account?" : 'Already have an account?'}
+          {mode === 'forgot'
+            ? 'Remembered it?'
+            : isLogin
+              ? "Don't have an account?"
+              : 'Already have an account?'}
         </p>
         <button
           type="button"
           className="auth-toggle-button"
-          onClick={switchMode}
+          onClick={() => switchMode()}
         >
           {isLogin ? 'Sign Up' : 'Sign In'}
         </button>
+        <PrivacyNotice className="privacy-notice-auth" />
       </div>
     </div>
   );

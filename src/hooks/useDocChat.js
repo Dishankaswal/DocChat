@@ -1,0 +1,382 @@
+// Chat orchestration hook: documents, history, streaming answers,
+// uploads and indexing. Components receive plain state + callbacks
+// and never touch Supabase or the AI client directly.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { analyzeDocument, streamChat } from '../utils/geminiClient';
+import { truncateStoredText, validateFile } from '../utils/fileValidation';
+import { indexDocument } from '../utils/ragClient';
+import {
+  blankCitationsForDocument,
+  docChatRepository,
+  fileTokenEstimate,
+} from '../data/docchatRepository';
+import { sanitizeAnswerCitations } from '../../shared/rag.mjs';
+
+export const GEMINI_TOKEN_LIMIT = 200000;
+
+export function useDocChat(userId) {
+  const [files, setFiles] = useState([]);
+  const [selectedFiles, setSelectedFiles] = useState([]);
+  const [messages, setMessages] = useState([]);
+  const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [chats, setChats] = useState([]);
+  const [currentChatId, setCurrentChatId] = useState(null);
+  const [uploadProgress, setUploadProgress] = useState('');
+  const [copiedIndex, setCopiedIndex] = useState(null);
+  const [indexedIds, setIndexedIds] = useState([]);
+  const [indexingId, setIndexingId] = useState(null);
+  const [toast, setToast] = useState('');
+  const [failedQuestion, setFailedQuestion] = useState(null);
+  const abortRef = useRef(null);
+  const savingRef = useRef(false);
+  const toastTimerRef = useRef(null);
+
+  const showToast = useCallback((text) => {
+    setToast(text);
+    clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(''), 3500);
+  }, []);
+
+  const selectedTokens = files
+    .filter((file) => selectedFiles.includes(file.id))
+    .reduce((sum, file) => sum + fileTokenEstimate(file), 0);
+
+  const wouldExceedLimit = useCallback(
+    (fileId) => {
+      const file = files.find((f) => f.id === fileId);
+      if (!file) return false;
+      return selectedTokens + fileTokenEstimate(file) > GEMINI_TOKEN_LIMIT;
+    },
+    [files, selectedTokens]
+  );
+
+  const refreshFiles = useCallback(async () => {
+    try {
+      const data = await docChatRepository.fetchFiles(userId);
+      setFiles(data);
+      setIndexedIds(data.filter((f) => f.indexed_at).map((f) => f.id));
+    } catch {
+      showToast('Could not load your documents. Please refresh.');
+    }
+  }, [userId, showToast]);
+
+  const refreshChats = useCallback(async () => {
+    try {
+      setChats(await docChatRepository.fetchChats(userId));
+    } catch {
+      showToast('Could not load chat history. Please refresh.');
+    }
+  }, [userId, showToast]);
+
+  useEffect(() => {
+    // Loading the signed-in user's data is an external-system sync.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    refreshFiles();
+    refreshChats();
+  }, [refreshFiles, refreshChats]);
+
+  const newChat = useCallback(() => {
+    setMessages([]);
+    setSelectedFiles([]);
+    setCurrentChatId(null);
+    setFailedQuestion(null);
+  }, []);
+
+  // Auto-save after each completed turn. The repository replace is
+  // atomic, so re-saving can never duplicate history.
+  useEffect(() => {
+    if (messages.length === 0 || loading || savingRef.current) return;
+    savingRef.current = true;
+    docChatRepository
+      .saveChat({ userId, chatId: currentChatId, messages, selectedFiles })
+      .then((chatId) => {
+        if (chatId !== currentChatId) setCurrentChatId(chatId);
+        refreshChats();
+      })
+      .catch((error) => showToast(`Could not save chat: ${error.message}`))
+      .finally(() => {
+        savingRef.current = false;
+      });
+    // Save is driven by message changes; currentChatId/selectedFiles
+    // are read at save time and must not retrigger it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages, loading]);
+
+  const loadChat = useCallback(
+    async (chatId) => {
+      try {
+        const loaded = await docChatRepository.loadChat(chatId);
+        setMessages(loaded.messages);
+        setSelectedFiles(loaded.selectedFiles);
+        setCurrentChatId(chatId);
+      } catch (error) {
+        showToast(`Could not load chat: ${error.message}`);
+      }
+    },
+    [showToast]
+  );
+
+  const deleteChat = useCallback(
+    async (chatId) => {
+      try {
+        await docChatRepository.deleteChat(chatId);
+        if (currentChatId === chatId) newChat();
+        refreshChats();
+      } catch (error) {
+        showToast(`Could not delete chat: ${error.message}`);
+      }
+    },
+    [currentChatId, newChat, refreshChats, showToast]
+  );
+
+  const toggleFileSelection = useCallback(
+    (fileId) => {
+      if (selectedFiles.includes(fileId)) {
+        setSelectedFiles((prev) => prev.filter((id) => id !== fileId));
+        return;
+      }
+      if (wouldExceedLimit(fileId)) {
+        showToast(
+          `Selecting that file would exceed the ${GEMINI_TOKEN_LIMIT.toLocaleString()} token limit.`
+        );
+        return;
+      }
+      setSelectedFiles((prev) => [...prev, fileId]);
+    },
+    [selectedFiles, wouldExceedLimit, showToast]
+  );
+
+  const sendMessage = useCallback(
+    async (questionOverride, { regenerate = false } = {}) => {
+      const question = (questionOverride ?? input).trim();
+      if (!question || loading) return;
+      const history = (regenerate ? messages.slice(0, -2) : messages)
+        .filter((msg) => msg.content?.trim())
+        .slice(-10)
+        .map((msg) => ({ role: msg.role, text: msg.content.slice(0, 2000) }));
+
+      if (!regenerate) {
+        setMessages((prev) => [...prev, { role: 'user', content: question }]);
+        setInput('');
+      } else {
+        setMessages((prev) => prev.slice(0, -1));
+      }
+      setFailedQuestion(null);
+      setLoading(true);
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      // The server retrieves, builds the grounded prompt with a system
+      // instruction, and streams citations first, then answer deltas.
+      let citations = [];
+      let fullText = '';
+      let bubbleAdded = false;
+      try {
+        for await (const event of streamChat(
+          { question, documentIds: selectedFiles, history },
+          { signal: controller.signal }
+        )) {
+          if (event.type === 'citations') {
+            citations = event.citations || [];
+            bubbleAdded = true;
+            setMessages((prev) => [
+              ...prev,
+              { role: 'assistant', content: '', citations },
+            ]);
+          } else if (event.type === 'delta') {
+            fullText += event.text;
+            const snapshot = fullText;
+            setMessages((prev) => {
+              const next = [...prev];
+              next[next.length - 1] = {
+                ...next[next.length - 1],
+                content: sanitizeAnswerCitations(snapshot, citations),
+                citations,
+              };
+              return next;
+            });
+          }
+        }
+        if (!fullText.trim()) throw new Error('The AI returned an empty answer.');
+      } catch (error) {
+        const stopped = error.name === 'AbortError';
+        // Never save an empty bubble or error text as a chat turn.
+        if (bubbleAdded && !fullText.trim()) {
+          setMessages((prev) => prev.slice(0, -1));
+        }
+        showToast(stopped ? 'Stopped.' : `AI request failed: ${error.message}`);
+        if (!stopped) setFailedQuestion(question);
+      } finally {
+        abortRef.current = null;
+        setLoading(false);
+      }
+    },
+    [input, loading, messages, selectedFiles, showToast]
+  );
+
+  const stopGenerating = useCallback(() => abortRef.current?.abort(), []);
+
+  const regenerateLastAnswer = useCallback(() => {
+    const lastUser = [...messages].reverse().find((msg) => msg.role === 'user');
+    if (lastUser && !loading) sendMessage(lastUser.content, { regenerate: true });
+  }, [messages, loading, sendMessage]);
+
+  const copyAnswer = useCallback(
+    async (content, index) => {
+      try {
+        await navigator.clipboard.writeText(content);
+        setCopiedIndex(index);
+        showToast('Answer copied');
+        setTimeout(() => setCopiedIndex(null), 2000);
+      } catch {
+        setCopiedIndex(null);
+      }
+    },
+    [showToast]
+  );
+
+  const indexFile = useCallback(
+    async (fileId) => {
+      setIndexingId(fileId);
+      const result = await indexDocument(fileId);
+      setIndexingId(null);
+      if (result.indexed) {
+        setIndexedIds((prev) => [...new Set([...prev, fileId])]);
+        setFiles((prev) =>
+          prev.map((f) =>
+            f.id === fileId
+              ? {
+                  ...f,
+                  indexed_at: result.indexedAt || new Date().toISOString(),
+                  index_truncated: Boolean(result.truncated),
+                  chunk_count: result.chunks,
+                }
+              : f
+          )
+        );
+        setUploadProgress(
+          result.truncated
+            ? `✓ Indexed first ${result.chunks} sections (document truncated for search)`
+            : `✓ Indexed ${result.chunks} sections for semantic search`
+        );
+      } else if (result.reason === 'rag_not_configured') {
+        setUploadProgress('Semantic search is not enabled yet; local search still works.');
+      } else {
+        setUploadProgress('Indexing unavailable right now; local search still works.');
+      }
+      setTimeout(() => setUploadProgress(''), 4000);
+    },
+    []
+  );
+
+  const uploadFile = useCallback(
+    async (file) => {
+      const validation = validateFile(file);
+      if (!validation.ok) {
+        setUploadProgress('✗ ' + validation.error);
+        setTimeout(() => setUploadProgress(''), 4000);
+        return;
+      }
+      setUploadProgress('Processing file...');
+      try {
+        // The server builds the extraction prompt and verifies the
+        // file signature; the browser only sends the file payload.
+        let analysis;
+        if (file.type.startsWith('image/') || file.type === 'application/pdf') {
+          const dataUrl = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = (e) => resolve(e.target.result);
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+          });
+          setUploadProgress('Analyzing with AI...');
+          analysis = await analyzeDocument({
+            fileName: file.name,
+            mimeType: file.type,
+            inlineData: dataUrl.split(',')[1],
+          });
+        } else {
+          const text = await file.text();
+          setUploadProgress('Analyzing with AI...');
+          const summary = await analyzeDocument({
+            fileName: file.name,
+            mimeType: 'text/plain',
+            text,
+          });
+          analysis = `SUMMARY:\n${summary}\n\n---\n\nFULL CONTENT:\n${text}`;
+        }
+
+        const inserted = await docChatRepository.insertDocument({
+          userId,
+          file,
+          extractedInfo: truncateStoredText(analysis),
+        });
+
+        // Best-effort semantic indexing; chat works without it via
+        // local retrieval, so a failure here never blocks the upload.
+        if (inserted?.id) {
+          const result = await indexDocument(inserted.id);
+          if (result.indexed) {
+            setIndexedIds((prev) => [...new Set([...prev, inserted.id])]);
+            if (result.truncated) {
+              showToast('Large document: only the first sections were indexed for search.');
+            }
+          }
+        }
+        setUploadProgress('✓ File uploaded successfully!');
+        setTimeout(() => setUploadProgress(''), 2000);
+        refreshFiles();
+      } catch (error) {
+        setUploadProgress('✗ Error: ' + error.message);
+        setTimeout(() => setUploadProgress(''), 3000);
+      }
+    },
+    [userId, refreshFiles, showToast]
+  );
+
+  const deleteFile = useCallback(
+    async (fileId) => {
+      try {
+        await docChatRepository.deleteDocument(userId, fileId);
+        setSelectedFiles((prev) => prev.filter((id) => id !== fileId));
+        setMessages((prev) => blankCitationsForDocument(prev, fileId));
+        refreshFiles();
+      } catch (error) {
+        showToast(`Could not delete document: ${error.message}`);
+      }
+    },
+    [userId, refreshFiles, showToast]
+  );
+
+  return {
+    files,
+    selectedFiles,
+    setSelectedFiles,
+    messages,
+    input,
+    setInput,
+    loading,
+    chats,
+    currentChatId,
+    uploadProgress,
+    copiedIndex,
+    indexedIds,
+    indexingId,
+    toast,
+    failedQuestion,
+    selectedTokens,
+    wouldExceedLimit,
+    newChat,
+    loadChat,
+    deleteChat,
+    toggleFileSelection,
+    sendMessage,
+    stopGenerating,
+    regenerateLastAnswer,
+    copyAnswer,
+    indexFile,
+    uploadFile,
+    deleteFile,
+  };
+}
