@@ -55,7 +55,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
   };
 
   return (
-    <div className={`fullscreen-chat viewer-layout docsgpt-layout${view === 'documents' ? ' documents-mode' : ''}`}>
+    <div className={`fullscreen-chat docsgpt-layout${view === 'documents' ? ' documents-mode' : ''}`}>
       <Sidebar
         open={sidebarOpen}
         chats={chat.chats}

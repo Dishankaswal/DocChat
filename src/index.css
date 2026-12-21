@@ -3261,3 +3261,17 @@ body { background: #f7f7f8; color: #1a1a1a; }
   .docsgpt-layout .chat-sidebar.closed { margin-left: 0; }
   .docsgpt-layout .chat-input-area { padding-left: 12px; padding-right: 12px; }
 }
+
+/* Screenshot bug fixes: no white message cards, readable sidebar, plain New chat. */
+.docsgpt-layout .chat-message,
+.docsgpt-layout .chat-message.assistant,
+.docsgpt-layout .chat-message.assistant .message-text { background: transparent; border: 0; box-shadow: none; }
+.docsgpt-layout .chat-message.user .message-text { background: #37304d; color: #ffffff; }
+.docsgpt-layout .sidebar-account,
+.docsgpt-layout .user-name-sidebar { color: #ffffff; }
+.docsgpt-layout .sidebar-account-tokens { color: #a3a3a3; }
+.docsgpt-layout .new-chat-btn { background: transparent; color: #f2f2f2; border: 0; box-shadow: none; }
+.docsgpt-layout .new-chat-btn:hover { background: #222222; color: #ffffff; }
+.docsgpt-layout .chat-input-area { width: 100%; box-sizing: border-box; }
+.docsgpt-layout .input-wrapper { width: min(980px, 100%); max-width: 980px; margin-left: auto; margin-right: auto; box-sizing: border-box; }
+.docsgpt-layout .composer-hint { width: min(980px, 100%); max-width: 980px; margin-left: auto; margin-right: auto; text-align: center; }
