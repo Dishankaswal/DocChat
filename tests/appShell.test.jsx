@@ -58,7 +58,7 @@ describe('signed in app shell', () => {
     const props = sidebarProps();
     render(<Sidebar {...props} />);
 
-    for (const label of ['Home', 'Documents', 'Help', 'Settings']) {
+    for (const label of ['Chats', 'Documents', 'Help', 'Settings']) {
       fireEvent.click(screen.getByRole('button', { name: new RegExp(label) }));
     }
     expect(props.onNavigate.mock.calls.map(([view]) => view)).toEqual([
@@ -118,12 +118,13 @@ describe('signed in app shell', () => {
     expect(screen.getByText(/Check the source/)).toBeTruthy();
   });
 
-  it('uses a white main area, blue coast sidebar and hideable sidebar', () => {
+  it('uses ocean sunset sidebar, dark centre chat and hideable sidebar', () => {
     const css = readFileSync('src/index.css', 'utf8');
-    expect(css).toContain("url('./assets/sidebar-coast.webp')");
-    expect(css).toContain('.chat-main-area { background: #f3f5f7;');
+    expect(css).toContain("url('./assets/auth-ocean.webp') 30% center");
+    expect(css).toContain('.chat-main-area { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #11151d; }');
     expect(css).toContain('.chat-sidebar.closed');
-    expect(css).toContain('.message-author');
+    expect(css).toContain('.document-viewer {');
+    expect(css).toContain('.citation-chip {');
   });
 
   it('keeps the composer compact with a balanced stop button', () => {
@@ -181,5 +182,64 @@ describe('user display name', () => {
     rerender(<SettingsPanel userDisplayName="Dishank Aswal" theme="light" onToggleTheme={vi.fn()} onLogout={vi.fn()} />);
     expect(screen.getByText('Dishank Aswal')).toBeTruthy();
     expect(screen.queryByText(/@example\.com/)).toBeNull();
+  });
+});
+
+describe('document viewer', () => {
+  it('opens cited PDF via signed url with page, zoom and highlighted excerpt', async () => {
+    const repo = await import('../src/data/docchatRepository.js');
+    const spy = vi.spyOn(repo.docChatRepository, 'createSignedDocumentUrl')
+      .mockResolvedValue('https://example.test/signed/paper.pdf?token=abc');
+    const { default: DocumentViewer } = await import('../src/components/chat/DocumentViewer.jsx');
+    const onClose = vi.fn();
+    render(
+      <DocumentViewer
+        file={{ id: 'f9', file_name: 'Research paper.pdf', page_count: 12, storage_path: 'u1/paper.pdf' }}
+        citation={{ documentId: 'f9', fileName: 'Research paper.pdf', pageNumber: 3, content: 'Retrieval augmented generation combines search with generation.' }}
+        onClose={onClose}
+      />
+    );
+    expect(screen.getByText('Research paper.pdf')).toBeTruthy();
+    expect(screen.getByText(/Cited excerpt/)).toBeTruthy();
+    expect(document.querySelector('mark').textContent).toContain('Retrieval augmented');
+    const frame = await screen.findByTitle('Research paper.pdf page 3');
+    expect(spy).toHaveBeenCalledWith('u1/paper.pdf');
+    expect(frame.getAttribute('src')).toContain('#page=3&zoom=100');
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByTitle('Research paper.pdf page 4').getAttribute('src')).toContain('#page=4');
+    fireEvent.change(screen.getByLabelText('Zoom level'), { target: { value: '150' } });
+    expect(screen.getByTitle('Research paper.pdf page 4').getAttribute('src')).toContain('zoom=150');
+    expect(screen.getByRole('link', { name: 'Open document in new tab' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close document viewer' }));
+    expect(onClose).toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it('shows excerpt only when original is not stored', async () => {
+    const { default: DocumentViewer } = await import('../src/components/chat/DocumentViewer.jsx');
+    render(
+      <DocumentViewer
+        file={{ id: 'f2', file_name: 'notes.txt', page_count: null, storage_path: null }}
+        citation={{ documentId: 'f2', content: 'Important note.' }}
+        onClose={vi.fn()}
+      />
+    );
+    expect(screen.getByText(/original file is not stored/)).toBeTruthy();
+    expect(document.querySelector('mark').textContent).toContain('Important note');
+  });
+
+  it('citation chip opens the viewer callback', async () => {
+    const { default: MessageList } = await import('../src/components/chat/MessageList.jsx');
+    const onOpenCitation = vi.fn();
+    render(
+      <MessageList
+        messages={[{ role: 'assistant', content: 'Answer [1]', citations: [{ citation: 1, documentId: 'f9', fileName: 'Research paper.pdf', pageNumber: 3, chunkIndex: 2, content: 'Excerpt' }] }]}
+        files={[]} selectedFiles={[]} loading={false} copiedIndex={null}
+        messagesEndRef={{ current: null }} onSendPrompt={vi.fn()} onCopy={vi.fn()}
+        onRegenerate={vi.fn()} onOpenCitation={onOpenCitation}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Open source/ }));
+    expect(onOpenCitation).toHaveBeenCalledWith(expect.objectContaining({ documentId: 'f9', pageNumber: 3 }));
   });
 });

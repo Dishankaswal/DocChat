@@ -36,13 +36,15 @@ function Sidebar({
   return (
     <div className={`chat-sidebar ${open ? 'open' : 'closed'}`}>
       <div className="sidebar-header">
-        <div className="sidebar-brand">DocChat</div>
+        <div className="sidebar-brand"><span className="sidebar-brand-icon" aria-hidden="true">▤</span> DocChat</div>
+        <button className="new-chat-btn" onClick={() => { onNewChat(); onNavigate('home'); }}>
+          <span>+</span> New chat
+        </button>
         <nav className="sidebar-nav" aria-label="App">
           {[
-            ['home', NAV_ICONS.home, 'Home'],
+            ['home', NAV_ICONS.home, 'Chats'],
             ['documents', NAV_ICONS.documents, 'Documents'],
             ['help', NAV_ICONS.help, 'Help'],
-            ['settings', NAV_ICONS.settings, 'Settings'],
           ].map(([key, icon, label]) => (
             <button
               key={key}
@@ -55,14 +57,11 @@ function Sidebar({
             </button>
           ))}
         </nav>
-        <button className="new-chat-btn" onClick={() => { onNewChat(); onNavigate('home'); }}>
-          <span>+</span> New chat
-        </button>
       </div>
 
       <div className="sidebar-content">
         <div className="sidebar-section">
-          <h3>Recent Chats</h3>
+          <h3>Current chat</h3>
           <div className="sidebar-chats">
             {chats.length === 0 ? (
               <p className="no-chats-sidebar">No chat history yet</p>
@@ -252,6 +251,14 @@ function Sidebar({
       <div className="sidebar-footer">
         <button
           type="button"
+          className={`sidebar-settings-link ${view === 'settings' ? 'active' : ''}`}
+          aria-current={view === 'settings' ? 'page' : undefined}
+          onClick={() => onNavigate('settings')}
+        >
+          <span className="sidebar-nav-icon" aria-hidden="true">{NAV_ICONS.settings}</span> Settings
+        </button>
+        <button
+          type="button"
           className="sidebar-account"
           onClick={() => onNavigate('settings')}
           aria-label="Open settings"
@@ -259,7 +266,10 @@ function Sidebar({
           <span className="sidebar-avatar" aria-hidden="true">
             {(userDisplayName || 'D').slice(0, 1).toUpperCase()}
           </span>
-          <span className="user-name-sidebar">{userDisplayName}</span>
+          <span className="sidebar-account-text">
+            <span className="user-name-sidebar">{userDisplayName}</span>
+            <span className="sidebar-account-tokens">{selectedTokens.toLocaleString()} / {GEMINI_TOKEN_LIMIT.toLocaleString()} tokens</span>
+          </span>
         </button>
       </div>
     </div>
