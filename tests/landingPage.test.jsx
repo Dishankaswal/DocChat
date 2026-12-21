@@ -17,6 +17,10 @@ describe('landing page', () => {
       expect(screen.getByRole('heading', { name: heading })).toBeTruthy();
     }
     expect(screen.getByText(/page 2, section 3/i)).toBeTruthy();
+    expect(screen.getByText(/AI document assistant with cited answers/i)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: /Private by default/i })).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Product' })).toBeTruthy();
+    expect(screen.getByRole('navigation', { name: 'Resources' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     fireEvent.click(screen.getByRole('button', { name: 'Get started' }));
