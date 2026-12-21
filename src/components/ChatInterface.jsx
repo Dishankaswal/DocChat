@@ -2,6 +2,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useState, useEffect, useRef } from 'react';
 import { generateGeminiStream } from '../utils/geminiClient';
+import { initialTheme } from '../utils/theme';
 import supabase from '../supabaseClient';
 import {
   ACCEPTED_FILE_TYPES,
@@ -42,9 +43,7 @@ function ChatInterface({ userId, onLogout, userEmail }) {
   const [indexedIds, setIndexedIds] = useState([]);
   const [indexingId, setIndexingId] = useState(null);
   const [toast, setToast] = useState('');
-  const [theme, setTheme] = useState(
-    () => localStorage.getItem('docchat-theme') || 'dark'
-  );
+  const [theme, setTheme] = useState(initialTheme);
 
   const showToast = (text) => {
     setToast(text);
