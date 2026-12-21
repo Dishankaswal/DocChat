@@ -158,6 +158,19 @@ describe('document deletion citation cleanup', () => {
     expect(migration).toContain('create or replace function public.blank_document_citations');
     expect(migration).toContain('security invoker');
     expect(migration).toContain("grant execute on function public.blank_document_citations(uuid)");
+    // Supabase default privileges grant EXECUTE to anon on new public
+    // functions; revoking from public alone leaves anon able to call it.
+    expect(migration).toContain(
+      'revoke execute on function public.blank_document_citations(uuid) from anon'
+    );
+    expect(migration).toContain(
+      'revoke execute on function public.blank_document_citations(uuid) from public'
+    );
+    // Revokes must come before the authenticated grant so the final
+    // state is authenticated-only.
+    expect(migration.indexOf('from anon')).toBeLessThan(
+      migration.indexOf('grant execute on function public.blank_document_citations')
+    );
   });
 });
 

@@ -67,6 +67,11 @@ begin
 end;
 $$;
 
+-- Supabase default privileges grant EXECUTE on new public functions
+-- to anon as well, and revoking from public does not remove that
+-- explicit grant, so revoke from anon by name too.
 revoke all on function public.blank_document_citations(uuid) from public;
+revoke execute on function public.blank_document_citations(uuid) from anon;
+revoke execute on function public.blank_document_citations(uuid) from public;
 grant execute on function public.blank_document_citations(uuid)
   to authenticated;
