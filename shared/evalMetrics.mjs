@@ -5,7 +5,7 @@ export function evaluateCases(cases, retrieve, k = 3) {
     const chunks = retrieve(testCase.question).slice(0, k);
     const rank = chunks.findIndex(
       (chunk) =>
-        (chunk.documentId ?? chunk.document_id) === testCase.expectDocument &&
+        (chunk.documentId ?? chunk.fileId ?? chunk.file_id) === testCase.expectDocument &&
         chunk.content.includes(testCase.expectContains)
     );
     return {

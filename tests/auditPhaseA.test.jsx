@@ -11,6 +11,10 @@ const migration = readFileSync(
   'supabase/migrations/20261221_audit_phase_a.sql',
   'utf8'
 );
+const pgvectorMigration = readFileSync(
+  'supabase/migrations/20261221_document_chunks_pgvector.sql',
+  'utf8'
+);
 const netlifyToml = readFileSync('netlify.toml', 'utf8');
 
 describe('Phase A migration', () => {
@@ -24,8 +28,26 @@ describe('Phase A migration', () => {
 
   it('checks ownership of both sides of chat_files and document_chunks', () => {
     expect(migration).toContain('file_uploads.id = chat_files.file_id');
-    expect(migration).toContain('file_uploads.id = document_chunks.document_id');
+    expect(migration).toContain('file_uploads.id = document_chunks.file_id');
     expect(migration).toContain('"Users can delete messages from their chats"');
+  });
+
+  it('aligns document_chunks with the live file_id schema', () => {
+    for (const sql of [migration, pgvectorMigration]) {
+      expect(sql).toContain('file_uploads.id = document_chunks.file_id');
+      expect(sql).toContain('filter_file_ids uuid[] default null');
+      expect(sql).toContain('match_threshold double precision default 0.35');
+      expect(sql).toContain('chunks.file_id = any (filter_file_ids)');
+      expect(sql).not.toContain('filter_document_ids');
+      expect(sql).not.toContain('chunks.document_id');
+      expect(sql).toContain(
+        'drop function if exists public.match_document_chunks(vector, integer, uuid[]);'
+      );
+    }
+    expect(pgvectorMigration).toContain('unique (file_id, chunk_index)');
+    expect(migration).toContain(
+      'idx_document_chunks_file_chunk_unique'
+    );
   });
 
   it('thresholds semantic search and locks quota reservations', () => {

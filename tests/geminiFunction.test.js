@@ -142,14 +142,14 @@ describe('retrieval actions', () => {
       return {
       data: [
         {
-          document_id: uuid,
+          file_id: uuid,
           file_name: 'lease.pdf',
           chunk_index: 0,
           content: 'Rent is $450 per week.',
           similarity: 0.91,
         },
         {
-          document_id: uuid,
+          file_id: uuid,
           file_name: 'lease.pdf',
           chunk_index: 1,
           content: 'Irrelevant.',
@@ -175,7 +175,7 @@ describe('retrieval actions', () => {
     });
     expect(rpc).toHaveBeenCalledWith(
       'match_document_chunks',
-      expect.objectContaining({ filter_document_ids: [uuid], match_threshold: 0.35 })
+      expect.objectContaining({ filter_file_ids: [uuid], match_threshold: 0.35 })
     );
   });
 
@@ -220,8 +220,8 @@ describe('retrieval actions', () => {
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toMatchObject({ indexed: true, chunks: 1, truncated: false });
     expect(upsert).toHaveBeenCalledWith(
-      [expect.objectContaining({ user_id: 'user-1', document_id: uuid, chunk_index: 0 })],
-      { onConflict: 'document_id,chunk_index' }
+      [expect.objectContaining({ user_id: 'user-1', file_id: uuid, chunk_index: 0 })],
+      { onConflict: 'file_id,chunk_index' }
     );
     expect(upsert.mock.calls[0][0][0].embedding).toHaveLength(768);
   });

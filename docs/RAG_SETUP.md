@@ -30,8 +30,11 @@ This creates:
 - a `document_chunks` table (768-dimension embeddings) with Row Level
   Security so users only ever see their own chunks,
 - an HNSW cosine index for fast approximate search,
-- a `match_document_chunks` function that returns the most relevant
-  sections for a question, restricted to the signed-in user.
+- a `match_document_chunks(query_embedding, match_count, filter_file_ids,
+  match_threshold)` function that returns the most relevant sections
+  for a question, restricted to the signed-in user. Chunks reference
+  their file via `document_chunks.file_id`; `match_threshold`
+  defaults to 0.35, so older three-argument calls keep working.
 
 ## 3. Index existing documents
 
