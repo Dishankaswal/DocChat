@@ -22,37 +22,30 @@ function Sidebar({
   onCollapse,
 }) {
   const [query, setQuery] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
   const [menuChatId, setMenuChatId] = useState(null);
   const visibleChats = chats.filter((c) => c.title.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <div className={`chat-sidebar ${open ? 'open' : 'closed'}`}>
       <div className="sidebar-header">
         <div className="sidebar-brand-row"><div className="sidebar-brand"><span className="sidebar-brand-icon" aria-hidden="true">▤</span><span>DocChat<small>Only you</small></span></div><button type="button" className="sidebar-collapse-btn" aria-label="Collapse sidebar" onClick={onCollapse}>‹</button></div>
+      </div>
+      <div className="sidebar-panel">
+        <div className="sidebar-search-row">
+          <div className="sidebar-chat-search"><span aria-hidden="true">⌕</span><input type="search" aria-label="Search chats" placeholder="Search chats" value={query} onChange={(e) => setQuery(e.target.value)} /></div>
+          <button type="button" className="sidebar-new-chat-icon" aria-label="New chat" title="New chat" onClick={() => { onNewChat(); onNavigate('home'); }}>＋</button>
+        </div>
+        <button type="button" className={`workspace-row${view === 'documents' ? ' active' : ''}`} onClick={() => onNavigate('documents')} aria-label="Documents" aria-current={view === 'documents' ? 'page' : undefined}>
+          <span className="workspace-grip" aria-hidden="true">⠿</span>
+          <span className="workspace-name">My documents</span>
+          <span className="workspace-actions" aria-hidden="true"><span title="Documents">⇪</span><span title="Documents">⚙</span></span>
+        </button>
         <button className="new-chat-btn" onClick={() => { onNewChat(); onNavigate('home'); }}>
           <span>+</span> New chat
         </button>
-        <nav className="sidebar-nav" aria-label="App">
-          {[
-            ['documents', NAV_ICONS.documents, 'Documents'],
-          ].map(([key, icon, label]) => (
-            <button
-              key={key}
-              type="button"
-              className={view === key ? 'active' : ''}
-              aria-current={view === key ? 'page' : undefined}
-              onClick={() => onNavigate(key)}
-            >
-              <span className="sidebar-nav-icon" aria-hidden="true">{icon}</span> {label}
-            </button>
-          ))}
-        </nav>
-      </div>
 
       <div className="sidebar-content">
         <div className="sidebar-section">
-          <div className="sidebar-chats-head"><h3>Chats</h3><button type="button" className="sidebar-search-toggle" aria-label="Open chat search" aria-expanded={searchOpen} onClick={() => setSearchOpen(!searchOpen)}>⌕</button></div>
-          {searchOpen && <div className="sidebar-chat-search"><span aria-hidden="true">⌕</span><input type="search" aria-label="Search chats" placeholder="Search chats" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus /></div>}
+          <div className="sidebar-chats-head"><h3>Chats</h3></div>
           <div className="sidebar-chats">
             {visibleChats.length === 0 ? (
               <p className="no-chats-sidebar">{chats.length ? 'No chats match your search.' : 'No chat history yet'}</p>
@@ -109,6 +102,7 @@ function Sidebar({
         </button>
         <button type="button" className={`sidebar-settings-row${view === 'settings' ? ' active' : ''}`} onClick={() => onNavigate('settings')}><span className="sidebar-nav-icon" aria-hidden="true">{NAV_ICONS.settings}</span> Settings</button>
         <button type="button" className={`sidebar-settings-row sidebar-help-row${view === 'help' ? ' active' : ''}`} onClick={() => onNavigate('help')}><span className="sidebar-nav-icon" aria-hidden="true">{NAV_ICONS.help}</span> Help</button>
+      </div>
       </div>
     </div>
   );

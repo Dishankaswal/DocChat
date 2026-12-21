@@ -245,7 +245,7 @@ describe('signed in app shell', () => {
     })} />);
     expect(screen.getByText('Only you')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Chats' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Open chat search' }));
+    expect(screen.getByText('My documents')).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Search chats'), { target: { value: 'paper' } });
     expect(screen.queryByText('Lease questions')).toBeNull();
     expect(screen.getByText('Paper summary')).toBeTruthy();
