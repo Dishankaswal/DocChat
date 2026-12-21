@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Chip } from '../ui';
@@ -26,6 +27,39 @@ function MessageList({
   onRegenerate,
   onOpenCitation,
 }) {
+  const listRef = useRef(null);
+  const previousRef = useRef({ count: 0, lastRole: null, lastLength: 0 });
+
+  // Message Scroller anchoring: a new question settles near the top,
+  // then the streamed answer grows underneath it. Streaming only
+  // follows when the reader is already near the bottom.
+  useEffect(() => {
+    const list = listRef.current;
+    const scroller = list?.closest('.chat-messages-area') || list?.parentElement;
+    const previous = previousRef.current;
+    const last = messages[messages.length - 1];
+    if (list && scroller && messages.length) {
+      const addedUser = messages.length > previous.count && last?.role === 'user';
+      const addedAssistant = messages.length > previous.count && last?.role === 'assistant';
+      const streaming =
+        messages.length === previous.count &&
+        last?.role === 'assistant' &&
+        (last.content?.length || 0) > previous.lastLength;
+      if (addedUser) {
+        const anchor = list.querySelector('[data-message-anchor="latest-user"]');
+        anchor?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+      } else if (addedAssistant || streaming) {
+        const distance = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
+        if (distance < 240) scroller.scrollTo?.({ top: scroller.scrollHeight, behavior: 'smooth' });
+      }
+    }
+    previousRef.current = {
+      count: messages.length,
+      lastRole: last?.role || null,
+      lastLength: last?.content?.length || 0,
+    };
+  }, [messages]);
+
   if (messages.length === 0) {
     return (
       <div className="chat-empty-state">
@@ -59,10 +93,35 @@ function MessageList({
   }
 
   return (
-    <div className="messages-list">
+    <div className="messages-list message-scroller" ref={listRef} aria-live="polite">
       {messages.map((msg, idx) => (
-        <div key={idx} className={`chat-message ${msg.role}`}>
+        <div
+          key={idx}
+          className={`chat-message ${msg.role}`}
+          data-message-anchor={msg.role === 'user' && idx === messages.map((m) => m.role).lastIndexOf('user') ? 'latest-user' : undefined}
+        >
           <div className="message-text">
+            {msg.role === 'assistant' && (() => {
+              const citedDocs = new Set((msg.citations || []).map((c) => c.documentId ?? c.fileId ?? c.file_id ?? c.fileName ?? c.file_name).filter(Boolean));
+              const isLatest = idx === messages.length - 1;
+              if (loading && isLatest && !msg.content) {
+                return (
+                  <details className="retrieval-status" open>
+                    <summary><span className="status-spinner" aria-hidden="true" /> {selectedFiles.length ? `Analysing ${selectedFiles.length} selected document${selectedFiles.length === 1 ? '' : 's'}…` : 'Thinking…'} <span aria-hidden="true">›</span></summary>
+                    <p>{selectedFiles.length ? 'Searching the selected documents for relevant sections.' : 'Preparing your answer.'}</p>
+                  </details>
+                );
+              }
+              if (citedDocs.size > 0) {
+                return (
+                  <details className="retrieval-status">
+                    <summary><span className="status-check" aria-hidden="true">✓</span> Analysed {citedDocs.size} document{citedDocs.size === 1 ? '' : 's'} <span aria-hidden="true">›</span></summary>
+                    <p>Answer grounded in {(msg.citations || []).length} cited section{(msg.citations || []).length === 1 ? '' : 's'} from the selected documents.</p>
+                  </details>
+                );
+              }
+              return null;
+            })()}
             {msg.role === 'assistant' ? (
               <ReactMarkdown remarkPlugins={[remarkGfm]} components={safeMarkdownComponents}>
                 {msg.content}
@@ -120,6 +179,7 @@ function MessageList({
           </div>
         </div>
       ))}
+      <div className="message-scroller-spacer" aria-hidden="true" />
       <div ref={messagesEndRef} />
     </div>
   );

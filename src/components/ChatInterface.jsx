@@ -41,10 +41,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady, route, onNa
     if (!chat.initialLoading) onReady?.();
   }, [chat.initialLoading, onReady]);
 
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [chat.messages]);
-
+  // MessageList owns Message Scroller anchoring for the conversation.
   // URL is the source of truth: loading a chat, going back to a
   // previous chat, or opening /app directly all flow through here.
   const { loadChat, currentChatId } = chat;
