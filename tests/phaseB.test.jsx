@@ -238,12 +238,14 @@ describe('stronger RAG eval', () => {
 });
 
 describe('privacy notice and CI gates', () => {
-  it('explains the data flow and free-tier warning', () => {
-    render(<PrivacyNotice />);
+  it('gives a short plain-English privacy overview', () => {
+    const { container } = render(<PrivacyNotice />);
     fireEvent.click(screen.getByText(/Privacy & how your documents/));
-    expect(screen.getByText(/Row Level Security/)).toBeTruthy();
-    expect(screen.getByText(/do not upload sensitive/)).toBeTruthy();
-    expect(screen.getByText(/blanks citation excerpts/)).toBeTruthy();
+    expect(container.querySelectorAll('.privacy-notice-body li')).toHaveLength(3);
+    expect(screen.getByText(/only your account can access them/)).toBeTruthy();
+    expect(screen.getByText(/sent to Google Gemini/)).toBeTruthy();
+    expect(screen.getByText(/don.t upload sensitive documents/)).toBeTruthy();
+    expect(screen.getByText(/delete a document, or your whole account/)).toBeTruthy();
   });
 
   it('CI audits production deps and runs coverage', () => {

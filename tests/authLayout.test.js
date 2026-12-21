@@ -57,7 +57,7 @@ describe('auth layout overflow guards', () => {
     expect(container).toContain('overflow-x: clip');
     expect(container).not.toContain('overflow: hidden');
     expect(ruleBody('.privacy-notice')).toContain('max-width: 100%');
-    expect(ruleBody('.privacy-notice-body p')).toContain(
+    expect(ruleBody('.privacy-notice-body ul')).toContain(
       'overflow-wrap: anywhere',
     );
   });
