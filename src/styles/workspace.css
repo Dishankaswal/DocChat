@@ -1205,11 +1205,43 @@
   30% { opacity: 1; transform: translateY(-2px); }
 }
 .proposed-layout .message-actions {
+  /* In-flow at the end of its own assistant message: scrolls with
+     the message, never fixed or sticky. */
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   min-height: 30px;
   margin-top: 10px;
+}
+.proposed-layout .message-actions button {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--icon);
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.proposed-layout .message-actions button:hover {
+  background: var(--sidebar-hover);
+  color: var(--foreground);
+}
+.proposed-layout .message-actions button.copied,
+.proposed-layout .message-actions button.copied:hover {
+  color: var(--success);
+}
+.proposed-layout .message-actions button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.proposed-layout .message-actions svg {
+  width: 16px;
+  height: 16px;
 }
 .proposed-layout .message-actions-reserved {
   visibility: hidden;
