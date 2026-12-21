@@ -1,0 +1,89 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const getSession = vi.fn();
+
+vi.mock('../src/supabaseClient.js', () => ({
+  default: { auth: { getSession } },
+}));
+
+const { indexDocument, retrieveSources } = await import(
+  '../src/utils/ragClient.js'
+);
+
+const documents = [
+  {
+    id: '123e4567-e89b-12d3-a456-426614174000',
+    file_name: 'lease.pdf',
+    extracted_info: 'The weekly rent is $450. Bond is four weeks rent.',
+  },
+];
+
+beforeEach(() => {
+  getSession.mockResolvedValue({
+    data: { session: { access_token: 'token-123' } },
+    error: null,
+  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('retrieveSources', () => {
+  it('uses semantic results when pgvector search succeeds', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        Response.json({
+          fallback: false,
+          chunks: [
+            {
+              documentId: documents[0].id,
+              fileName: 'lease.pdf',
+              chunkIndex: 0,
+              content: 'Rent is $450.',
+              similarity: 0.9,
+            },
+          ],
+        })
+      )
+    );
+    const result = await retrieveSources('weekly rent', documents);
+    expect(result.mode).toBe('semantic');
+    expect(result.chunks[0].similarity).toBe(0.9);
+  });
+
+  it('falls back to local ranking before the migration is run', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        Response.json({ fallback: true, reason: 'rag_not_configured', chunks: [] })
+      )
+    );
+    const result = await retrieveSources('weekly rent', documents);
+    expect(result.mode).toBe('local');
+    expect(result.chunks[0].fileName).toBe('lease.pdf');
+  });
+
+  it('falls back locally when the request itself fails', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    const result = await retrieveSources('weekly rent', documents);
+    expect(result.mode).toBe('local');
+  });
+
+  it('returns none with no documents selected', async () => {
+    await expect(retrieveSources('rent', [])).resolves.toEqual({
+      chunks: [],
+      mode: 'none',
+    });
+  });
+});
+
+describe('indexDocument', () => {
+  it('never throws, so uploads are not blocked by indexing', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    await expect(indexDocument(documents[0].id)).resolves.toMatchObject({
+      indexed: false,
+    });
+  });
+});
