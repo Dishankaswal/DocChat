@@ -3,6 +3,11 @@ import remarkGfm from 'remark-gfm';
 import { useState, useEffect, useRef } from 'react';
 import { generateGeminiStream } from '../utils/geminiClient';
 import supabase from '../supabaseClient';
+import {
+  ACCEPTED_FILE_TYPES,
+  truncateStoredText,
+  validateFile,
+} from '../utils/fileValidation';
 
 function ChatInterface({ userId, onLogout, userEmail }) {
   const [files, setFiles] = useState([]);
@@ -22,7 +27,7 @@ function ChatInterface({ userId, onLogout, userEmail }) {
 
   // Estimate tokens (rough: ~1 token per 4 characters)
   const estimateTokens = (text) => {
-    return Math.ceil(text.length / 4);
+    return Math.ceil((text || '').length / 4);
   };
 
   // Calculate total tokens for selected files
@@ -46,6 +51,8 @@ function ChatInterface({ userId, onLogout, userEmail }) {
   useEffect(() => {
     fetchUserFiles();
     fetchUserChats();
+    // Fetch helpers are recreated each render; refetch only per user.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
 
   useEffect(() => {
@@ -57,6 +64,9 @@ function ChatInterface({ userId, onLogout, userEmail }) {
     if (messages.length > 0 && !loading) {
       saveCurrentChat();
     }
+    // Auto-save is driven by message changes only; including the saver
+    // would retrigger saves in a loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [messages]);
 
   const scrollToBottom = () => {
@@ -66,9 +76,10 @@ function ChatInterface({ userId, onLogout, userEmail }) {
   const fetchUserFiles = async () => {
     const { data, error } = await supabase
       .from('file_uploads')
-      .select('*')
+      .select('id, file_name, file_type, file_size, extracted_info, created_at')
       .eq('user_id', userId)
-      .order('created_at', { ascending: false });
+      .order('created_at', { ascending: false })
+      .limit(100);
 
     if (!error && data) {
       setFiles(data);
@@ -78,9 +89,10 @@ function ChatInterface({ userId, onLogout, userEmail }) {
   const fetchUserChats = async () => {
     const { data, error } = await supabase
       .from('chats')
-      .select('*')
+      .select('id, title, updated_at')
       .eq('user_id', userId)
-      .order('updated_at', { ascending: false });
+      .order('updated_at', { ascending: false })
+      .limit(50);
 
     if (!error && data) {
       setChats(data);
@@ -152,9 +164,10 @@ function ChatInterface({ userId, onLogout, userEmail }) {
       // Load messages
       const { data: messagesData, error: messagesError } = await supabase
         .from('chat_messages')
-        .select('*')
+        .select('role, content, created_at')
         .eq('chat_id', chatId)
-        .order('created_at', { ascending: true });
+        .order('created_at', { ascending: true })
+        .limit(500);
 
       if (messagesError) throw messagesError;
 
@@ -386,6 +399,14 @@ function ChatInterface({ userId, onLogout, userEmail }) {
     const file = e.target.files[0];
     if (!file) return;
 
+    const validation = validateFile(file);
+    if (!validation.ok) {
+      setUploadProgress('✗ ' + validation.error);
+      setTimeout(() => setUploadProgress(''), 4000);
+      e.target.value = '';
+      return;
+    }
+
     setUploadProgress('Processing file...');
 
     try {
@@ -402,7 +423,7 @@ function ChatInterface({ userId, onLogout, userEmail }) {
           file_name: file.name,
           file_type: file.type,
           file_size: file.size,
-          extracted_info: analysis,
+          extracted_info: truncateStoredText(analysis),
           created_at: new Date().toISOString()
         });
 
@@ -463,7 +484,10 @@ function ChatInterface({ userId, onLogout, userEmail }) {
                       </div>
                     </div>
                     <button
+                      type="button"
                       className="delete-chat-btn"
+                      aria-label={`Delete chat ${chat.title}`}
+                      title="Delete chat"
                       onClick={(e) => deleteChat(chat.id, e)}
                     >
                       ×
@@ -481,14 +505,16 @@ function ChatInterface({ userId, onLogout, userEmail }) {
                 type="file"
                 id="file-upload-input"
                 onChange={handleFileUpload}
-                accept="image/*,.pdf,.doc,.docx,.txt"
+                accept={ACCEPTED_FILE_TYPES}
                 style={{ display: 'none' }}
               />
               <label htmlFor="file-upload-input" className="upload-btn-sidebar">
                 📎 Upload File
               </label>
               {uploadProgress && (
-                <div className="upload-progress">{uploadProgress}</div>
+                <div className="upload-progress" role="status" aria-live="polite">
+                  {uploadProgress}
+                </div>
               )}
             </div>
             <div className="sidebar-files">
@@ -507,6 +533,7 @@ function ChatInterface({ userId, onLogout, userEmail }) {
                     >
                       <input
                         type="checkbox"
+                        aria-label={`Select document ${file.file_name}`}
                         checked={isSelected}
                         onChange={() => toggleFileSelection(file.id)}
                         disabled={!canSelect && !isSelected}
@@ -526,7 +553,10 @@ function ChatInterface({ userId, onLogout, userEmail }) {
                         </div>
                       </div>
                       <button
+                        type="button"
                         className="delete-file-btn"
+                        aria-label={`Delete document ${file.file_name}`}
+                        title="Delete document"
                         onClick={(e) => deleteFile(file.id, e)}
                       >
                         ×
@@ -580,7 +610,10 @@ function ChatInterface({ userId, onLogout, userEmail }) {
       <div className="chat-main-area">
         <div className="chat-topbar">
           <button
+            type="button"
             className="sidebar-toggle"
+            aria-label={sidebarOpen ? 'Close sidebar' : 'Open sidebar'}
+            aria-expanded={sidebarOpen}
             onClick={() => setSidebarOpen(!sidebarOpen)}
           >
             ☰
@@ -629,6 +662,7 @@ function ChatInterface({ userId, onLogout, userEmail }) {
         <div className="chat-input-area">
           <div className="input-wrapper">
             <textarea
+              aria-label="Ask a question about your documents"
               ref={textareaRef}
               value={input}
               onChange={handleInput}
@@ -638,6 +672,8 @@ function ChatInterface({ userId, onLogout, userEmail }) {
               rows={1}
             />
             <button
+              type="button"
+              aria-label="Send message"
               onClick={sendMessage}
               disabled={loading || !input.trim()}
               className="send-btn"

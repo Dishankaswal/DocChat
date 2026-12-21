@@ -79,16 +79,16 @@ function Auth() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
-            minLength={6}
+            minLength={isLogin ? undefined : 8}
             autoComplete={isLogin ? 'current-password' : 'new-password'}
           />
           {!isLogin && (
-            <p className="form-hint">Must be at least 6 characters</p>
+            <p className="form-hint">Must be at least 8 characters</p>
           )}
         </div>
 
         {message.text && (
-          <div className={`auth-message ${message.type}`}>
+          <div className={`auth-message ${message.type}`} role="status" aria-live="polite">
             <span className="message-icon">
               {message.type === 'success' ? '✓' : '⚠'}
             </span>

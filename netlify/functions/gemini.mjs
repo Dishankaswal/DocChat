@@ -1,5 +1,13 @@
 import { GoogleGenAI } from '@google/genai';
 import { createClient } from '@supabase/supabase-js';
+import {
+  MAX_REQUEST_BYTES,
+  createRateLimiter,
+  validateContents,
+} from './_lib/validation.mjs';
+
+// Best-effort burst protection for the free Gemini quota (see validation.mjs).
+const rateLimiter = createRateLimiter({ limit: 20, windowMs: 60_000 });
 
 export default async function handler(request) {
   if (request.method !== 'POST') {
@@ -56,14 +64,36 @@ export default async function handler(request) {
       );
     }
 
-    // Validate request
-    const { contents } = await request.json();
-
-    if (!Array.isArray(contents) || contents.length === 0) {
+    const rate = rateLimiter.check(user.id);
+    if (!rate.allowed) {
       return Response.json(
-        { error: 'Invalid request contents' },
-        { status: 400 }
+        { error: 'Too many AI requests. Please wait a moment and try again.' },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(rate.retryAfterSeconds) },
+        }
       );
+    }
+
+    const contentLength = Number(request.headers.get('content-length'));
+    if (contentLength > MAX_REQUEST_BYTES) {
+      return Response.json(
+        { error: 'Request is too large' },
+        { status: 413 }
+      );
+    }
+
+    // Validate request shape, sizes and inline file types server-side.
+    let contents;
+    try {
+      ({ contents } = await request.json());
+    } catch {
+      return Response.json({ error: 'Invalid JSON body' }, { status: 400 });
+    }
+
+    const validationError = validateContents(contents);
+    if (validationError) {
+      return Response.json({ error: validationError }, { status: 400 });
     }
 
     // Secure server-side Gemini client
@@ -94,7 +124,7 @@ export default async function handler(request) {
           }
 
           controller.close();
-        } catch (error) {
+        } catch {
           console.error('Gemini streaming failed');
           controller.error(error);
         }
@@ -108,7 +138,7 @@ export default async function handler(request) {
       }
     });
 
-  } catch (error) {
+  } catch {
     console.error('Gemini request failed');
 
     return Response.json(
