@@ -41,7 +41,7 @@ describe('Phase A migration', () => {
       expect(sql).not.toContain('filter_document_ids');
       expect(sql).not.toContain('chunks.document_id');
       expect(sql).toContain(
-        'drop function if exists public.match_document_chunks(vector, integer, uuid[]);'
+        'drop function if exists public.match_document_chunks(extensions.vector, integer, uuid[]);'
       );
     }
     expect(pgvectorMigration).toContain('unique (file_id, chunk_index)');
