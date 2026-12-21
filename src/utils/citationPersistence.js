@@ -24,13 +24,25 @@ export function sanitizeCitations(citations) {
     }));
 }
 
-export function messageToRow(chatId, msg) {
+export function messageToRow(chatId, msg, sequence = 0) {
   return {
     chat_id: chatId,
     role: msg.role,
     content: msg.content,
     citations: msg.role === 'assistant' ? sanitizeCitations(msg.citations) : [],
+    sequence,
   };
+}
+
+/** Rows for an atomic replace_chat_messages save, in send order. */
+export function messagesToSavePayload(messages) {
+  return messages
+    .filter((msg) => msg.content?.trim())
+    .map((msg) => ({
+      role: msg.role,
+      content: msg.content,
+      citations: msg.role === 'assistant' ? sanitizeCitations(msg.citations) : [],
+    }));
 }
 
 export function rowToMessage(row) {

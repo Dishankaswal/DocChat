@@ -5,9 +5,11 @@ or text files, then ask questions and get **grounded answers with
 inline citations** to the exact document sections they came from.
 
 Retrieval combines Gemini embeddings with Supabase pgvector semantic
-search, and degrades gracefully to local ranking before the database
-migration is run or if embedding quota is unavailable — so chat keeps
-working, cited, at $0 on free tiers.
+search (HNSW cosine index, similarity threshold), merges in local
+ranking for any selected document that is not indexed yet, and
+degrades gracefully before the database migrations are run or if
+embedding quota is unavailable — so chat keeps working, cited, at
+$0 on free tiers.
 
 Built with React, Supabase (Auth, Postgres, pgvector), Google Gemini
 and Netlify Serverless Functions.
@@ -50,7 +52,10 @@ Try the full product in under a minute:
 - 🕒 Persistent chat history
 - 🎨 Rich Markdown rendering
 - 🌙 Light/dark chat themes
-- 🛡️ Server-side Gemini API integration
+- 🛡️ Server-built prompts: the browser sends a question + document ids, never a prompt
+- 🚦 Durable per-user daily AI quota and usage accounting in Postgres
+- 🧱 CSP/security headers; model-emitted images are never fetched
+- ⏹️ Stop generating, retry on failure, structured server logs
 
 ## 🧩 Tech Stack
 
@@ -75,13 +80,13 @@ Try the full product in under a minute:
 flowchart TD
     subgraph Browser["React + Vite frontend"]
         UI["Chat UI<br/>citations, chips, sample prompts"]
-        Local["Local lexical retrieval<br/>(fallback, zero cost)"]
     end
 
     subgraph Netlify["Netlify Function (server-side)"]
-        Auth["Verify Supabase token<br/>+ rate limit + validation"]
+        Auth["Verify Supabase token<br/>validate + daily quota"]
         Embed["Gemini embeddings<br/>768 dimensions"]
-        Gen["Gemini generation<br/>streaming, cited prompt"]
+        Gen["Server-built cited prompt<br/>system instruction, streaming"]
+        Local["Local lexical ranking<br/>unindexed documents / fallback"]
     end
 
     subgraph Supabase["Supabase (free tier)"]
@@ -89,13 +94,13 @@ flowchart TD
         PG[("Postgres + pgvector<br/>documents, chats, chunks<br/>Row Level Security")]
     end
 
-    UI -->|"upload / question + access token"| Auth
+    UI -->|"question + document ids + token"| Auth
     Auth --> Embed
     Auth --> Gen
+    Auth --> Local
     Embed -->|"chunk vectors"| PG
-    Gen -->|"streamed answer"| UI
-    PG -->|"top matching sections"| Auth
-    UI -.->|"if vector search unavailable"| Local
+    Gen -->|"NDJSON: citations, deltas, done"| UI
+    PG -->|"thresholded matching sections"| Auth
     UI --> SA
 ```
 
@@ -105,13 +110,18 @@ flowchart TD
    chunks (`shared/rag.mjs`), embedded server-side, and stored in
    pgvector behind Row Level Security.
 2. On each question, the server embeds the query and calls
-   `match_document_chunks` for the most relevant sections from the
-   selected documents only.
-3. The model receives only those numbered sections and must cite them
-   inline (`[1]`, `[2]`); the UI renders each cited source expandably.
-4. If the migration has not been run or embedding quota is exhausted,
-   the browser ranks chunks locally instead — answers stay grounded
-   and cited either way.
+   `match_document_chunks` (similarity threshold 0.35) for the most
+   relevant sections from the selected documents only. Selected
+   documents with no stored chunks are ranked locally on the server
+   and merged in, so a mixed selection never silently drops a file.
+3. The server builds the prompt: rules in the system instruction,
+   document text delimited as untrusted data. The model must cite
+   sources inline (`[1]`, `[2]`); invented citation numbers are
+   stripped, and each source expands to the exact text used.
+4. If the migrations have not been run or embedding quota is
+   exhausted, local ranking covers every selected document — answers
+   stay grounded and cited either way. If nothing relevant is found,
+   DocChat says the documents do not cover it instead of guessing.
 
 ## 🧠 How It Works
 
@@ -140,11 +150,17 @@ DocChat uses a server-side architecture for Gemini API requests.
 - The Gemini model is configured on the server.
 - AI output token limits are enforced by the backend.
 
-The function also validates request shape, message/file sizes and
-inline file types server-side, and applies a best-effort per-user
-burst rate limit (20 requests/minute per serverless instance) to
-protect free-tier quotas. Durable rate limiting and further database
-security auditing are planned improvements.
+The function validates request shape and sizes server-side, verifies
+file magic bytes (a renamed executable cannot pose as a PDF), caps
+request bodies even without a content-length header, and rejects
+legacy client-built `contents` prompts outright. A per-user burst
+limit (20/minute/instance) sits in front of a durable daily quota in
+Postgres (`reserve_ai_request`, advisory-locked so parallel requests
+cannot overshoot; default 100 requests / 500k estimated tokens per
+day, tunable via `AI_DAILY_REQUEST_LIMIT` / `AI_DAILY_TOKEN_LIMIT`),
+with per-request usage recorded in `ai_usage`. Responses carry a
+strict CSP and hardening headers, and chat history saves atomically
+(`replace_chat_messages`) so re-saving never duplicates messages.
 
 ## 📁 Project Structure
 
@@ -215,10 +231,12 @@ npm install
 Configure the Supabase database (`setup-database.sql`,
 `setup-chats-table.sql`) and environment variables. To enable
 semantic search, also run the pgvector migration — see
-[docs/RAG_SETUP.md](docs/RAG_SETUP.md). To persist citations with
-saved chats, run `supabase/migrations/20261221_chat_message_citations.sql`.
-Chat works without either migration via local retrieval and
-session-only sources.
+[docs/RAG_SETUP.md](docs/RAG_SETUP.md). Then run
+`supabase/migrations/20261221_audit_phase_a.sql` for atomic chat
+saving, RLS ownership fixes, indexed/truncated metadata, the
+similarity threshold and durable AI quotas. Chat degrades gracefully
+before the migrations (local retrieval, duplicate-safe legacy save,
+in-memory quota), but run them for the full guarantees.
 
 Run the frontend and serverless backend together:
 
@@ -257,7 +275,10 @@ to Netlify Functions.
 
 DocChat is designed to run at $0 on free tiers:
 
-- Uploads: PDF/images up to 10 MB; TXT/MD/CSV up to 1 MB.
+- Uploads: PDF/images up to 4 MB (Netlify's ~6 MB function body cap,
+  base64-inflated); TXT/MD/CSV up to 1 MB. Originals are not stored
+  yet — extracted text/summary is, so citations point at extracted
+  text, not original pages. Storage-backed ingestion is planned.
   DOC/DOCX are not supported yet (there is no Word parser).
 - Extracted text stored per document is capped to protect the
   Supabase free-tier database (500 MB).
@@ -300,16 +321,22 @@ DocChat is designed to run at $0 on free tiers:
 
 ## 💡 Future Improvements
 
-- Hybrid retrieval (vector + keyword) with reranking
-- Durable per-user API rate limiting
-- Database security auditing
-- Custom SMTP email delivery
-- Password recovery
-- Resend verification email
-- DOCX document parsing
-- Large document processing optimization
-- End-to-end browser tests
-- Screenshot/GIF walkthrough in this README
+- Original-file storage (Supabase Storage) with page-level citations
+  and server-side text extraction, lifting the 4 MB upload cap
+- Hybrid retrieval (vector + keyword) with reranking, and a larger
+  eval set including paraphrases/unanswerable questions (today's
+  offline eval covers local ranking on 7 cases only; no latency
+  claims are made)
+- Privacy notice, account deletion and citation cleanup on delete
+- Password recovery, resend verification, signup CAPTCHA
+- Frontend restructuring (smaller ChatInterface modules)
+- DOCX document parsing, end-to-end browser tests, screenshot/GIF
+
+> **Privacy note:** DocChat runs on free tiers. Content sent to the
+> Gemini API on an unpaid tier may be used by Google to improve its
+> products and may be reviewed by humans, per Google's Gemini API
+> terms — do not upload sensitive or confidential documents to the
+> public demo deployment.
 
 ## 👨‍💻 Author
 

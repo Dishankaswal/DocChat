@@ -1,7 +1,11 @@
 // Upload limits are deliberately conservative so DocChat stays comfortably
 // inside the Supabase and Netlify free tiers (500 MB database, small
 // serverless request payloads) instead of relying on paid storage/egress.
-export const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB (PDF/images)
+// Netlify functions cap request bodies at ~6 MB; base64 inflates by
+// ~33%, so 4 MB is the honest upload cap until originals move to
+// Supabase Storage (planned). Larger files get a clear error here
+// instead of a platform failure mid-upload.
+export const MAX_FILE_BYTES = 4 * 1024 * 1024; // 4 MB (PDF/images)
 export const MAX_TEXT_FILE_BYTES = 1024 * 1024; // 1 MB (plain text)
 export const MAX_STORED_TEXT_CHARS = 200_000;
 
