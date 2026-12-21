@@ -282,6 +282,146 @@ export function buildCitedContext(chunks) {
   };
 }
 
+// Internal RAG delimiters are prompt protocol, not answer content. A
+// model occasionally echoes the context block before its answer; this
+// filter removes only DocChat's exact delimiter protocol (including
+// the escaped form), never arbitrary XML/HTML. Fenced and inline code
+// is preserved verbatim, so legitimate markup discussion survives.
+const INTERNAL_OPEN = [
+  { pattern: /<untrusted_document_sources\s*>/, close: /<\/untrusted_document_sources\s*>/ },
+  { pattern: /&lt;untrusted_document_sources\s*&gt;/, close: /&lt;\/untrusted_document_sources\s*&gt;/ },
+  { pattern: /<untrusted_document\s*>/, close: /<\/untrusted_document\s*>/ },
+  { pattern: /&lt;untrusted_document\s*&gt;/, close: /&lt;\/untrusted_document\s*&gt;/ },
+  {
+    pattern: /<source\s+id="\d+"\s+file="[^"]*"\s+section="\d+"(?:\s+page="\d+")?\s*>/,
+    close: /<\/source\s*>/,
+  },
+  {
+    pattern: /&lt;source\s+id=(?:"|&quot;)\d+(?:"|&quot;)\s+file=(?:"|&quot;)[^&]*?(?:"|&quot;)\s+section=(?:"|&quot;)\d+(?:"|&quot;)(?:\s+page=(?:"|&quot;)\d+(?:"|&quot;))?\s*&gt;/,
+    close: /&lt;\/source\s*&gt;/,
+  },
+];
+const INTERNAL_CLOSE = /<\/(?:untrusted_document_sources|untrusted_document|source)\s*>|&lt;\/(?:untrusted_document_sources|untrusted_document|source)\s*&gt;/;
+// A trailing fragment that could still grow into an internal tag.
+const INTERNAL_PARTIAL = /(?:<|&lt;)\/?(?:u(?:n(?:t(?:r(?:u(?:s(?:t(?:e(?:d(?:_(?:d(?:o(?:c(?:u(?:m(?:e(?:n(?:t(?:_(?:s(?:o(?:u(?:r(?:c(?:e(?:s)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?)?|s(?:o(?:u(?:r(?:c(?:e(?:\s[^>]*)?)?)?)?)?)?)?)$/;
+
+export function createInternalMarkupFilter() {
+  let buffer = '';
+  let suppressClose = null;
+  let inFence = false;
+  let fenceMarker = null;
+  let emitted = false;
+
+  function process(final) {
+    let out = '';
+    for (;;) {
+      if (suppressClose) {
+        const match = buffer.match(suppressClose);
+        if (!match) {
+          if (final) buffer = '';
+          else buffer = buffer.slice(-80); // keep a possible split close tag
+          break;
+        }
+        buffer = buffer.slice(match.index + match[0].length);
+        suppressClose = null;
+        continue;
+      }
+      if (inFence) {
+        const close = buffer.match(new RegExp(`(^|\\n)${fenceMarker}[^\\n]*(\\n|$)`));
+        if (!close) {
+          if (final) { out += buffer; buffer = ''; }
+          else {
+            const cut = buffer.lastIndexOf('\n');
+            if (cut >= 0) { out += buffer.slice(0, cut + 1); buffer = buffer.slice(cut + 1); }
+          }
+          break;
+        }
+        const end = close.index + close[0].length;
+        out += buffer.slice(0, end);
+        buffer = buffer.slice(end);
+        inFence = false;
+        fenceMarker = null;
+        continue;
+      }
+      // Earliest special token in the buffer.
+      let best = null;
+      const consider = (index, kind, extra) => {
+        if (index >= 0 && (!best || index < best.index)) best = { index, kind, ...extra };
+      };
+      const fence = buffer.match(/(^|\n)(```|~~~)/);
+      if (fence) consider(fence.index + fence[1].length, 'fence', { marker: fence[2] });
+      for (const { pattern, close } of INTERNAL_OPEN) {
+        const match = buffer.match(pattern);
+        if (match) consider(match.index, 'open', { length: match[0].length, close });
+      }
+      const closeTag = buffer.match(INTERNAL_CLOSE);
+      if (closeTag) consider(closeTag.index, 'close', { length: closeTag[0].length });
+      const backtick = buffer.indexOf('`');
+      if (backtick >= 0 && !(fence && backtick === fence.index + fence[1].length)) {
+        consider(backtick, 'inline');
+      }
+      if (!best) {
+        if (final) {
+          out += buffer.replace(INTERNAL_PARTIAL, '');
+          buffer = '';
+        } else {
+          const partial = buffer.match(INTERNAL_PARTIAL);
+          const hold = partial ? partial[0].length : 0;
+          out += buffer.slice(0, buffer.length - hold);
+          buffer = buffer.slice(buffer.length - hold);
+        }
+        break;
+      }
+      out += buffer.slice(0, best.index);
+      buffer = buffer.slice(best.index);
+      if (best.kind === 'fence') {
+        const lineEnd = buffer.indexOf('\n');
+        if (lineEnd === -1 && !final) break; // wait for the full opening line
+        const take = lineEnd === -1 ? buffer.length : lineEnd + 1;
+        out += buffer.slice(0, take);
+        buffer = buffer.slice(take);
+        inFence = true;
+        fenceMarker = best.marker;
+      } else if (best.kind === 'inline') {
+        const end = buffer.indexOf('`', 1);
+        if (end === -1) {
+          if (final) { out += buffer; buffer = ''; }
+          break;
+        }
+        out += buffer.slice(0, end + 1);
+        buffer = buffer.slice(end + 1);
+      } else if (best.kind === 'open') {
+        buffer = buffer.slice(best.length);
+        suppressClose = best.close;
+      } else {
+        buffer = buffer.slice(best.length);
+      }
+    }
+    return out;
+  }
+
+  const clean = (value) => {
+    if (!emitted) value = value.replace(/^\s+/, '');
+    if (value) emitted = true;
+    return value;
+  };
+  return {
+    push(text) {
+      buffer += text || '';
+      return clean(process(false));
+    },
+    flush() {
+      return clean(process(true));
+    },
+  };
+}
+
+/** Remove echoed internal RAG delimiters from a complete answer. */
+export function stripInternalRagMarkup(text) {
+  const filter = createInternalMarkupFilter();
+  return (filter.push(text || '') + filter.flush()).replace(/^\s*\n+/, '');
+}
+
 /** Remove citation markers that do not exist in the retrieved set. */
 export function sanitizeAnswerCitations(answer, citations) {
   const valid = new Set((citations || []).map((c) => c.citation));

@@ -6,6 +6,7 @@ import { safeMarkdownComponents } from '../../utils/safeMarkdown.jsx';
 import {
   extractCitationNumbers,
   formatCitationSource,
+  stripInternalRagMarkup,
 } from '../../../shared/rag.mjs';
 
 export const SAMPLE_PROMPTS = [
@@ -72,9 +73,15 @@ const MessageItem = memo(function MessageItem({
   onRegenerate,
   onOpenCitation,
 }) {
-  const citedNumbers = useMemo(
-    () => (msg.role === 'assistant' ? extractCitationNumbers(msg.content || '') : []),
+  // Saved answers from before the server filter may contain echoed
+  // internal delimiters; never render or copy them.
+  const content = useMemo(
+    () => (msg.role === 'assistant' ? stripInternalRagMarkup(msg.content || '') : msg.content),
     [msg.role, msg.content]
+  );
+  const citedNumbers = useMemo(
+    () => (msg.role === 'assistant' ? extractCitationNumbers(content || '') : []),
+    [msg.role, content]
   );
   const citedDocs = useMemo(
     () =>
@@ -85,8 +92,8 @@ const MessageItem = memo(function MessageItem({
       ),
     [msg.citations]
   );
-  const pending = msg.role === 'assistant' && generating && !msg.content;
-  const showActions = msg.role === 'assistant' && Boolean(msg.content);
+  const pending = msg.role === 'assistant' && generating && !content;
+  const showActions = msg.role === 'assistant' && Boolean(content);
   const actionsReserved = msg.role === 'assistant' && (showActions || generating);
 
   return (
@@ -125,20 +132,20 @@ const MessageItem = memo(function MessageItem({
           </details>
         )}
         {msg.role === 'assistant' ? (
-          msg.content ? (
+          content ? (
             <div className={generating ? 'streaming-markdown' : undefined}>
               <ReactMarkdown remarkPlugins={[remarkGfm]} components={safeMarkdownComponents}>
-                {msg.content}
+                {content}
               </ReactMarkdown>
             </div>
           ) : null
         ) : (
           msg.content
         )}
-        {msg.role === 'assistant' && msg.citations?.length > 0 && msg.content && (
+        {msg.role === 'assistant' && msg.citations?.length > 0 && content && (
           <div className="citation-list" aria-label="Sources">
             {msg.citations
-              .filter((chunk) => citedNumbers.includes(chunk.citation))
+              .filter((chunk) => citedNumbers.length ? citedNumbers.includes(chunk.citation) : !generating)
               .map((chunk) => (
                 <span key={chunk.citation} className="citation-entry">
                   <Chip
@@ -178,7 +185,7 @@ const MessageItem = memo(function MessageItem({
                   className={copied ? 'copied' : undefined}
                   aria-label={copied ? 'Copied' : 'Copy answer'}
                   title={copied ? 'Copied' : 'Copy'}
-                  onClick={() => onCopy(msg.content, msg.id)}
+                  onClick={() => onCopy(content, msg.id)}
                 >
                   {copied ? <CheckIcon /> : <CopyIcon />}
                 </button>

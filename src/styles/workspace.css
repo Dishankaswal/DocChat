@@ -1496,3 +1496,38 @@
   fill: none;
   stroke: currentColor;
 }
+
+/* Source viewer + citations read semantic tokens in both themes. */
+.proposed-layout .document-viewer-excerpt {
+  margin: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--citation-bg);
+  color: var(--foreground);
+}
+.proposed-layout .document-viewer-excerpt strong {
+  color: var(--citation-accent);
+}
+.proposed-layout .document-viewer-excerpt mark {
+  background: transparent;
+  color: var(--foreground);
+  white-space: pre-wrap;
+}
+.proposed-layout .document-viewer-note {
+  color: var(--text-secondary);
+}
+.proposed-layout .document-viewer-page,
+.proposed-layout .document-viewer-toolbar button,
+.proposed-layout .document-viewer-toolbar select,
+.proposed-layout .document-viewer-header-actions a,
+.proposed-layout .document-viewer-header-actions button {
+  color: var(--text-secondary);
+  background: transparent;
+  border-color: var(--border);
+}
+.fullscreen-chat.proposed-layout .chat-message.assistant .citation-chip {
+  background: var(--citation-bg);
+  border-color: var(--border);
+  color: var(--citation-accent);
+}

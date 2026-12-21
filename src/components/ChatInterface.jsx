@@ -21,6 +21,8 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady, route, onNa
   const routeChatId = route?.chatId || null;
   const viewerDocId = route?.params?.get('document') || null;
   const viewerPage = route?.params?.get('page') || null;
+  const viewerChunk = route?.params?.get('chunk') || null;
+  const viewerCitationNo = route?.params?.get('citation') || null;
   const textareaRef = useRef(null);
 
   // Keyboard shortcuts: Cmd/Ctrl+K new chat, Cmd/Ctrl+/ focus input.
@@ -50,12 +52,18 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady, route, onNa
   // previous chat, or opening /app directly all flow through here.
   const { loadChat, currentChatId } = chat;
   const loadedRouteRef = useRef(undefined);
+  const previousRouteChatIdRef = useRef(undefined);
   useEffect(() => {
     if (view !== 'home') return;
+    const previousRouteChatId = previousRouteChatIdRef.current;
+    previousRouteChatIdRef.current = routeChatId;
     if (routeChatId && routeChatId !== currentChatId && loadedRouteRef.current !== routeChatId) {
       loadedRouteRef.current = routeChatId;
       loadChat(routeChatId);
-    } else if (!routeChatId && currentChatId && loadedRouteRef.current !== null) {
+    } else if (!routeChatId && previousRouteChatId) {
+      // Navigating back to /app from a chat starts fresh. A freshly
+      // saved chat (route still /app, no previous chat route) must
+      // not clear its messages or document selection here.
       loadedRouteRef.current = null;
       newChat();
     }
@@ -73,25 +81,59 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady, route, onNa
     setHeaderMenuOpen(false);
     onNavigate?.(appViewPath(next, chat.currentChatId));
   };
-  const viewerFile = viewerDocId ? chat.files.find((f) => f.id === viewerDocId) : null;
   const [openedCitation, setOpenedCitation] = useState(null);
-  const viewer = viewerFile
-    ? {
-        file: viewerFile,
-        citation:
-          openedCitation?.documentId === viewerDocId
-            ? openedCitation
-            : viewerPage
-              ? { documentId: viewerDocId, pageNumber: Number(viewerPage) }
-              : null,
-      }
+  // Historical citations stay usable after refresh, conversation
+  // switches and selection changes: restore the excerpt from the
+  // saved message citations (URL carries document/chunk/citation),
+  // independent of the current composer selection.
+  const restoredCitation = viewerDocId
+    ? chat.messages.flatMap((msg) => msg.citations || []).find((c) => {
+        const docId = c.documentId ?? c.fileId ?? c.file_id;
+        if (docId !== viewerDocId) return false;
+        if (viewerChunk !== null) return String(c.chunkIndex ?? c.chunk_index ?? '') === viewerChunk;
+        if (viewerCitationNo !== null) return String(c.citation ?? '') === viewerCitationNo;
+        return true;
+      }) || null
     : null;
+  const viewerCitation =
+    openedCitation?.documentId === viewerDocId &&
+    openedCitation?.chatId === (routeChatId || chat.currentChatId || null)
+      ? openedCitation.citation
+      : restoredCitation ||
+        (viewerDocId && viewerPage
+          ? { documentId: viewerDocId, pageNumber: Number(viewerPage) }
+          : null);
+  const viewerFile =
+    (viewerDocId ? chat.files.find((f) => f.id === viewerDocId) : null) ||
+    (viewerCitation
+      ? {
+          id: viewerDocId,
+          file_name: viewerCitation.fileName || viewerCitation.file_name || 'Document',
+          file_type: '',
+          storage_path: null,
+          page_count: null,
+        }
+      : null);
+  const viewer = viewerFile ? { file: viewerFile, citation: viewerCitation } : null;
   const openViewer = useCallback((file, citation) => {
-    setOpenedCitation(citation ? { ...citation, documentId: file.id } : null);
+    setOpenedCitation(
+      citation
+        ? {
+            documentId: file.id,
+            chatId: routeChatId || chat.currentChatId || null,
+            citation: { ...citation, documentId: file.id },
+          }
+        : null
+    );
     const page = citation?.pageNumber ?? citation?.page_number;
+    const chunk = citation?.chunkIndex ?? citation?.chunk_index;
     const base = view === 'home' ? chatPath(chat.currentChatId) : appViewPath(view, chat.currentChatId);
-    onNavigate?.(`${base}?document=${encodeURIComponent(file.id)}${page ? `&page=${page}` : ''}`);
-  }, [view, chat.currentChatId, onNavigate]);
+    const params = new URLSearchParams({ document: file.id });
+    if (page) params.set('page', String(page));
+    if (chunk !== undefined && chunk !== null) params.set('chunk', String(chunk));
+    if (citation?.citation) params.set('citation', String(citation.citation));
+    onNavigate?.(`${base}?${params.toString()}`);
+  }, [view, chat.currentChatId, routeChatId, onNavigate]);
   const closeViewer = () => {
     const base = view === 'home' ? chatPath(chat.currentChatId) : appViewPath(view, chat.currentChatId);
     onNavigate?.(base);

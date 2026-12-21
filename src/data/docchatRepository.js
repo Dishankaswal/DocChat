@@ -85,9 +85,19 @@ export function createDocChatRepository(client = supabase) {
         .single();
       if (chatError) throw chatError;
       id = newChat.id;
+    }
+    // Selection is per conversation and can change after creation:
+    // sync chat_files on every save so reopening restores the exact
+    // documents used, instead of the creation-time set.
+    {
+      const { error: clearError } = await client
+        .from('chat_files')
+        .delete()
+        .eq('chat_id', id);
+      if (clearError) throw clearError;
       if (selectedFiles.length > 0) {
         const { error: linkError } = await client.from('chat_files').insert(
-          selectedFiles.map((fileId) => ({ chat_id: id, file_id: fileId }))
+          [...new Set(selectedFiles)].map((fileId) => ({ chat_id: id, file_id: fileId }))
         );
         if (linkError) throw linkError;
       }

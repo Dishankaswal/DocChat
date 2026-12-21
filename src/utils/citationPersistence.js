@@ -1,6 +1,8 @@
 // Citations are stored alongside saved assistant messages so source
 // chips survive reloads. Only the fields the UI needs are persisted,
 // with hard caps so a long answer cannot bloat the free-tier database.
+import { stripInternalRagMarkup } from '../../shared/rag.mjs';
+
 export const MAX_PERSISTED_CITATIONS = 8;
 export const MAX_CITATION_CHARS = 2000;
 
@@ -29,7 +31,7 @@ export function messageToRow(chatId, msg, sequence = 0) {
   return {
     chat_id: chatId,
     role: msg.role,
-    content: msg.content,
+    content: msg.role === 'assistant' ? stripInternalRagMarkup(msg.content || '') : msg.content,
     citations: msg.role === 'assistant' ? sanitizeCitations(msg.citations) : [],
     sequence,
   };
@@ -41,7 +43,7 @@ export function messagesToSavePayload(messages) {
     .filter((msg) => msg.content?.trim())
     .map((msg) => ({
       role: msg.role,
-      content: msg.content,
+      content: msg.role === 'assistant' ? stripInternalRagMarkup(msg.content || '') : msg.content,
       citations: msg.role === 'assistant' ? sanitizeCitations(msg.citations) : [],
     }));
 }
@@ -49,7 +51,7 @@ export function messagesToSavePayload(messages) {
 export function rowToMessage(row) {
   return {
     role: row.role,
-    content: row.content,
+    content: row.role === 'assistant' ? stripInternalRagMarkup(row.content || '') : row.content,
     citations: sanitizeCitations(row.citations),
   };
 }

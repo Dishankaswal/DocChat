@@ -10,7 +10,7 @@ import {
   docChatRepository,
   fileTokenEstimate,
 } from '../data/docchatRepository';
-import { sanitizeAnswerCitations } from '../../shared/rag.mjs';
+import { sanitizeAnswerCitations, stripInternalRagMarkup } from '../../shared/rag.mjs';
 
 export const GEMINI_TOKEN_LIMIT = 200000;
 
@@ -175,7 +175,7 @@ export function useDocChat(userId) {
     // Save is driven by message changes; currentChatId/selectedFiles
     // are read at save time and must not retrigger it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [messages, loading]);
+  }, [messages, loading, selectedFiles]);
 
   const loadChat = useCallback(
     async (chatId) => {
@@ -297,7 +297,7 @@ export function useDocChat(userId) {
       const history = historySource
         .filter((msg) => msg.content?.trim())
         .slice(-10)
-        .map((msg) => ({ role: msg.role, text: msg.content.slice(0, 2000) }));
+        .map((msg) => ({ role: msg.role, text: (msg.role === 'assistant' ? stripInternalRagMarkup(msg.content) : msg.content).slice(0, 2000) }));
 
       // Show the question and a pending assistant placeholder in the
       // same render, so waiting, streaming and completion are one
@@ -341,7 +341,7 @@ export function useDocChat(userId) {
       let fullText = '';
       const batcher = createDeltaBatcher((snapshot) => {
         updateAssistant({
-          content: sanitizeAnswerCitations(snapshot, citations),
+          content: sanitizeAnswerCitations(stripInternalRagMarkup(snapshot), citations),
           citations,
           status: 'streaming',
         });
@@ -367,7 +367,7 @@ export function useDocChat(userId) {
         batcher.flush();
         if (!fullText.trim()) throw new Error('The AI returned an empty answer.');
         updateAssistant({
-          content: sanitizeAnswerCitations(fullText, citations),
+          content: sanitizeAnswerCitations(stripInternalRagMarkup(fullText), citations),
           citations,
           status: 'complete',
         });
@@ -382,7 +382,7 @@ export function useDocChat(userId) {
           // Keep the partial answer, clearly finished, so it can be
           // read, copied or regenerated instead of vanishing.
           updateAssistant({
-            content: sanitizeAnswerCitations(fullText, citations),
+            content: sanitizeAnswerCitations(stripInternalRagMarkup(fullText), citations),
             citations,
             status: stopped ? 'stopped' : 'interrupted',
           });
