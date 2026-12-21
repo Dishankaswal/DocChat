@@ -4,7 +4,13 @@ import Auth from './components/Auth';
 import LandingPage from './components/LandingPage';
 import PasswordRecovery from './components/PasswordRecovery';
 import ErrorBoundary from './components/ErrorBoundary';
-import { prepareInitialScroll, resetScrollForViewChange } from './utils/navigation';
+import {
+  clearViewParams,
+  prepareInitialScroll,
+  resetScrollForViewChange,
+  setAuthParam,
+  setDemoParam,
+} from './utils/navigation';
 // Lazy-load the chat UI (incl. Markdown rendering) so the sign-in screen
 // stays small on slow connections and free-tier bandwidth.
 const ChatInterface = lazy(() => import('./components/ChatInterface'));
@@ -18,7 +24,7 @@ function App() {
   );
   const [authMode, setAuthMode] = useState(() => {
     const auth = new URLSearchParams(window.location.search).get('auth');
-    return auth === 'login' || auth === 'signup' ? auth : null;
+    return auth === 'login' || auth === 'signup' || auth === 'forgot' ? auth : null;
   });
   const [recovering, setRecovering] = useState(
     () =>
@@ -44,18 +50,28 @@ function App() {
   }, []);
 
   const handleLogout = async () => {
+    clearViewParams();
+    setAuthMode(null);
+    setDemo(false);
     await supabase.auth.signOut();
   };
 
   const openAuth = (mode) => {
+    // Put the view in the URL so a reload stays on Welcome Back /
+    // Create Account instead of returning to the landing page.
+    setAuthParam(mode);
     resetScrollForViewChange();
+    setDemo(false);
     setAuthMode(mode);
   };
   const openDemo = () => {
+    setDemoParam();
     resetScrollForViewChange();
+    setAuthMode(null);
     setDemo(true);
   };
   const backHome = () => {
+    clearViewParams();
     resetScrollForViewChange();
     setAuthMode(null);
     setDemo(false);
@@ -96,7 +112,7 @@ function App() {
             <button type="button" className="demo-entry-btn" onClick={backHome}>
               ← Back to home
             </button>
-            <Auth initialMode={authMode} />
+            <Auth initialMode={authMode} onModeChange={setAuthParam} />
             <button
               type="button"
               className="demo-entry-btn"

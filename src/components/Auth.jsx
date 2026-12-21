@@ -90,8 +90,10 @@ function PasswordField({
   );
 }
 
-function Auth({ initialMode = 'login' }) {
-  const [mode, setMode] = useState(initialMode === 'signup' ? 'signup' : 'login'); // login | signup | forgot
+function Auth({ initialMode = 'login', onModeChange }) {
+  const [mode, setMode] = useState(
+    initialMode === 'signup' || initialMode === 'forgot' ? initialMode : 'login'
+  ); // login | signup | forgot
   const isLogin = mode !== 'signup';
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -116,7 +118,10 @@ function Auth({ initialMode = 'login' }) {
   };
 
   const switchMode = (next) => {
-    setMode(next ?? (mode === 'login' ? 'signup' : 'login'));
+    const nextMode = next ?? (mode === 'login' ? 'signup' : 'login');
+    setMode(nextMode);
+    // Keep ?auth= in sync so reloading stays on this form.
+    onModeChange?.(nextMode);
     setMessage({ text: '', type: '' });
     setErrors({});
     setConfirmPassword('');
