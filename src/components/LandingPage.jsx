@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import './LandingPage.css';
 
 const FEATURES = [
@@ -25,8 +26,46 @@ const FAQS = [
 ];
 
 function LandingPage({ onSignIn, onGetStarted, onDemo }) {
+  const rootRef = useRef(null);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return undefined;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const revealItems = root.querySelectorAll('[data-reveal]');
+    if (reduced || !('IntersectionObserver' in window)) {
+      revealItems.forEach((item) => item.classList.add('is-visible'));
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12, rootMargin: '0px 0px -8% 0px' },
+    );
+    revealItems.forEach((item) => observer.observe(item));
+    return () => observer.disconnect();
+  }, []);
+
+  const handleAnchorClick = (event) => {
+    const link = event.target.closest?.('a[href^="#"]');
+    if (!link) return;
+    const id = link.getAttribute('href')?.slice(1);
+    const target = id && document.getElementById(id);
+    if (!target) return;
+    event.preventDefault();
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
+    window.history.replaceState(null, '', `#${id}`);
+  };
+
   return (
-    <div className="landing">
+    <div className="landing" ref={rootRef} onClick={handleAnchorClick}>
       <a className="landing-skip" href="#landing-main">Skip to content</a>
       <header className="landing-nav">
         <a className="landing-brand" href="#top" aria-label="DocChat home">
@@ -79,12 +118,12 @@ function LandingPage({ onSignIn, onGetStarted, onDemo }) {
           </div>
         </section>
 
-        <section className="landing-trust" aria-label="Highlights">
+        <section data-reveal className="landing-trust" aria-label="Highlights">
           <span>📌 Page citations</span><span>🔎 Semantic search</span>
           <span>🔐 Private storage</span><span>⚡ Guided demo</span>
         </section>
 
-        <section className="landing-section" id="how">
+        <section data-reveal className="landing-section" id="how">
           <p className="landing-kicker">How it works</p>
           <h2>From document to answer in four steps</h2>
           <ol className="landing-steps">
@@ -95,19 +134,19 @@ function LandingPage({ onSignIn, onGetStarted, onDemo }) {
           </ol>
         </section>
 
-        <section className="landing-section landing-section-alt" id="features">
+        <section data-reveal className="landing-section landing-section-alt" id="features">
           <p className="landing-kicker">Features</p>
           <h2>Built to make documents easier to trust</h2>
           <div className="landing-grid">
-            {FEATURES.map(([icon, title, text]) => (
-              <article className="landing-card" key={title}>
+            {FEATURES.map(([icon, title, text], index) => (
+              <article data-reveal className="landing-card" key={title} style={{ '--reveal-delay': `${index * 70}ms` }}>
                 <span aria-hidden="true">{icon}</span><h3>{title}</h3><p>{text}</p>
               </article>
             ))}
           </div>
         </section>
 
-        <section className="landing-section landing-demo" id="demo">
+        <section data-reveal className="landing-section landing-demo" id="demo">
           <div>
             <p className="landing-kicker">Guided demo</p>
             <h2>See it work on a sample lease</h2>
@@ -122,19 +161,19 @@ function LandingPage({ onSignIn, onGetStarted, onDemo }) {
           </div>
         </section>
 
-        <section className="landing-section landing-section-alt">
+        <section data-reveal className="landing-section landing-section-alt">
           <p className="landing-kicker">Use cases</p>
           <h2>Useful wherever documents pile up</h2>
           <div className="landing-grid landing-grid-four">
-            {USE_CASES.map(([icon, title, text]) => (
-              <article className="landing-card" key={title}>
+            {USE_CASES.map(([icon, title, text], index) => (
+              <article data-reveal className="landing-card" key={title} style={{ '--reveal-delay': `${index * 70}ms` }}>
                 <span aria-hidden="true">{icon}</span><h3>{title}</h3><p>{text}</p>
               </article>
             ))}
           </div>
         </section>
 
-        <section className="landing-section landing-privacy" id="privacy">
+        <section data-reveal className="landing-section landing-privacy" id="privacy">
           <p className="landing-kicker">Privacy</p>
           <h2>Privacy, in plain English</h2>
           <ul>
@@ -144,7 +183,7 @@ function LandingPage({ onSignIn, onGetStarted, onDemo }) {
           </ul>
         </section>
 
-        <section className="landing-section landing-section-alt">
+        <section data-reveal className="landing-section landing-section-alt">
           <p className="landing-kicker">FAQ</p>
           <h2>Common questions</h2>
           <div className="landing-faq">
@@ -154,7 +193,7 @@ function LandingPage({ onSignIn, onGetStarted, onDemo }) {
           </div>
         </section>
 
-        <section className="landing-final">
+        <section data-reveal className="landing-final">
           <h2>Ready to ask your documents?</h2>
           <p>Start with the demo, or create a free account and upload your first file.</p>
           <div className="landing-cta">

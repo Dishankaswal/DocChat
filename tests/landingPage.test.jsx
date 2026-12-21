@@ -26,3 +26,24 @@ describe('landing page', () => {
     expect(onDemo).toHaveBeenCalledOnce();
   });
 });
+
+describe('landing smooth animations', () => {
+  it('smooth-scrolls anchors and reveals sections', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    window.matchMedia = vi.fn().mockReturnValue({ matches: false });
+    render(<LandingPage onSignIn={vi.fn()} onGetStarted={vi.fn()} onDemo={vi.fn()} />);
+    fireEvent.click(screen.getAllByRole('link', { name: 'Features' })[0]);
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+    expect(document.querySelectorAll('[data-reveal].is-visible').length).toBeGreaterThan(0);
+  });
+
+  it('uses instant scrolling with reduced motion', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true });
+    render(<LandingPage onSignIn={vi.fn()} onGetStarted={vi.fn()} onDemo={vi.fn()} />);
+    fireEvent.click(screen.getAllByRole('link', { name: 'Privacy' })[0]);
+    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' });
+  });
+});
