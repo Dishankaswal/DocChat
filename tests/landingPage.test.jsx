@@ -2,6 +2,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import LandingPage from '../src/components/LandingPage.jsx';
+import { readFileSync } from 'node:fs';
+const landingCss = readFileSync('src/components/LandingPage.css', 'utf8');
 
 afterEach(cleanup);
 
@@ -28,6 +30,15 @@ describe('landing page', () => {
     expect(onSignIn).toHaveBeenCalledOnce();
     expect(onGetStarted).toHaveBeenCalledOnce();
     expect(onDemo).toHaveBeenCalledOnce();
+  });
+
+  it('aligns footer account buttons at the same width', () => {
+    render(<LandingPage onSignIn={vi.fn()} onGetStarted={vi.fn()} onDemo={vi.fn()} />);
+    const actions = screen.getByRole('button', { name: 'Create free account' }).parentElement;
+    expect(actions.className).toContain('landing-footer-actions');
+    expect(actions.querySelectorAll('.landing-btn')).toHaveLength(2);
+    expect(landingCss).toContain('.landing-footer-actions{width:min(100%,230px)}');
+    expect(landingCss).toContain('.landing-footer-actions .landing-btn{box-sizing:border-box;width:100%;min-height:48px;margin:0;padding:.75rem 1.1rem;border-radius:12px;text-align:center}');
   });
 
   it('shows six balanced use cases including lawyers and consultants', () => {
