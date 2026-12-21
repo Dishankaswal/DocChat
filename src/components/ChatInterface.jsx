@@ -188,13 +188,10 @@ function ChatInterface({ userId, onLogout, userEmail, onReady }) {
           input={chat.input}
           loading={chat.loading}
           failedQuestion={chat.failedQuestion}
-          lastRole={chat.messages[chat.messages.length - 1]?.role}
           onInput={chat.setInput}
           onSend={() => chat.sendMessage()}
           onStop={chat.stopGenerating}
-          onRetry={(question, regenerate) =>
-            chat.sendMessage(question, { regenerate })
-          }
+          onRetry={(question) => chat.sendMessage(question, { retry: true })}
         />
           </>
         )}

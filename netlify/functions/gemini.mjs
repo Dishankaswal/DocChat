@@ -35,8 +35,8 @@ const demoIpLimiter = createRateLimiter({ limit: 10, windowMs: 60_000 });
 const demoGlobalLimiter = createRateLimiter({ limit: 60, windowMs: 60_000 });
 const fallbackDaily = new Map();
 
-function jsonError(message, status, headers) {
-  return Response.json({ error: message }, { status, headers });
+function jsonError(message, status, headers, code) {
+  return Response.json(code ? { error: message, code } : { error: message }, { status, headers });
 }
 
 function dailyLimits() {
@@ -652,8 +652,18 @@ export default async function handler(request) {
       global: { headers: { Authorization: `Bearer ${token}` } },
     });
     const { data: { user }, error } = await supabase.auth.getUser(token);
-    if (error || !user || !user.email_confirmed_at) {
-      return jsonError('Unauthorized or unverified user', 401);
+    if (error || !user) {
+      // Stale/expired token (for example issued before a signing-key
+      // rotation). The client refreshes its session and retries once.
+      logInvocation({ requestId, action: body?.action || 'unknown', status: 401, errorClass: 'auth', latencyMs: Date.now() - startedAt });
+      return jsonError('Your session has expired. Please sign in again.', 401, undefined, 'session_expired');
+    }
+    if (!user.email_confirmed_at && !user.confirmed_at && !user.phone_confirmed_at) {
+      logInvocation({ requestId, userId: user.id, action: body?.action || 'unknown', status: 403, errorClass: 'email_not_confirmed', latencyMs: Date.now() - startedAt });
+      return jsonError(
+        'Please verify your email before using AI chat. Sign out, then use Resend verification email on the sign in page.',
+        403, undefined, 'email_not_confirmed'
+      );
     }
 
     const rate = rateLimiter.check(user.id);
