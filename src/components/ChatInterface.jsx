@@ -1,29 +1,33 @@
 // Rendering shell for the signed-in chat. State and side effects
 // live in useDocChat; Supabase queries live in the data layer.
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { GEMINI_TOKEN_LIMIT, useDocChat } from '../hooks/useDocChat';
 import Sidebar from './chat/Sidebar';
 import MessageList from './chat/MessageList';
 import Composer from './chat/Composer';
 import DocumentViewer from './chat/DocumentViewer';
 import { DocumentsPanel, HelpPanel, SettingsPanel } from './chat/AppPanels';
+import { appViewPath, chatPath } from '../utils/navigation';
 
-function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
+function ChatInterface({ userId, onLogout, userDisplayName, onReady, route, onNavigate }) {
   const chat = useDocChat(userId);
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [view, setView] = useState('home');
-  const [viewer, setViewer] = useState(null);
+  const view = route?.view || 'home';
+  const routeChatId = route?.chatId || null;
+  const viewerDocId = route?.params?.get('document') || null;
+  const viewerPage = route?.params?.get('page') || null;
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
 
   // Keyboard shortcuts: Cmd/Ctrl+K new chat, Cmd/Ctrl+/ focus input.
   const { newChat } = chat;
+  const goNewChat = useCallback(() => { newChat(); onNavigate?.('/app'); }, [newChat, onNavigate]);
   useEffect(() => {
     const onKey = (e) => {
       if (!(e.metaKey || e.ctrlKey)) return;
       if (e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        newChat();
+        goNewChat();
       } else if (e.key === '/') {
         e.preventDefault();
         textareaRef.current?.focus();
@@ -31,7 +35,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [newChat]);
+  }, [goNewChat]);
 
   useEffect(() => {
     if (!chat.initialLoading) onReady?.();
@@ -41,17 +45,65 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [chat.messages]);
 
+  // URL is the source of truth: loading a chat, going back to a
+  // previous chat, or opening /app directly all flow through here.
+  const { loadChat, currentChatId } = chat;
+  const loadedRouteRef = useRef(undefined);
+  useEffect(() => {
+    if (view !== 'home') return;
+    if (routeChatId && routeChatId !== currentChatId && loadedRouteRef.current !== routeChatId) {
+      loadedRouteRef.current = routeChatId;
+      loadChat(routeChatId);
+    } else if (!routeChatId && currentChatId && loadedRouteRef.current !== null) {
+      loadedRouteRef.current = null;
+      newChat();
+    }
+  }, [view, routeChatId, currentChatId, loadChat, newChat]);
+
+  // A freshly saved chat gets its id in the URL (replace, same page).
+  useEffect(() => {
+    if (view === 'home' && currentChatId && !routeChatId) {
+      loadedRouteRef.current = currentChatId;
+      onNavigate?.(chatPath(currentChatId), { replace: true });
+    }
+  }, [view, currentChatId, routeChatId, onNavigate]);
+
+  const goView = (next) => onNavigate?.(appViewPath(next, chat.currentChatId));
+  const viewerFile = viewerDocId ? chat.files.find((f) => f.id === viewerDocId) : null;
+  const [openedCitation, setOpenedCitation] = useState(null);
+  const viewer = viewerFile
+    ? {
+        file: viewerFile,
+        citation:
+          openedCitation?.documentId === viewerDocId
+            ? openedCitation
+            : viewerPage
+              ? { documentId: viewerDocId, pageNumber: Number(viewerPage) }
+              : null,
+      }
+    : null;
+  const openViewer = (file, citation) => {
+    setOpenedCitation(citation ? { ...citation, documentId: file.id } : null);
+    const page = citation?.pageNumber ?? citation?.page_number;
+    const base = view === 'home' ? chatPath(chat.currentChatId) : appViewPath(view, chat.currentChatId);
+    onNavigate?.(`${base}?document=${encodeURIComponent(file.id)}${page ? `&page=${page}` : ''}`);
+  };
+  const closeViewer = () => {
+    const base = view === 'home' ? chatPath(chat.currentChatId) : appViewPath(view, chat.currentChatId);
+    onNavigate?.(base);
+  };
+
   const currentChat = chat.chats.find((c) => c.id === chat.currentChatId);
   const chatTitle = currentChat?.title || (chat.messages.length ? 'Current chat' : 'New chat');
   const openCitation = (citation) => {
     const file = chat.files.find(
       (f) => f.id === (citation.documentId ?? citation.fileId ?? citation.file_id)
     ) || chat.files.find((f) => f.file_name === (citation.fileName || citation.file_name));
-    if (file) setViewer({ file, citation });
+    if (file) openViewer(file, citation);
   };
   const openSelectedDocument = () => {
     const file = chat.files.find((f) => chat.selectedFiles.includes(f.id));
-    if (file) setViewer({ file, citation: null });
+    if (file) openViewer(file, null);
   };
 
   return (
@@ -63,10 +115,10 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
         selectedTokens={chat.selectedTokens}
         userDisplayName={userDisplayName}
         view={view}
-        onNavigate={(next) => { setView(next); if (window.innerWidth <= 768) setSidebarOpen(false); }}
-        onNewChat={chat.newChat}
-        onLoadChat={chat.loadChat}
-        onDeleteChat={chat.deleteChat}
+        onNavigate={(next) => { goView(next); if (window.innerWidth <= 768) setSidebarOpen(false); }}
+        onNewChat={goNewChat}
+        onLoadChat={(id) => onNavigate?.(chatPath(id))}
+        onDeleteChat={async (id) => { await chat.deleteChat(id); if (routeChatId === id) onNavigate?.('/app', { replace: true }); }}
         onCollapse={() => setSidebarOpen(false)}
       />
 
@@ -127,7 +179,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
               </span>
             </div>
           )}
-          <button type="button" className="topbar-avatar" aria-label="Open settings" title={userDisplayName} onClick={() => setView('settings')}>
+          <button type="button" className="topbar-avatar" aria-label="Open settings" title={userDisplayName} onClick={() => goView('settings')}>
             {(userDisplayName || 'DocChat').split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase()}
           </button>
         </div>
@@ -146,14 +198,14 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
               onDeleteFile={chat.deleteFile}
               onUploadFile={chat.uploadFile}
               onRetryFile={chat.retryFile}
-              onOpenChat={() => setView('home')}
+              onOpenChat={() => goView('home')}
             />
           </div>
         ) : view === 'help' ? (
           <div className="chat-messages-area app-panel-scroll">
             <HelpPanel
-              onOpenChat={() => setView('home')}
-              onOpenDocuments={() => setView('documents')}
+              onOpenChat={() => goView('home')}
+              onOpenDocuments={() => goView('documents')}
             />
           </div>
         ) : view === 'settings' ? (
@@ -195,7 +247,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
           uploadProgress={chat.uploadProgress}
           onToggleFile={chat.toggleFileSelection}
           onUploadFile={chat.uploadFile}
-          onOpenDocuments={() => setView('documents')}
+          onOpenDocuments={() => goView('documents')}
         />
           </>
         )}
@@ -205,7 +257,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
           key={`${viewer.file.id}-${viewer.citation?.pageNumber ?? viewer.citation?.page_number ?? 0}`}
           file={viewer.file}
           citation={viewer.citation}
-          onClose={() => setViewer(null)}
+          onClose={closeViewer}
         />
       )}
       </div>

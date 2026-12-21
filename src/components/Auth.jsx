@@ -121,7 +121,7 @@ function Auth({ initialMode = 'login', onModeChange }) {
   const switchMode = (next) => {
     const nextMode = next ?? (mode === 'login' ? 'signup' : 'login');
     setMode(nextMode);
-    // Keep ?auth= in sync so reloading stays on this form.
+    // Each form has its own path; switching pushes a history entry.
     onModeChange?.(nextMode);
     setMessage({ text: '', type: '' });
     setErrors({});

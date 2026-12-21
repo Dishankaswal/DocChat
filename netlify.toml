@@ -17,3 +17,11 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     X-Frame-Options = "DENY"
     Permissions-Policy = "camera=(), microphone=(), geolocation=()"
+
+# SPA fallback: direct access / refresh on client routes such as
+# /signin or /app/documents serves the app shell. Existing static
+# files and Netlify Functions still take precedence.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

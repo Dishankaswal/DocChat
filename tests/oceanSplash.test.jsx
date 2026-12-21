@@ -98,7 +98,7 @@ describe('ocean splash after sign in', () => {
     expect(app).toContain("event === 'SIGNED_IN'");
     expect(app).toContain('initialSessionCheckedRef.current');
     expect(app).toContain('!sessionRef.current');
-    expect(app).toContain('Boolean(authModeRef.current)');
+    expect(app).toContain("routeRef.current.name === 'auth'");
     expect(app).toContain('ready={appReady}');
     expect(app).toContain('onReady={() => setAppReady(true)}');
   });
