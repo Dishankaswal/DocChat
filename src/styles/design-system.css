@@ -40,6 +40,12 @@
   --primary-hover: #1D4ED8;
   --primary-foreground: #FFFFFF;
   --destructive: #DC2626;
+  --destructive-solid: #DC2626;
+  --success: #15803D;
+  --pdf-icon-bg: #FDECEC;
+  --pdf-icon-fg: #DC2626;
+  --image-icon-bg: #E8F0FE;
+  --image-icon-fg: #2563EB;
   color-scheme: light;
 }
 
@@ -61,6 +67,12 @@
   --primary-hover: #1D4ED8;
   --primary-foreground: #FFFFFF;
   --destructive: #F87171;
+  --destructive-solid: #DC2626;
+  --success: #4ADE80;
+  --pdf-icon-bg: #332222;
+  --pdf-icon-fg: #F87171;
+  --image-icon-bg: #1D293B;
+  --image-icon-fg: #93C5FD;
   color-scheme: dark;
 }
 

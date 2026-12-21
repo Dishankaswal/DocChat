@@ -6,7 +6,8 @@ import Sidebar from './chat/Sidebar';
 import MessageList from './chat/MessageList';
 import Composer from './chat/Composer';
 import DocumentViewer from './chat/DocumentViewer';
-import { DocumentsPanel, HelpPanel, SettingsPanel } from './chat/AppPanels';
+import { HelpPanel, SettingsPanel } from './chat/AppPanels';
+import DocumentsPage from './chat/DocumentsPage';
 import { appViewPath, chatPath } from '../utils/navigation';
 
 function ChatInterface({ userId, onLogout, userDisplayName, onReady, route, onNavigate }) {
@@ -229,7 +230,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady, route, onNa
             </button>
           ) : (
             <div className="chat-topbar-title" title={chatTitle}>
-              {view === 'home' ? chatTitle : view[0].toUpperCase() + view.slice(1)}
+              {view === 'home' ? chatTitle : view === 'documents' ? 'My Documents' : view[0].toUpperCase() + view.slice(1)}
             </div>
           )}
           <span className="chat-topbar-spacer" />
@@ -254,19 +255,32 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady, route, onNa
         </div>
         {view === 'documents' ? (
           <div className="documents-workspace">
-            <DocumentsPanel
+            <DocumentsPage
               files={chat.files}
               selectedFiles={chat.selectedFiles}
               indexedIds={chat.indexedIds}
               indexingId={chat.indexingId}
               uploadProgress={chat.uploadProgress}
+              loading={chat.initialLoading}
+              error={chat.filesError}
               wouldExceedLimit={chat.wouldExceedLimit}
               onToggleFile={chat.toggleFileSelection}
+              onSelectFiles={chat.selectFiles}
               onIndexFile={chat.indexFile}
               onDeleteFile={chat.deleteFile}
               onUploadFile={chat.uploadFile}
               onRetryFile={chat.retryFile}
-              onOpenChat={() => goView('home')}
+              onRetryLoad={chat.refreshFiles}
+              onPreviewFile={(file) => openViewer(file)}
+              onDownloadFile={chat.downloadFile}
+              onAddToKnowledge={(id) => chat.selectFiles([...new Set([...chat.selectedFiles, id])])}
+              onChatWithSelected={(ids) => {
+                const chosen = chat.selectFiles(ids);
+                if (!chosen.length) return;
+                chat.newChat();
+                chat.setSelectedFiles(chosen);
+                onNavigate?.('/app');
+              }}
             />
           </div>
         ) : view === 'help' ? (
