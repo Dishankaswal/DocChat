@@ -23,6 +23,7 @@ function MessageList({
   onSendPrompt,
   onCopy,
   onRegenerate,
+  onOpenCitation,
 }) {
   if (messages.length === 0) {
     return (
@@ -81,15 +82,30 @@ function MessageList({
                       !msg.content
                   )
                   .map((chunk) => (
-                    <details key={chunk.citation} className="citation-item">
-                      <summary>{formatCitationSource(chunk)}</summary>
-                      <p>{chunk.content || 'This source was removed when its document was deleted.'}</p>
-                      {typeof chunk.similarity === 'number' && (
-                        <p className="citation-score">
-                          Relevance {(chunk.similarity * 100).toFixed(0)}%
-                        </p>
-                      )}
-                    </details>
+                    <span key={chunk.citation} className="citation-entry">
+                      <button
+                        type="button"
+                        className="citation-chip"
+                        onClick={() => onOpenCitation?.(chunk)}
+                        aria-label={`Open source ${formatCitationSource(chunk)} in document viewer`}
+                      >
+                        <span aria-hidden="true">▤</span>
+                        {chunk.fileName || chunk.file_name || 'Document'}
+                        {(chunk.pageNumber ?? chunk.page_number)
+                          ? ` · Page ${chunk.pageNumber ?? chunk.page_number}`
+                          : ` · Section ${(chunk.chunkIndex ?? chunk.chunk_index ?? 0) + 1}`}
+                        <span aria-hidden="true">↗</span>
+                      </button>
+                      <details className="citation-item">
+                        <summary>{formatCitationSource(chunk)}</summary>
+                        <p>{chunk.content || 'This source was removed when its document was deleted.'}</p>
+                        {typeof chunk.similarity === 'number' && (
+                          <p className="citation-score">
+                            Relevance {(chunk.similarity * 100).toFixed(0)}%
+                          </p>
+                        )}
+                      </details>
+                    </span>
                   ))}
               </div>
             )}

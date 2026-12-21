@@ -6,12 +6,14 @@ import { GEMINI_TOKEN_LIMIT, useDocChat } from '../hooks/useDocChat';
 import Sidebar from './chat/Sidebar';
 import MessageList from './chat/MessageList';
 import Composer from './chat/Composer';
+import DocumentViewer from './chat/DocumentViewer';
 import { DocumentsPanel, HelpPanel, SettingsPanel } from './chat/AppPanels';
 
 function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
   const chat = useDocChat(userId);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [view, setView] = useState('home');
+  const [viewer, setViewer] = useState(null);
   const [theme, setTheme] = useState(initialTheme);
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
@@ -50,6 +52,19 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [chat.messages]);
 
+  const currentChat = chat.chats.find((c) => c.id === chat.currentChatId);
+  const chatTitle = currentChat?.title || (chat.messages.length ? 'Current chat' : 'New chat');
+  const openCitation = (citation) => {
+    const file = chat.files.find(
+      (f) => f.id === (citation.documentId ?? citation.fileId ?? citation.file_id)
+    ) || chat.files.find((f) => f.file_name === (citation.fileName || citation.file_name));
+    if (file) setViewer({ file, citation });
+  };
+  const openSelectedDocument = () => {
+    const file = chat.files.find((f) => chat.selectedFiles.includes(f.id));
+    if (file) setViewer({ file, citation: null });
+  };
+
   return (
     <div className="fullscreen-chat">
       <Sidebar
@@ -76,6 +91,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
         onRetryFile={chat.retryFile}
       />
 
+      <div className={`chat-workspace ${viewer ? 'viewer-open' : ''}`}>
       <div className="chat-main-area">
         <div className="chat-topbar">
           <button
@@ -87,6 +103,15 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
           >
             ☰
           </button>
+          <div className="chat-topbar-title" title={chatTitle}>
+            <span aria-hidden="true">▤</span> {view === 'home' ? chatTitle : view[0].toUpperCase() + view.slice(1)}
+          </div>
+          <span className="chat-topbar-spacer" />
+          {view === 'home' && chat.selectedFiles.length > 0 && !viewer && (
+            <button type="button" className="viewer-open-btn" onClick={openSelectedDocument}>
+              View document
+            </button>
+          )}
           <button
             type="button"
             className="theme-toggle"
@@ -180,6 +205,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
             onSendPrompt={chat.sendMessage}
             onCopy={chat.copyAnswer}
             onRegenerate={chat.regenerateLastAnswer}
+            onOpenCitation={openCitation}
           />
         </div>
 
@@ -195,6 +221,15 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
         />
           </>
         )}
+      </div>
+      {viewer && (
+        <DocumentViewer
+          key={`${viewer.file.id}-${viewer.citation?.pageNumber ?? viewer.citation?.page_number ?? 0}`}
+          file={viewer.file}
+          citation={viewer.citation}
+          onClose={() => setViewer(null)}
+        />
+      )}
       </div>
     </div>
   );

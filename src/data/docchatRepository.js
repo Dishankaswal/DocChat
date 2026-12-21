@@ -262,6 +262,15 @@ export function createDocChatRepository(client = supabase) {
     return error ? null : path;
   }
 
+  async function createSignedDocumentUrl(storagePath, expiresIn = 3600) {
+    if (!storagePath || !client.storage) return null;
+    const { data, error } = await client.storage
+      .from('documents')
+      .createSignedUrl(storagePath, expiresIn);
+    if (error) throw error;
+    return data?.signedUrl || null;
+  }
+
   async function downloadOriginal(storagePath) {
     const { data, error } = await client.storage.from('documents').download(storagePath);
     if (error) throw error;
@@ -306,6 +315,7 @@ export function createDocChatRepository(client = supabase) {
     deleteChat,
     insertDocument,
     uploadOriginal,
+    createSignedDocumentUrl,
     downloadOriginal,
     updateDocumentIngestion,
     deleteDocument,
