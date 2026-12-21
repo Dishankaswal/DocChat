@@ -1,8 +1,9 @@
-import { Suspense, lazy, useState, useEffect } from 'react';
+import { Suspense, lazy, useRef, useState, useEffect } from 'react';
 import supabase from './supabaseClient';
 import Auth from './components/Auth';
 import LandingPage from './components/LandingPage';
 import PasswordRecovery from './components/PasswordRecovery';
+import OceanSplash from './components/OceanSplash';
 import ErrorBoundary from './components/ErrorBoundary';
 import {
   clearViewParams,
@@ -26,6 +27,13 @@ function App() {
     const auth = new URLSearchParams(window.location.search).get('auth');
     return auth === 'login' || auth === 'signup' || auth === 'forgot' ? auth : null;
   });
+  const [showSplash, setShowSplash] = useState(false);
+  const initialSessionCheckedRef = useRef(false);
+  const sessionRef = useRef(null);
+  const authModeRef = useRef(authMode);
+  useEffect(() => {
+    authModeRef.current = authMode;
+  }, [authMode]);
   const [recovering, setRecovering] = useState(
     () =>
       window.location.hash.includes('type=recovery') ||
@@ -35,6 +43,8 @@ function App() {
   useEffect(() => {
     prepareInitialScroll();
     supabase.auth.getSession().then(({ data: { session } }) => {
+      sessionRef.current = session;
+      initialSessionCheckedRef.current = true;
       setSession(session);
       setLoading(false);
     });
@@ -42,8 +52,25 @@ function App() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
+      const freshSignIn =
+        event === 'SIGNED_IN' &&
+        Boolean(session) &&
+        initialSessionCheckedRef.current &&
+        !sessionRef.current &&
+        Boolean(authModeRef.current);
+      sessionRef.current = session;
       setSession(session);
       if (event === 'PASSWORD_RECOVERY') setRecovering(true);
+      if (freshSignIn) {
+        // The splash is only for a sign in completed in this tab. A
+        // restored session on reload emits INITIAL_SESSION and the
+        // initial check above also guards against a splash there.
+        clearViewParams();
+        setAuthMode(null);
+        setDemo(false);
+        setShowSplash(true);
+      }
+      if (event === 'SIGNED_OUT') setShowSplash(false);
     });
 
     return () => subscription.unsubscribe();
@@ -96,6 +123,8 @@ function App() {
             }}
           />
         </div>
+      ) : showSplash && session ? (
+        <OceanSplash onDone={() => setShowSplash(false)} />
       ) : demo ? (
         <Suspense fallback={<div className="loading-screen"><h1>Loading...</h1></div>}>
           <DemoMode onExit={backHome} />
