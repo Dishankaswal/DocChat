@@ -10,15 +10,16 @@ export function createAuthRepository(client = supabase, origin) {
     (typeof window !== 'undefined' ? window.location.origin : undefined);
 
   return {
-    signIn: ({ email, password }) =>
-      client.auth.signInWithPassword({ email, password }),
+    signIn: ({ email, password, captchaToken }) =>
+      client.auth.signInWithPassword({ email, password, options: captchaToken ? { captchaToken } : undefined }),
 
-    signUp: ({ email, password, firstName, lastName }) =>
+    signUp: ({ email, password, firstName, lastName, captchaToken }) =>
       client.auth.signUp({
         email,
         password,
         options: {
           emailRedirectTo: redirectTo,
+          captchaToken: captchaToken || undefined,
           data: {
             first_name: firstName,
             last_name: lastName,
@@ -27,17 +28,36 @@ export function createAuthRepository(client = supabase, origin) {
         },
       }),
 
-    requestPasswordReset: (email) =>
-      client.auth.resetPasswordForEmail(email, { redirectTo }),
+    requestPasswordReset: (email, captchaToken) =>
+      client.auth.resetPasswordForEmail(email, { redirectTo, captchaToken: captchaToken || undefined }),
 
-    resendVerification: (email) =>
+    resendVerification: (email, captchaToken) =>
       client.auth.resend({
         type: 'signup',
         email,
-        options: { emailRedirectTo: redirectTo },
+        options: { emailRedirectTo: redirectTo, captchaToken: captchaToken || undefined },
       }),
 
     updatePassword: (password) => client.auth.updateUser({ password }),
+
+    // Server function verifies session + password and uses the
+    // secret key from Netlify env only; 501 when not enabled.
+    deleteAccount: async (password, fetchImpl = fetch) => {
+      const { data: { session } } = await client.auth.getSession();
+      if (!session) throw new Error('Please sign in again to delete your account.');
+      const response = await fetchImpl('/.netlify/functions/delete-account', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ confirm: 'DELETE', password }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || 'Account deletion failed.');
+      await client.auth.signOut().catch(() => {});
+      return payload;
+    },
   };
 }
 

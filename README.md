@@ -237,16 +237,26 @@ saving, RLS ownership fixes, indexed/truncated metadata, the
 similarity threshold and durable AI quotas, and
 `supabase/migrations/20261221_audit_phase_b.sql` for the stored
 per-document token estimate and citation blanking on document
-delete. Chat degrades gracefully before the migrations (local
+delete, and `supabase/migrations/20261221_audit_phase_c.sql` for
+the private `documents` Storage bucket (owner-folder RLS, 4 MB
+cap), original-file storage, ingestion status/retry and
+page-level citations. Chat degrades gracefully before the migrations (local
 retrieval, duplicate-safe legacy save, in-memory quota, size-based
 token estimate, client-side citation blanking), but run them for
 the full guarantees.
 
 Dashboard settings the code cannot set for you: add your site URL to
 Supabase Auth's redirect allow-list (password reset / verification
-links return there), set the server-side minimum password length,
-and optionally enable Auth CAPTCHA — signup then needs a CAPTCHA
-token, which this UI does not collect yet.
+links return there) and set the server-side minimum password length
+to 8. For signup CAPTCHA: create a free Cloudflare Turnstile widget,
+put its site key in Netlify as `VITE_TURNSTILE_SITE_KEY`, and enable
+CAPTCHA in Supabase Auth (Turnstile) with the secret key there — the
+UI collects and sends the token, and renders no widget until the
+site key is set. For self-serve account deletion: create a Supabase
+secret key and store it in Netlify env only as `SUPABASE_SECRET_KEY`
+(Functions scope, secret) — never in the repo or browser; without
+it the delete-account function returns 501. Deletion requires a
+valid session, typed DELETE and password re-authentication.
 
 Run the frontend and serverless backend together:
 
@@ -288,10 +298,13 @@ to Netlify Functions.
 DocChat is designed to run at $0 on free tiers:
 
 - Uploads: PDF/images up to 4 MB (Netlify's ~6 MB function body cap,
-  base64-inflated); TXT/MD/CSV up to 1 MB. Originals are not stored
-  yet — extracted text/summary is, so citations point at extracted
-  text, not original pages. Storage-backed ingestion is planned.
-  DOC/DOCX are not supported yet (there is no Word parser).
+  base64-inflated); TXT/MD/CSV up to 1 MB. Originals are stored in
+  the private Supabase Storage `documents` bucket under the owner's
+  folder (1 GB free tier; deleting a document/account removes the
+  object), with ingestion status and retry-from-original on failure.
+  PDF extraction is page-marked, so citations name the original page.
+  Before the Phase C migration, uploads degrade to extracted-text
+  only. DOC/DOCX are not supported yet (there is no Word parser).
 - Extracted text stored per document is capped to protect the
   Supabase free-tier database (500 MB).
 - Chat/document lists are paginated by limit and select only the
@@ -350,15 +363,10 @@ validated against the retrieved set and invented numbers stripped.
 
 ## 💡 Future Improvements
 
-- Original-file storage (Supabase Storage) with page-level citations
-  and server-side text extraction, lifting the 4 MB upload cap
-  (needs a Storage bucket + Storage RLS policies in the dashboard)
+- Server-side text extraction from Storage, lifting the 4 MB cap
 - Hybrid retrieval (vector + keyword) with reranking, and a live
   semantic-search eval against a real Supabase project
-- Self-serve account deletion (needs a server-side service key in
-  Netlify env only — deliberately not added yet) and a retention purge
-- Signup CAPTCHA (enable in Supabase Auth dashboard, then collect
-  the token in the UI)
+- Retention purge for stale usage rows
 - DOCX document parsing, end-to-end browser tests, screenshot/GIF
 
 ## 🔏 Privacy and data flow
@@ -370,10 +378,14 @@ The same notice is shown in the app (sign-in screen and sidebar):
 - Questions and retrieved document sections go browser → Netlify
   Function → Google Gemini (answers + embeddings). The Gemini key
   stays server-side and never reaches the browser.
-- Original files are not stored; extracted text/summary is.
-  Deleting a document removes its text and search chunks and blanks
-  citation excerpts copied into saved chats.
-- Account deletion is not self-serve yet (see Future Improvements).
+- Original files are stored in a private Storage bucket readable
+  only by the owning account. Deleting a document removes the
+  original, its text and search chunks and blanks citation excerpts
+  copied into saved chats.
+- Account deletion is self-serve (sidebar, typed DELETE + password
+  re-authentication) once `SUPABASE_SECRET_KEY` is set in Netlify
+  env; it removes Storage originals, documents, chats, chunks and
+  usage rows, then the auth user.
 
 > **Free-tier warning:** content sent to the Gemini API on an unpaid
 > tier may be used by Google to improve its products and may be

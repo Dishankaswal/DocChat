@@ -20,10 +20,13 @@ function PrivacyNotice({ className = '' }) {
           API terms — do not upload sensitive or confidential documents.
         </p>
         <p>
-          Deleting a document removes its extracted text, its search
-          chunks, and blanks citation excerpts copied into saved chats.
-          Original files are not stored. Account deletion is not yet
-          self-serve; contact the owner to remove an account.
+          Original files are kept in a private storage bucket only
+          your account can read. Deleting a document removes the
+          original, its extracted text and search chunks, and blanks
+          citation excerpts copied into saved chats. You can delete
+          your whole account from the sidebar (typed confirmation +
+          password); that removes your originals, documents, chats
+          and account.
         </p>
       </div>
     </details>

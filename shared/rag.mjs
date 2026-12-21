@@ -63,20 +63,28 @@ export function chunkText(
   if (!normalized) return [];
 
   const safeOverlap = Math.max(0, Math.min(overlap, Math.floor(maxChars / 2)));
-  const paragraphs = normalized
-    .split(/\n{2,}/)
-    .map((paragraph) => paragraph.replace(/\s+/g, ' ').trim())
-    .filter(Boolean);
-
-  const units = paragraphs.flatMap((paragraph) =>
-    paragraph.length > maxChars ? splitLongUnit(paragraph, maxChars) : [paragraph]
+  // Extraction marks PDF pages as [[page N]]; track the page each
+  // paragraph came from so citations can name the original page.
+  let page = null;
+  const paragraphs = [];
+  for (const raw of normalized.split(/\n{2,}/)) {
+    let text = raw;
+    const marker = text.match(/\[\[page\s+(\d+)\]\]/i);
+    if (marker) { page = Number(marker[1]); text = text.replace(marker[0], ' '); }
+    text = text.replace(/\[\[page\s+\d+\]\]/gi, ' ').replace(/\s+/g, ' ').trim();
+    if (text) paragraphs.push({ text, page });
+  }
+  const units = paragraphs.flatMap(({ text, page: p }) =>
+    (text.length > maxChars ? splitLongUnit(text, maxChars) : [text])
+      .map((unit) => ({ text: unit, page: p }))
   );
 
   const chunks = [];
   let current = '';
+  let currentPage = null;
   let searchFrom = 0;
 
-  const pushChunk = (content) => {
+  const pushChunk = (content, pageNumber = null) => {
     const charStart = normalized.indexOf(content.slice(0, 60), searchFrom);
     const start = charStart === -1 ? searchFrom : charStart;
     chunks.push({
@@ -85,27 +93,30 @@ export function chunkText(
       charStart: start,
       charEnd: start + content.length,
       tokenEstimate: estimateTokens(content),
+      pageNumber,
     });
     searchFrom = start + Math.max(1, content.length - safeOverlap);
   };
 
   for (const unit of units) {
     if (chunks.length >= maxChunks) break;
+    // Never merge across a page boundary: page citations stay exact.
+    if (current && unit.page !== currentPage) {
+      pushChunk(current, currentPage); current = '';
+    }
     if (!current) {
-      current = unit;
-    } else if (current.length + 1 + unit.length <= maxChars) {
-      current = `${current} ${unit}`;
+      current = unit.text; currentPage = unit.page;
+    } else if (current.length + 1 + unit.text.length <= maxChars) {
+      current = `${current} ${unit.text}`;
     } else {
-      pushChunk(current);
+      pushChunk(current, currentPage);
       const tail = safeOverlap ? current.slice(-safeOverlap).trim() : '';
-      current = tail ? `${tail} ${unit}` : unit;
-      if (current.length > maxChars) {
-        // Overlap plus a near-full unit can overflow; the unit alone fits.
-        current = unit;
-      }
+      current = tail ? `${tail} ${unit.text}` : unit.text;
+      currentPage = unit.page;
+      if (current.length > maxChars) current = unit.text;
     }
   }
-  if (current && chunks.length < maxChunks) pushChunk(current);
+  if (current && chunks.length < maxChunks) pushChunk(current, currentPage);
 
   return chunks;
 }
@@ -203,6 +214,7 @@ export function retrieveLocally(query, documents, limit = MAX_RETRIEVED_CHUNKS, 
       documentId: document.id,
       fileName: document.file_name,
       chunkIndex: chunk.index,
+      pageNumber: chunk.pageNumber ?? null,
       content: chunk.content,
     }))
   );
@@ -241,7 +253,10 @@ export function withCitations(chunks) {
 export function formatCitationSource(chunk) {
   const name = chunk.fileName || chunk.file_name || 'Document';
   const index = chunk.chunkIndex ?? chunk.chunk_index ?? 0;
-  return `[${chunk.citation}] ${name} (section ${index + 1})`;
+  const page = chunk.pageNumber ?? chunk.page_number;
+  return page
+    ? `[${chunk.citation}] ${name} (page ${page}, section ${index + 1})`
+    : `[${chunk.citation}] ${name} (section ${index + 1})`;
 }
 
 /**
@@ -254,7 +269,7 @@ export function buildCitedContext(chunks) {
   const sources = cited
     .map(
       (chunk) =>
-        `<source id="${chunk.citation}" file="${String(chunk.fileName || chunk.file_name || 'Document').replace(/[<>"&]/g, '')}" section="${(chunk.chunkIndex ?? chunk.chunk_index ?? 0) + 1}">\n${chunk.content}\n</source>`
+        `<source id="${chunk.citation}" file="${String(chunk.fileName || chunk.file_name || 'Document').replace(/[<>"&]/g, '')}" section="${(chunk.chunkIndex ?? chunk.chunk_index ?? 0) + 1}"${(chunk.pageNumber ?? chunk.page_number) ? ` page="${chunk.pageNumber ?? chunk.page_number}"` : '' }>\n${chunk.content}\n</source>`
     )
     .join('\n\n');
   return {

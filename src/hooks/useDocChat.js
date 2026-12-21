@@ -270,6 +270,26 @@ export function useDocChat(userId) {
     []
   );
 
+  const analyzeFile = useCallback(async (file) => {
+    if (file.type.startsWith('image/') || file.type === 'application/pdf') {
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => resolve(e.target.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      return analyzeDocument({
+        fileName: file.name, mimeType: file.type,
+        inlineData: dataUrl.split(',')[1],
+      });
+    }
+    const text = await file.text();
+    const summary = await analyzeDocument({
+      fileName: file.name, mimeType: 'text/plain', text,
+    });
+    return `SUMMARY:\n${summary}\n\n---\n\nFULL CONTENT:\n${text}`;
+  }, []);
+
   const uploadFile = useCallback(
     async (file) => {
       const validation = validateFile(file);
@@ -279,42 +299,18 @@ export function useDocChat(userId) {
         return;
       }
       setUploadProgress('Processing file...');
+      // Store the original first (private bucket, owner folder) so a
+      // failed extraction can be retried without re-uploading. Null
+      // when Storage is not configured yet; ingestion still proceeds.
+      const storagePath = await docChatRepository.uploadOriginal(userId, file)
+        .catch(() => null);
       try {
-        // The server builds the extraction prompt and verifies the
-        // file signature; the browser only sends the file payload.
-        let analysis;
-        if (file.type.startsWith('image/') || file.type === 'application/pdf') {
-          const dataUrl = await new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = (e) => resolve(e.target.result);
-            reader.onerror = reject;
-            reader.readAsDataURL(file);
-          });
-          setUploadProgress('Analyzing with AI...');
-          analysis = await analyzeDocument({
-            fileName: file.name,
-            mimeType: file.type,
-            inlineData: dataUrl.split(',')[1],
-          });
-        } else {
-          const text = await file.text();
-          setUploadProgress('Analyzing with AI...');
-          const summary = await analyzeDocument({
-            fileName: file.name,
-            mimeType: 'text/plain',
-            text,
-          });
-          analysis = `SUMMARY:\n${summary}\n\n---\n\nFULL CONTENT:\n${text}`;
-        }
-
+        setUploadProgress('Analyzing with AI...');
+        const analysis = await analyzeFile(file);
         const inserted = await docChatRepository.insertDocument({
-          userId,
-          file,
+          userId, file, storagePath, status: 'ready',
           extractedInfo: truncateStoredText(analysis),
         });
-
-        // Best-effort semantic indexing; chat works without it via
-        // local retrieval, so a failure here never blocks the upload.
         if (inserted?.id) {
           const result = await indexDocument(inserted.id);
           if (result.indexed) {
@@ -328,17 +324,61 @@ export function useDocChat(userId) {
         setTimeout(() => setUploadProgress(''), 2000);
         refreshFiles();
       } catch (error) {
-        setUploadProgress('✗ Error: ' + error.message);
-        setTimeout(() => setUploadProgress(''), 3000);
+        // Keep a failed row (with the stored original) so the user
+        // can retry from the sidebar instead of losing the upload.
+        if (storagePath) {
+          await docChatRepository.insertDocument({
+            userId, file, storagePath, status: 'failed',
+            extractedInfo: '', ingestionError: error.message?.slice(0, 300) || 'Extraction failed',
+          }).catch(() => {});
+          refreshFiles();
+          setUploadProgress('✗ Extraction failed — use Retry beside the document.');
+        } else {
+          setUploadProgress('✗ Error: ' + error.message);
+        }
+        setTimeout(() => setUploadProgress(''), 4000);
       }
     },
-    [userId, refreshFiles, showToast]
+    [userId, refreshFiles, showToast, analyzeFile]
+  );
+
+  const retryFile = useCallback(
+    async (file) => {
+      if (!file.storage_path) {
+        showToast('No stored original for this document; please upload it again.');
+        return;
+      }
+      setUploadProgress(`Retrying ${file.file_name}...`);
+      try {
+        await docChatRepository.updateDocumentIngestion(file.id, { status: 'processing' });
+        const blob = await docChatRepository.downloadOriginal(file.storage_path);
+        const original = new File([blob], file.file_name, { type: file.file_type });
+        const analysis = await analyzeFile(original);
+        await docChatRepository.updateDocumentIngestion(file.id, {
+          extractedInfo: truncateStoredText(analysis), status: 'ready',
+        });
+        const result = await indexDocument(file.id);
+        if (result.indexed)
+          setIndexedIds((prev) => [...new Set([...prev, file.id])]);
+        setUploadProgress('✓ Document ready');
+        refreshFiles();
+      } catch (error) {
+        await docChatRepository.updateDocumentIngestion(file.id, {
+          status: 'failed', error: error.message?.slice(0, 300) || 'Retry failed',
+        }).catch(() => {});
+        setUploadProgress('✗ Retry failed: ' + error.message);
+        refreshFiles();
+      }
+      setTimeout(() => setUploadProgress(''), 4000);
+    },
+    [analyzeFile, refreshFiles, showToast]
   );
 
   const deleteFile = useCallback(
     async (fileId) => {
       try {
-        await docChatRepository.deleteDocument(userId, fileId);
+        const target = files.find((f) => f.id === fileId);
+        await docChatRepository.deleteDocument(userId, fileId, target?.storage_path);
         setSelectedFiles((prev) => prev.filter((id) => id !== fileId));
         setMessages((prev) => blankCitationsForDocument(prev, fileId));
         refreshFiles();
@@ -346,7 +386,7 @@ export function useDocChat(userId) {
         showToast(`Could not delete document: ${error.message}`);
       }
     },
-    [userId, refreshFiles, showToast]
+    [userId, refreshFiles, showToast, files]
   );
 
   return {
@@ -377,6 +417,7 @@ export function useDocChat(userId) {
     copyAnswer,
     indexFile,
     uploadFile,
+    retryFile,
     deleteFile,
   };
 }

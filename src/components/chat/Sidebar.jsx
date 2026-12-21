@@ -2,6 +2,7 @@ import { ACCEPTED_FILE_TYPES } from '../../utils/fileValidation';
 import { fileTokenEstimate } from '../../data/docchatRepository';
 import { GEMINI_TOKEN_LIMIT } from '../../hooks/useDocChat';
 import PrivacyNotice from '../PrivacyNotice';
+import { authRepository } from '../../data/authRepository';
 
 function Sidebar({
   open,
@@ -22,6 +23,7 @@ function Sidebar({
   onIndexFile,
   onDeleteFile,
   onUploadFile,
+  onRetryFile,
   onLogout,
 }) {
   const tokenPercent = Math.min((selectedTokens / GEMINI_TOKEN_LIMIT) * 100, 100);
@@ -124,6 +126,14 @@ function Sidebar({
                         <span className="sidebar-file-tokens">
                           {fileTokenEstimate(file).toLocaleString()} tokens
                         </span>
+                        {file.ingestion_status && file.ingestion_status !== 'ready' && (
+                          <span className="sidebar-file-tokens" title={file.ingestion_error || ''}>
+                            {file.ingestion_status === 'failed' ? '⚠ failed' : `⏳ ${file.ingestion_status}`}
+                          </span>
+                        )}
+                        {file.page_count ? (
+                          <span className="sidebar-file-tokens">{file.page_count} pages</span>
+                        ) : null}
                         {file.index_truncated && (
                           <span
                             className="sidebar-file-tokens"
@@ -155,6 +165,17 @@ function Sidebar({
                           ? '✓'
                           : '⌕'}
                     </button>
+                    {file.ingestion_status === 'failed' && file.storage_path && (
+                      <button
+                        type="button"
+                        className="index-file-btn"
+                        aria-label={`Retry processing ${file.file_name}`}
+                        title="Retry processing from stored original"
+                        onClick={(e) => { e.stopPropagation(); onRetryFile(file); }}
+                      >
+                        ↻
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="delete-file-btn"
@@ -209,6 +230,24 @@ function Sidebar({
           <div className="user-email-sidebar">{userEmail}</div>
           <button className="logout-btn-sidebar" onClick={onLogout}>
             Logout
+          </button>
+          <button
+            className="logout-btn-sidebar"
+            onClick={async () => {
+              const typed = prompt('Delete your account and all documents/chats permanently? Type DELETE to confirm.');
+              if (typed !== 'DELETE') return;
+              const password = prompt('Re-enter your password to confirm account deletion.');
+              if (!password) return;
+              try {
+                await authRepository.deleteAccount(password);
+                alert('Your account has been deleted.');
+                onLogout();
+              } catch (error) {
+                alert(error.message);
+              }
+            }}
+          >
+            Delete account
           </button>
         </div>
       </div>

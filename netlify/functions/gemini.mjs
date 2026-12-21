@@ -139,15 +139,23 @@ async function indexDocument({ supabase, ai, user, documentId, signal }) {
     user_id: user.id,
     file_id: documentId,
     chunk_index: chunk.index,
+    page_number: chunk.pageNumber ?? null,
     content: chunk.content,
     embedding: embeddings[i],
   }));
 
   // Upsert first, then delete stale higher-index chunks: a failed
   // re-index leaves the previous index intact instead of unindexed.
-  const { error: upsertError } = await supabase
+  let { error: upsertError } = await supabase
     .from('document_chunks')
     .upsert(rows, { onConflict: 'file_id,chunk_index' });
+  if (upsertError && /page_number/i.test(upsertError.message || '')) {
+    // Phase C migration not run yet: index without page numbers.
+    const legacy = rows.map(({ page_number, ...rest }) => { void page_number; return rest; });
+    ({ error: upsertError } = await supabase
+      .from('document_chunks')
+      .upsert(legacy, { onConflict: 'file_id,chunk_index' }));
+  }
   if (upsertError) {
     if (isRagNotConfigured(upsertError)) {
       return Response.json({ indexed: false, reason: 'rag_not_configured', chunks: 0, truncated });
@@ -209,6 +217,7 @@ async function semanticChunks({ supabase, ai, query, documentIds, limit, signal 
       documentId: row.file_id,
       fileName: row.file_name,
       chunkIndex: row.chunk_index,
+      pageNumber: row.page_number ?? null,
       content: row.content,
       similarity: row.similarity,
     }));
@@ -539,7 +548,7 @@ async function analyzeDocument({ supabase, ai, user, body, signal, requestId, st
     }
     const instruction = body.mimeType.startsWith('image/')
       ? 'Extract all relevant information from this image: objects, text, people, locations, dates and other important details, as a comprehensive structured extraction.'
-      : 'Extract ALL information from this PDF: main topics, key points, dates, names, locations, amounts, obligations, tables and exact important wording, as a comprehensive structured extraction of the entire document.';
+      : 'Extract ALL information from this PDF page by page. Start each page with a line containing exactly [[page N]] where N is the original page number, then that page\'s main topics, key points, dates, names, locations, amounts, obligations, tables and exact important wording. Cover the entire document.';
     parts = [
       { text: instruction },
       { inlineData: { mimeType: body.mimeType, data: body.inlineData } },
