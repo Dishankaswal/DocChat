@@ -332,7 +332,7 @@ export function useDocChat(userId) {
             extractedInfo: '', ingestionError: error.message?.slice(0, 300) || 'Extraction failed',
           }).catch(() => {});
           refreshFiles();
-          setUploadProgress('✗ Extraction failed — use Retry beside the document.');
+          setUploadProgress('✗ Extraction failed. Use Retry beside the document.');
         } else {
           setUploadProgress('✗ Error: ' + error.message);
         }

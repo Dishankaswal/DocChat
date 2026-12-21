@@ -118,7 +118,7 @@ function App() {
               className="demo-entry-btn"
               onClick={openDemo}
             >
-              Try the guided demo — no sign-in
+              Try the guided demo, no sign-in needed
             </button>
           </div>
         </div>

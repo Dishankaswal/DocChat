@@ -31,7 +31,7 @@ export const SAMPLE_DOCUMENT = {
   id: 'sample-lease',
   file_name: 'sample-lease-agreement.txt',
   extracted_info: [
-    'Residential Lease Agreement — Sample',
+    'Residential Lease Agreement (Sample)',
     ...SAMPLE_SECTIONS.map((section) => `${section.heading}: ${section.text}`),
   ].join('\n\n'),
 };
@@ -143,7 +143,7 @@ export function answerDemoQuestion(question) {
   if (/^(hi|hello|hey|hiya|good (morning|afternoon|evening))\b/i.test(q) && q.length <= 40) {
     return {
       content:
-        "Hello! I'm the DocChat demo assistant. Ask me anything about the sample lease — rent, pets, repairs or ending the lease — and I'll answer with citations.",
+        "Hello! I'm the DocChat demo assistant. Ask me anything about the sample lease, including rent, pets, repairs or ending the lease, and I'll answer with citations.",
       citations: [],
     };
   }

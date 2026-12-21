@@ -8,7 +8,7 @@ function PrivacyNotice({ className = '' }) {
       <div className="privacy-notice-body">
         <ul>
           <li>
-            Your documents and chats are stored privately in Supabase —
+            Your documents and chats are stored privately in Supabase, and
             only your account can access them.
           </li>
           <li>
