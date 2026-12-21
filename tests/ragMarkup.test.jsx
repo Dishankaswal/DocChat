@@ -73,7 +73,9 @@ describe('citation rendering integrity', () => {
     expect(screen.queryByLabelText('Page number')).toBeNull();
     expect(screen.queryByLabelText('Zoom level')).toBeNull();
     expect(screen.getByText(/Cited excerpt · section 3/)).toBeTruthy();
-    expect(document.querySelector('mark').textContent).toContain('Cited text');
+    expect(screen.getByText('Source preview')).toBeTruthy();
+    expect(document.querySelector('.document-viewer-excerpt-body').textContent).toContain('Cited text');
+    expect(document.querySelector('mark')).toBeNull();
   });
 
   it('missing original and excerpt shows an accurate unavailable message', () => {

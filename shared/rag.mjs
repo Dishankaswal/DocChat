@@ -71,7 +71,16 @@ export function chunkText(
     let text = raw;
     const marker = text.match(/\[\[page\s+(\d+)\]\]/i);
     if (marker) { page = Number(marker[1]); text = text.replace(marker[0], ' '); }
-    text = text.replace(/\[\[page\s+\d+\]\]/gi, ' ').replace(/\s+/g, ' ').trim();
+    // Preserve line structure inside a paragraph: Markdown headings,
+    // list items and table rows are line-based, and flattening them
+    // into one line made cited excerpts render raw ### and ** marks.
+    text = text
+      .replace(/\[\[page\s+\d+\]\]/gi, ' ')
+      .split('\n')
+      .map((line) => line.replace(/[ \t]+/g, ' ').trim())
+      .filter(Boolean)
+      .join('\n')
+      .trim();
     if (text) paragraphs.push({ text, page });
   }
   const units = paragraphs.flatMap(({ text, page: p }) =>
@@ -106,12 +115,12 @@ export function chunkText(
     }
     if (!current) {
       current = unit.text; currentPage = unit.page;
-    } else if (current.length + 1 + unit.text.length <= maxChars) {
-      current = `${current} ${unit.text}`;
+    } else if (current.length + 2 + unit.text.length <= maxChars) {
+      current = `${current}\n\n${unit.text}`;
     } else {
       pushChunk(current, currentPage);
       const tail = safeOverlap ? current.slice(-safeOverlap).trim() : '';
-      current = tail ? `${tail} ${unit.text}` : unit.text;
+      current = tail ? `${tail}\n\n${unit.text}` : unit.text;
       currentPage = unit.page;
       if (current.length > maxChars) current = unit.text;
     }

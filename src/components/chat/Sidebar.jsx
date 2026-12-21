@@ -72,8 +72,14 @@ function Sidebar({
   onCollapse,
   onExpand,
 }) {
-  const [query, setQuery] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
+  // Search input is temporary and scoped to the route it was opened
+  // on, so it never lingers across navigation.
+  const [searchState, setSearchState] = useState({ view: null, query: '' });
+  const searchOpen = searchState.view === view;
+  const query = searchOpen ? searchState.query : '';
+  const setQuery = (value) => setSearchState({ view, query: value });
+  const setSearchOpen = (open) =>
+    setSearchState(open ? { view, query: '' } : { view: null, query: '' });
   const [menuChatId, setMenuChatId] = useState(null);
   const [renamingId, setRenamingId] = useState(null);
   const [renameValue, setRenameValue] = useState('');

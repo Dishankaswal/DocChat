@@ -6,6 +6,26 @@ import { stripInternalRagMarkup } from '../../shared/rag.mjs';
 export const MAX_PERSISTED_CITATIONS = 8;
 export const MAX_CITATION_CHARS = 2000;
 
+function capExcerpt(content) {
+  if (content.length <= MAX_CITATION_CHARS) return { content, truncated: false };
+  // Cut at a sentence or word boundary instead of mid-word, and flag
+  // the excerpt as partial so the viewer can say so honestly.
+  const window = content.slice(0, MAX_CITATION_CHARS);
+  const sentenceCut = Math.max(
+    window.lastIndexOf('. '),
+    window.lastIndexOf('? '),
+    window.lastIndexOf('! '),
+    window.lastIndexOf('\n')
+  );
+  const cut = sentenceCut > MAX_CITATION_CHARS * 0.6
+    ? sentenceCut + 1
+    : window.lastIndexOf(' ');
+  return {
+    content: window.slice(0, cut > 0 ? cut : MAX_CITATION_CHARS).trim(),
+    truncated: true,
+  };
+}
+
 export function sanitizeCitations(citations) {
   if (!Array.isArray(citations)) return [];
   return citations
@@ -19,7 +39,13 @@ export function sanitizeCitations(citations) {
         ? (c.chunkIndex ?? c.chunk_index)
         : 0,
       ...(Number.isInteger(c.pageNumber ?? c.page_number) ? { pageNumber: c.pageNumber ?? c.page_number } : {}),
-      content: c.content.slice(0, MAX_CITATION_CHARS),
+      ...(() => {
+        const capped = capExcerpt(c.content);
+        return {
+          content: capped.content,
+          ...(capped.truncated || c.truncated ? { truncated: true } : {}),
+        };
+      })(),
       similarity:
         typeof c.similarity === 'number' && Number.isFinite(c.similarity)
           ? Math.max(-1, Math.min(1, c.similarity))

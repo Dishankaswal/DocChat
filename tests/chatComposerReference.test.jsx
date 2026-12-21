@@ -74,7 +74,7 @@ describe('reference conversation', () => {
     expect(screen.getByRole('heading', { name: 'Key findings' })).toBeTruthy();
     expect(screen.getByRole('table')).toBeTruthy();
     expect(document.querySelector('.code-token-keyword')?.textContent).toBe('const');
-    fireEvent.click(screen.getByRole('button', { name: /Open source/ }));
+    fireEvent.click(document.querySelector('.citation-chip'));
     expect(onOpenCitation).toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Copy answer' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Regenerate answer' })).toBeTruthy();

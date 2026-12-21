@@ -56,3 +56,22 @@ export const safeMarkdownComponents = {
     </div>
   ),
 };
+
+/**
+ * Older indexed chunks had their line breaks flattened during
+ * chunking, so a Markdown excerpt can arrive as one line containing
+ * raw ### and ** marks. Restore only structural breaks that are
+ * unambiguous (before headings, and after a heading title that runs
+ * into bold text or a list) without rewriting the source words.
+ * Text that already has line structure is returned unchanged.
+ */
+export function restoreFlattenedMarkdown(text) {
+  const value = String(text || '');
+  if (!value.includes('#') && !value.includes('**')) return value;
+  if ((value.match(/\n/g) || []).length >= 2) return value;
+  return value
+    .replace(/\s+(#{1,6}\s+)/g, '\n\n$1')
+    .replace(/(#{1,6}\s+[^#*\n]{2,80}?)\s+(\*\*)/g, '$1\n\n$2')
+    .replace(/(#{1,6}\s+[^#*\n]{2,80}?)\s+([-*]\s+[A-Z])/g, '$1\n\n$2')
+    .trim();
+}
