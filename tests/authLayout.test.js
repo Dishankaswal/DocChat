@@ -1,0 +1,40 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+
+function ruleBody(selector) {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = css.match(new RegExp(`(?:^|\\n)${escaped} \\{([^}]*)\\}`));
+  expect(match, `missing CSS rule for ${selector}`).not.toBeNull();
+  return match[1];
+}
+
+describe('auth layout overflow guards', () => {
+  it('lets the first/last name columns shrink below input intrinsic width', () => {
+    // Plain `1fr 1fr` is minmax(auto, 1fr): the columns cannot shrink
+    // below the inputs' intrinsic width and the last name field
+    // overflows the card.
+    expect(ruleBody('.form-row')).toContain(
+      'grid-template-columns: repeat(2, minmax(0, 1fr))',
+    );
+    expect(ruleBody('.form-row')).toContain('min-width: 0');
+    expect(css).toContain('.form-row { grid-template-columns: minmax(0, 1fr); }');
+  });
+
+  it('constrains form groups and inputs to their container', () => {
+    expect(ruleBody('.auth-form')).toContain('min-width: 0');
+    expect(ruleBody('.form-group')).toContain('min-width: 0');
+
+    const input = ruleBody('.auth-input');
+    expect(input).toContain('width: 100%');
+    expect(input).toContain('min-width: 0');
+    expect(input).toContain('max-width: 100%');
+  });
+
+  it('keeps the card and password fields within the viewport', () => {
+    expect(ruleBody('.auth-card')).toContain('width: min(100%, 440px)');
+    expect(ruleBody('.auth-card')).toContain('min-width: 0');
+    expect(ruleBody('.password-field')).toContain('min-width: 0');
+  });
+});
