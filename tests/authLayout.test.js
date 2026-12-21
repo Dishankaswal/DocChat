@@ -62,3 +62,27 @@ describe('auth layout overflow guards', () => {
     );
   });
 });
+
+describe('auth ocean view', () => {
+  it('shows hero copy, back button, credit and bundled image', () => {
+    const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+    expect(app).toContain('Learn faster.');
+    expect(app).toContain('Read less. Understand more.');
+    expect(app).toContain('auth-back-btn');
+    expect(app).toContain('Back to home');
+    expect(app).toContain('Colin Maynard, CC0');
+    expect(css).toContain("url('./assets/auth-ocean.webp')");
+    expect(css).toContain("url('./assets/auth-ocean-mobile.webp')");
+    expect(css).not.toContain('docgpt.io');
+  });
+
+  it('uses a glass card, readable overlay and responsive layout', () => {
+    expect(css).toContain('.auth-layout');
+    expect(css).toContain('grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr)');
+    expect(css).toContain('backdrop-filter: blur(18px) saturate(1.25)');
+    expect(css).toContain('rgba(10, 28, 40, 0.72)');
+    expect(css).toContain('@media (max-width: 860px)');
+    expect(css).toContain('.turnstile-widget');
+    expect(css).toContain('min-height: 65px');
+  });
+});

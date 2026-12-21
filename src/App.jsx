@@ -108,19 +108,46 @@ function App() {
         />
       ) : !session ? (
         <div className="auth-container">
-          <div className="auth-shell">
-            <button type="button" className="demo-entry-btn" onClick={backHome}>
-              ← Back to home
-            </button>
-            <Auth initialMode={authMode} onModeChange={setAuthParam} />
-            <button
-              type="button"
-              className="demo-entry-btn"
-              onClick={openDemo}
-            >
-              Try the guided demo, no sign-in needed
-            </button>
+          <button
+            type="button"
+            className="demo-entry-btn auth-back-btn"
+            onClick={backHome}
+          >
+            ← Back to home
+          </button>
+          <div className="auth-layout">
+            <section className="auth-hero" aria-label="About DocChat">
+              <p className="auth-hero-eyebrow">DocChat</p>
+              <h1>Learn faster.</h1>
+              <p className="auth-hero-tagline">
+                Read less. Understand more.
+              </p>
+              <p className="auth-hero-copy">
+                Ask your documents questions and check every answer against
+                its source.
+              </p>
+            </section>
+            <div className="auth-shell">
+              <Auth initialMode={authMode} onModeChange={setAuthParam} />
+              <button
+                type="button"
+                className="demo-entry-btn"
+                onClick={openDemo}
+              >
+                Try the guided demo, no sign-in needed
+              </button>
+            </div>
           </div>
+          <p className="auth-photo-credit">
+            Ocean photo by Colin Maynard, CC0 via{' '}
+            <a
+              href="https://commons.wikimedia.org/wiki/File:Ocean_view_towards_the_pale_yellow_horizon_(Unsplash).jpg"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Wikimedia Commons
+            </a>
+          </p>
         </div>
       ) : (
         <Suspense

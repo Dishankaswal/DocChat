@@ -2034,3 +2034,117 @@ html[data-theme='light'] .demo-mode .demo-composer input { background: transpare
   justify-content: center;
   margin-bottom: 0.75rem;
 }
+
+/* Auth ocean view: bundled CC0 landscape, hero copy and glass card. */
+.auth-container,
+html[data-theme='light'] .auth-container {
+  background:
+    linear-gradient(90deg, rgba(5, 24, 38, 0.58), rgba(5, 24, 38, 0.18) 55%, rgba(5, 24, 38, 0.42)),
+    linear-gradient(180deg, rgba(5, 24, 38, 0.28), rgba(5, 24, 38, 0.08) 45%, rgba(5, 24, 38, 0.55)),
+    url('./assets/auth-ocean.webp') center / cover no-repeat;
+  padding: 5.5rem 2rem 2.5rem;
+}
+.auth-container::before { display: none; }
+.auth-layout {
+  width: min(1180px, 100%);
+  margin: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  align-items: center;
+  gap: clamp(2rem, 6vw, 6rem);
+  position: relative;
+  z-index: 1;
+}
+.auth-hero {
+  text-align: center;
+  color: #ffffff;
+  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.55);
+  padding: 2rem 1rem;
+}
+.auth-hero-eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.22em;
+  font-size: 0.8rem;
+  font-weight: 700;
+  margin-bottom: 1rem;
+}
+.auth-hero h1 {
+  font-size: clamp(3rem, 7vw, 5.75rem);
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+  margin-bottom: 1rem;
+}
+.auth-hero-tagline {
+  font-size: clamp(1.35rem, 3vw, 2rem);
+  font-weight: 650;
+  margin-bottom: 1rem;
+}
+.auth-hero-copy {
+  font-size: 1.05rem;
+  line-height: 1.6;
+  max-width: 520px;
+  margin: 0 auto;
+}
+.auth-back-btn {
+  position: absolute;
+  top: 1.25rem;
+  left: 1.25rem;
+  margin: 0;
+  z-index: 2;
+  background: rgba(5, 24, 38, 0.42);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.auth-container .auth-card {
+  background: rgba(10, 28, 40, 0.72);
+  border-color: rgba(255, 255, 255, 0.32);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(18px) saturate(1.25);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+}
+.auth-container .demo-entry-btn {
+  background: rgba(5, 24, 38, 0.42);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.turnstile-widget {
+  min-height: 65px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  overflow: hidden;
+}
+.turnstile-widget iframe { max-width: 100%; }
+.auth-photo-credit {
+  position: absolute;
+  right: 1rem;
+  bottom: 0.75rem;
+  z-index: 1;
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.82);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
+}
+.auth-photo-credit a { color: #ffffff; }
+html[data-theme='light'] .auth-container .auth-card {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(255, 255, 255, 0.65);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.35);
+}
+@media (max-width: 860px) {
+  .auth-container,
+  html[data-theme='light'] .auth-container {
+    background:
+      linear-gradient(180deg, rgba(5, 24, 38, 0.52), rgba(5, 24, 38, 0.2) 42%, rgba(5, 24, 38, 0.58)),
+      url('./assets/auth-ocean-mobile.webp') center / cover no-repeat;
+    padding: 5rem 1rem 2.5rem;
+  }
+  .auth-layout { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+  .auth-hero { padding: 1rem 0.5rem 1.5rem; }
+  .auth-hero h1 { font-size: clamp(2.6rem, 13vw, 4rem); }
+  .auth-hero-copy { display: none; }
+  .auth-back-btn { top: 1rem; left: 1rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-card { animation: none; }
+}
