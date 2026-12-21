@@ -79,6 +79,7 @@ export function useDocChat(userId) {
   const [indexedIds, setIndexedIds] = useState([]);
   const [indexingId, setIndexingId] = useState(null);
   const [toast, setToast] = useState('');
+  const [filesError, setFilesError] = useState('');
   const [failedQuestion, setFailedQuestion] = useState(null);
   const abortRef = useRef(null);
   // Incremented whenever the visible conversation is replaced, so a
@@ -110,8 +111,11 @@ export function useDocChat(userId) {
     try {
       const data = await docChatRepository.fetchFiles(userId);
       setFiles(data);
+      setFilesError('');
       setIndexedIds(data.filter((f) => f.indexed_at).map((f) => f.id));
+      setSelectedFiles((prev) => prev.filter((id) => data.some((f) => f.id === id)));
     } catch {
+      setFilesError('Could not load your documents. Please try again.');
       showToast('Could not load your documents. Please refresh.');
     }
   }, [userId, showToast]);
@@ -239,6 +243,39 @@ export function useDocChat(userId) {
     },
     [selectedFiles, wouldExceedLimit, showToast]
   );
+
+  const selectFiles = useCallback(
+    (ids) => {
+      const next = [];
+      let tokens = 0;
+      let skipped = 0;
+      for (const id of ids) {
+        const file = files.find((f) => f.id === id);
+        if (!file) continue;
+        const cost = fileTokenEstimate(file);
+        if (tokens + cost > GEMINI_TOKEN_LIMIT) { skipped += 1; continue; }
+        tokens += cost;
+        next.push(id);
+      }
+      setSelectedFiles(next);
+      if (skipped) showToast(`${skipped} document${skipped === 1 ? '' : 's'} not selected: the ${GEMINI_TOKEN_LIMIT.toLocaleString()} token limit would be exceeded.`);
+      return next;
+    },
+    [files, showToast]
+  );
+
+  const downloadFile = useCallback(async (file) => {
+    if (!file.storage_path) { showToast('No stored original for this document.'); return; }
+    try {
+      const blob = await docChatRepository.downloadOriginal(file.storage_path);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url; link.download = file.file_name; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      showToast(`Could not download document: ${error.message}`);
+    }
+  }, [showToast]);
 
   const sendMessage = useCallback(
     async (questionOverride, { regenerate = false, retry = false } = {}) => {
@@ -526,9 +563,13 @@ export function useDocChat(userId) {
         await docChatRepository.deleteDocument(userId, fileId, target?.storage_path);
         setSelectedFiles((prev) => prev.filter((id) => id !== fileId));
         setMessages((prev) => blankCitationsForDocument(prev, fileId));
+        setFiles((prev) => prev.filter((f) => f.id !== fileId));
+        showToast('Document deleted');
         refreshFiles();
+        return true;
       } catch (error) {
         showToast(`Could not delete document: ${error.message}`);
+        return false;
       }
     },
     [userId, refreshFiles, showToast, files]
@@ -558,6 +599,10 @@ export function useDocChat(userId) {
     renameChat,
     deleteChat,
     toggleFileSelection,
+    selectFiles,
+    downloadFile,
+    filesError,
+    refreshFiles,
     sendMessage,
     stopGenerating,
     regenerateLastAnswer,

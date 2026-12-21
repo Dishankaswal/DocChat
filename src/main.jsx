@@ -7,6 +7,7 @@ import './styles/design-system.css';
 import './index.css';
 import './styles/sidebar.css';
 import './styles/workspace.css';
+import './styles/documents.css';
 
 initTheme();
 
