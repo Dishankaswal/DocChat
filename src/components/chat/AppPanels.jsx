@@ -1,6 +1,25 @@
+import { useRef, useState } from 'react';
 import { ACCEPTED_FILE_TYPES } from '../../utils/fileValidation';
 import { fileTokenEstimate } from '../../data/docchatRepository';
 import { authRepository } from '../../data/authRepository';
+
+const UploadIcon = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+);
+
+function DocumentIllustration() {
+  return (
+    <div className="documents-illustration" aria-hidden="true">
+      <span className="documents-sheet sheet-back" />
+      <span className="documents-sheet sheet-mid" />
+      <span className="documents-sheet sheet-front">
+        <i /><i /><i />
+      </span>
+      <span className="documents-pdf-badge">PDF</span>
+    </div>
+  );
+}
+
 
 export function DocumentsPanel({
   files,
@@ -16,107 +35,183 @@ export function DocumentsPanel({
   onRetryFile,
   onOpenChat,
 }) {
-  return (
-    <section className="app-panel" aria-labelledby="documents-heading">
-      <div className="app-panel-header">
-        <div>
-          <p className="app-panel-eyebrow">Library</p>
-          <h1 id="documents-heading">Documents</h1>
-          <p>Upload files, choose what to chat with, and check indexing.</p>
-        </div>
-        <div>
-          <input
-            type="file"
-            id="documents-upload-input"
-            accept={ACCEPTED_FILE_TYPES}
-            style={{ display: 'none' }}
-            onChange={(e) => {
-              const file = e.target.files[0];
-              e.target.value = '';
-              if (file) onUploadFile(file);
-            }}
-          />
-          <label htmlFor="documents-upload-input" className="app-primary-btn">
-            Upload file
-          </label>
-          {uploadProgress && (
-            <p className="upload-progress" role="status" aria-live="polite">
-              {uploadProgress}
-            </p>
-          )}
-        </div>
-      </div>
+  const [dragging, setDragging] = useState(false);
+  const dragDepth = useRef(0);
 
-      {files.length === 0 ? (
-        <div className="app-empty-card">
-          <h2>No documents yet</h2>
-          <p>Upload a PDF, image or text file to start asking questions.</p>
-        </div>
-      ) : (
-        <ul className="document-card-list">
-          {files.map((file) => {
-            const isSelected = selectedFiles.includes(file.id);
-            const canSelect = isSelected || !wouldExceedLimit(file.id);
-            return (
-              <li key={file.id} className={`document-card${isSelected ? ' selected' : ''}`}>
-                <label className="document-card-main">
-                  <input
-                    type="checkbox"
-                    aria-label={`Select document ${file.file_name}`}
-                    checked={isSelected}
-                    disabled={!canSelect}
-                    onChange={() => onToggleFile(file.id)}
-                  />
-                  <span>
-                    <strong>{file.file_name}</strong>
-                    <small>
-                      {(file.file_size / 1024).toFixed(1)} KB ·{' '}
-                      {fileTokenEstimate(file).toLocaleString()} tokens
-                      {file.page_count ? ` · ${file.page_count} pages` : ''}
-                      {indexedIds.includes(file.id) ? ' · indexed' : ''}
-                      {file.ingestion_status && file.ingestion_status !== 'ready'
-                        ? ` · ${file.ingestion_status}`
-                        : ''}
-                    </small>
-                  </span>
-                </label>
-                <div className="document-card-actions">
-                  <button
-                    type="button"
-                    onClick={() => onIndexFile(file.id)}
-                    disabled={indexingId === file.id}
-                  >
-                    {indexingId === file.id
-                      ? 'Indexing'
-                      : indexedIds.includes(file.id)
-                        ? 'Indexed'
-                        : 'Index'}
-                  </button>
-                  {file.ingestion_status === 'failed' && file.storage_path && (
-                    <button type="button" onClick={() => onRetryFile(file)}>
-                      Retry
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="danger-link"
-                    onClick={() => {
-                      if (confirm('Delete this file?')) onDeleteFile(file.id);
-                    }}
-                  >
-                    Delete
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+  const handleDrop = (e) => {
+    e.preventDefault();
+    dragDepth.current = 0;
+    setDragging(false);
+    const file = e.dataTransfer?.files?.[0];
+    if (file) onUploadFile(file);
+  };
+  const dragProps = {
+    onDragEnter: (e) => { e.preventDefault(); dragDepth.current += 1; setDragging(true); },
+    onDragOver: (e) => e.preventDefault(),
+    onDragLeave: () => { dragDepth.current -= 1; if (dragDepth.current <= 0) setDragging(false); },
+    onDrop: handleDrop,
+  };
+  const uploadInput = (
+    <input
+      type="file"
+      id="documents-upload-input"
+      accept={ACCEPTED_FILE_TYPES}
+      style={{ display: 'none' }}
+      onChange={(e) => {
+        const file = e.target.files[0];
+        e.target.value = '';
+        if (file) onUploadFile(file);
+      }}
+    />
+  );
+
+  return (
+    <section
+      className={`documents-card${dragging ? ' dragging' : ''}`}
+      aria-labelledby="documents-heading"
+      {...dragProps}
+    >
+      <div className="documents-card-header">
+        <h1 id="documents-heading">Documents</h1>
+        {uploadInput}
+        <label htmlFor="documents-upload-input" className="documents-upload-icon" aria-label="Upload a file" title="Upload a file">
+          <UploadIcon />
+        </label>
+      </div>
+      {uploadProgress && (
+        <p className="upload-progress documents-progress" role="status" aria-live="polite">
+          {uploadProgress}
+        </p>
       )}
 
-      <button type="button" className="app-primary-btn" onClick={onOpenChat}>
-        Chat with selected documents
-      </button>
+      {files.length === 0 ? (
+        <div className="documents-empty">
+          <DocumentIllustration />
+          <h2>Add your first document</h2>
+          <p>Upload a PDF, image or text file to start asking questions.</p>
+          <label htmlFor="documents-upload-input" className="documents-upload-btn">
+            <UploadIcon /> Upload a file
+          </label>
+          <div className="documents-dropzone" aria-label="Drag and drop a file here to upload">
+            <UploadIcon /> Or drag and drop a file here
+          </div>
+        </div>
+      ) : (
+        <>
+          <ul className="document-card-list documents-list">
+            {files.map((file) => {
+              const isSelected = selectedFiles.includes(file.id);
+              const canSelect = isSelected || !wouldExceedLimit(file.id);
+              return (
+                <li key={file.id} className={`document-card${isSelected ? ' selected' : ''}`}>
+                  <label className="document-card-main">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select document ${file.file_name}`}
+                      checked={isSelected}
+                      disabled={!canSelect}
+                      onChange={() => onToggleFile(file.id)}
+                    />
+                    <span className="document-file-icon" aria-hidden="true">▤</span>
+                    <span>
+                      <strong>{file.file_name}</strong>
+                      <small>
+                        {(file.file_size / 1024).toFixed(1)} KB ·{' '}
+                        {fileTokenEstimate(file).toLocaleString()} tokens
+                        {file.page_count ? ` · ${file.page_count} pages` : ''}
+                        {indexedIds.includes(file.id) ? ' · indexed' : ''}
+                        {file.ingestion_status && file.ingestion_status !== 'ready'
+                          ? ` · ${file.ingestion_status}`
+                          : ''}
+                      </small>
+                    </span>
+                  </label>
+                  <div className="document-card-actions">
+                    <button
+                      type="button"
+                      onClick={() => onIndexFile(file.id)}
+                      disabled={indexingId === file.id}
+                    >
+                      {indexingId === file.id
+                        ? 'Indexing'
+                        : indexedIds.includes(file.id)
+                          ? 'Indexed'
+                          : 'Index'}
+                    </button>
+                    {file.ingestion_status === 'failed' && file.storage_path && (
+                      <button type="button" onClick={() => onRetryFile(file)}>
+                        Retry
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="danger-link"
+                      onClick={() => {
+                        if (confirm('Delete this file?')) onDeleteFile(file.id);
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="documents-dropzone compact" aria-label="Drag and drop a file here to upload">
+            <UploadIcon /> Or drag and drop a file here
+          </div>
+          <div className="documents-card-footer">
+            <label htmlFor="documents-upload-input" className="documents-upload-btn">
+              <UploadIcon /> Upload a file
+            </label>
+            <button type="button" className="documents-chat-btn" onClick={onOpenChat}>
+              Chat with selected documents
+            </button>
+          </div>
+        </>
+      )}
     </section>
+  );
+}
+
+export function NewChatPanel({ hasDocuments, loading, onSendPrompt, onOpenChat }) {
+  const [question, setQuestion] = useState('');
+  const prompts = [
+    'What is this document about?',
+    'Summarise the key points.',
+  ];
+  const submit = (e) => {
+    e.preventDefault();
+    const text = question.trim();
+    if (!text) { onOpenChat(); return; }
+    setQuestion('');
+    onSendPrompt(text);
+  };
+  return (
+    <aside className="documents-chat-panel" aria-labelledby="documents-chat-heading">
+      <h2 id="documents-chat-heading">New chat</h2>
+      <div className="documents-chat-empty">
+        <span className="documents-chat-icon" aria-hidden="true">▤</span>
+        <h3>Ready when you are.</h3>
+        <p>{hasDocuments ? 'Select a document, then ask a question.' : 'Add a document to start a conversation.'}</p>
+        <div className="documents-chat-prompts">
+          {prompts.map((prompt) => (
+            <button key={prompt} type="button" disabled={loading} onClick={() => onSendPrompt(prompt)}>
+              <span aria-hidden="true">◯</span> {prompt}
+            </button>
+          ))}
+        </div>
+      </div>
+      <form className="documents-chat-composer" onSubmit={submit}>
+        <input
+          aria-label="Ask about your documents"
+          placeholder="Ask about your documents..."
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+        />
+        <button type="submit" aria-label="Send question" disabled={loading}>➤</button>
+      </form>
+    </aside>
   );
 }
 

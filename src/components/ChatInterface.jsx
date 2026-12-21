@@ -7,7 +7,7 @@ import Sidebar from './chat/Sidebar';
 import MessageList from './chat/MessageList';
 import Composer from './chat/Composer';
 import DocumentViewer from './chat/DocumentViewer';
-import { DocumentsPanel, HelpPanel, SettingsPanel } from './chat/AppPanels';
+import { DocumentsPanel, HelpPanel, NewChatPanel, SettingsPanel } from './chat/AppPanels';
 
 function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
   const chat = useDocChat(userId);
@@ -66,7 +66,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
   };
 
   return (
-    <div className="fullscreen-chat">
+    <div className={`fullscreen-chat${view === 'documents' ? ' documents-mode' : ''}`}>
       <Sidebar
         open={sidebarOpen}
         chats={chat.chats}
@@ -160,7 +160,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
         </div>
 
         {view === 'documents' ? (
-          <div className="chat-messages-area app-panel-scroll">
+          <div className="documents-workspace">
             <DocumentsPanel
               files={chat.files}
               selectedFiles={chat.selectedFiles}
@@ -174,6 +174,12 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
               onUploadFile={chat.uploadFile}
               onRetryFile={chat.retryFile}
               onOpenChat={() => setView('home')}
+            />
+            <NewChatPanel
+              hasDocuments={chat.files.length > 0}
+              loading={chat.loading}
+              onOpenChat={() => setView('home')}
+              onSendPrompt={(prompt) => { setView('home'); chat.sendMessage(prompt); }}
             />
           </div>
         ) : view === 'help' ? (
