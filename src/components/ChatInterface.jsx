@@ -7,7 +7,7 @@ import Sidebar from './chat/Sidebar';
 import MessageList from './chat/MessageList';
 import Composer from './chat/Composer';
 
-function ChatInterface({ userId, onLogout, userEmail }) {
+function ChatInterface({ userId, onLogout, userEmail, onReady }) {
   const chat = useDocChat(userId);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [theme, setTheme] = useState(initialTheme);
@@ -39,6 +39,10 @@ function ChatInterface({ userId, onLogout, userEmail }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [newChat]);
+
+  useEffect(() => {
+    if (!chat.initialLoading) onReady?.();
+  }, [chat.initialLoading, onReady]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });

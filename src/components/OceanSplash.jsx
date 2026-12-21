@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 
-export const OCEAN_SPLASH_MS = 1800;
+export const OCEAN_SPLASH_MIN_MS = 700;
 export const OCEAN_SPLASH_FADE_MS = 350;
-export const OCEAN_SPLASH_REDUCED_MS = 250;
+export const OCEAN_SPLASH_REDUCED_MIN_MS = 150;
+export const OCEAN_SPLASH_MAX_MS = 8000;
 
 function prefersReducedMotion() {
   return (
@@ -12,10 +13,12 @@ function prefersReducedMotion() {
   );
 }
 
-function OceanSplash({ onDone }) {
+function OceanSplash({ ready = false, onDone }) {
   const [leaving, setLeaving] = useState(false);
+  const [minimumElapsed, setMinimumElapsed] = useState(false);
   const doneRef = useRef(false);
   const timersRef = useRef([]);
+  const reducedRef = useRef(prefersReducedMotion());
 
   const finish = () => {
     if (doneRef.current) return;
@@ -24,23 +27,39 @@ function OceanSplash({ onDone }) {
     onDone();
   };
 
+  const beginFade = () => {
+    if (doneRef.current || leaving) return;
+    if (reducedRef.current) {
+      finish();
+      return;
+    }
+    setLeaving(true);
+    timersRef.current.push(window.setTimeout(finish, OCEAN_SPLASH_FADE_MS));
+  };
+
   useEffect(() => {
-    const reduced = prefersReducedMotion();
-    const total = reduced ? OCEAN_SPLASH_REDUCED_MS : OCEAN_SPLASH_MS;
-    const fadeAt = reduced ? total : total - OCEAN_SPLASH_FADE_MS;
-
-    timersRef.current = [
-      window.setTimeout(() => setLeaving(true), fadeAt),
-      window.setTimeout(finish, total),
+    const minimum = reducedRef.current
+      ? OCEAN_SPLASH_REDUCED_MIN_MS
+      : OCEAN_SPLASH_MIN_MS;
+    const timers = [
+      window.setTimeout(() => setMinimumElapsed(true), minimum),
+      // Safety valve only: normal exit is driven by the app becoming
+      // ready below, not by this timer.
+      window.setTimeout(beginFade, OCEAN_SPLASH_MAX_MS),
     ];
-
+    timersRef.current = timers;
     return () => {
-      timersRef.current.forEach((timer) => window.clearTimeout(timer));
+      timers.forEach((timer) => window.clearTimeout(timer));
     };
-    // finish is stable in effect through doneRef; onDone is a state setter
-    // wrapper from App and does not need to retrigger the splash timer.
+    // Timers are set once for this splash instance.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (ready && minimumElapsed) beginFade();
+    // beginFade reads current leaving/done state through guards.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, minimumElapsed]);
 
   return (
     <button
@@ -55,7 +74,9 @@ function OceanSplash({ onDone }) {
         <span className="ocean-splash-tagline">
           Read less. Understand more.
         </span>
-        <span className="ocean-splash-skip">Click anywhere to continue</span>
+        <span className="ocean-splash-skip">
+          {ready ? 'Click anywhere to continue' : 'Loading your documents'}
+        </span>
       </span>
       <span className="ocean-splash-credit">
         Ocean photo by Colin Maynard, CC0 via Wikimedia Commons

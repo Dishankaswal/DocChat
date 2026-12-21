@@ -20,6 +20,7 @@ export function useDocChat(userId) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [initialLoading, setInitialLoading] = useState(true);
   const [chats, setChats] = useState([]);
   const [currentChatId, setCurrentChatId] = useState(null);
   const [uploadProgress, setUploadProgress] = useState('');
@@ -71,9 +72,14 @@ export function useDocChat(userId) {
 
   useEffect(() => {
     // Loading the signed-in user's data is an external-system sync.
+    let active = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    refreshFiles();
-    refreshChats();
+    Promise.allSettled([refreshFiles(), refreshChats()]).finally(() => {
+      if (active) setInitialLoading(false);
+    });
+    return () => {
+      active = false;
+    };
   }, [refreshFiles, refreshChats]);
 
   const newChat = useCallback(() => {
@@ -397,6 +403,7 @@ export function useDocChat(userId) {
     input,
     setInput,
     loading,
+    initialLoading,
     chats,
     currentChatId,
     uploadProgress,
