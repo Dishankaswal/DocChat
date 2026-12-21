@@ -2,6 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createRef } from 'react';
+import Composer from '../src/components/chat/Composer.jsx';
 import Sidebar from '../src/components/chat/Sidebar.jsx';
 import {
   DocumentsPanel,
@@ -122,5 +124,43 @@ describe('signed in app shell', () => {
     expect(css).toContain('.chat-main-area { background: #f3f5f7;');
     expect(css).toContain('.chat-sidebar.closed');
     expect(css).toContain('.message-author');
+  });
+
+  it('keeps the composer compact with a balanced stop button', () => {
+    const css = readFileSync('src/index.css', 'utf8');
+    expect(css).toContain('min-height: 52px;');
+    expect(css).toContain('max-height: 128px;');
+    expect(css).toContain('.input-wrapper .stop-btn { display: grid; place-items: center; }');
+    expect(css).toContain('width: 11px;');
+
+    const { container, rerender } = render(
+      <Composer
+        ref={createRef()}
+        input="hello"
+        loading
+        failedQuestion=""
+        onInput={vi.fn()}
+        onSend={vi.fn()}
+        onStop={vi.fn()}
+        onRetry={vi.fn()}
+      />
+    );
+    const stop = screen.getByRole('button', { name: 'Stop generating' });
+    expect(stop.className).toContain('stop-btn');
+    expect(container.querySelector('.stop-icon')).toBeTruthy();
+
+    rerender(
+      <Composer
+        ref={createRef()}
+        input=""
+        loading={false}
+        failedQuestion=""
+        onInput={vi.fn()}
+        onSend={vi.fn()}
+        onStop={vi.fn()}
+        onRetry={vi.fn()}
+      />
+    );
+    expect(screen.getByLabelText('Ask a question about your documents').style.height).toBe('0px');
   });
 });
