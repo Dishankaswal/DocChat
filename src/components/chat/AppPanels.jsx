@@ -21,6 +21,103 @@ function DocumentIllustration() {
 }
 
 
+export function FilesColumn({
+  files, selectedFiles, selectedTokens, indexedIds, indexingId, uploadProgress,
+  wouldExceedLimit, onToggleFile, onIndexFile, onDeleteFile, onUploadFile, onRetryFile, onOpenFile,
+}) {
+  const [query, setQuery] = useState('');
+  const [dragging, setDragging] = useState(false);
+  const visible = files.filter((f) => f.file_name.toLowerCase().includes(query.trim().toLowerCase()));
+  const totalBytes = files.reduce((sum, f) => sum + (f.file_size || 0), 0);
+  const storageLabel = totalBytes >= 1024 * 1024
+    ? `${(totalBytes / (1024 * 1024)).toFixed(1)} MB`
+    : `${(totalBytes / 1024).toFixed(1)} KB`;
+  return (
+    <aside
+      className={`files-column${dragging ? ' dragging' : ''}`}
+      aria-labelledby="files-heading"
+      onDragEnter={(e) => { e.preventDefault(); setDragging(true); }}
+      onDragOver={(e) => e.preventDefault()}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(e) => { e.preventDefault(); setDragging(false); const f = e.dataTransfer?.files?.[0]; if (f) onUploadFile(f); }}
+    >
+      <div className="files-column-header">
+        <h2 id="files-heading">Files</h2>
+        <input
+          type="file" id="files-upload-input" accept={ACCEPTED_FILE_TYPES} style={{ display: 'none' }}
+          onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) onUploadFile(f); }}
+        />
+        <label htmlFor="files-upload-input" className="files-upload-pill">
+          <UploadIcon /> Upload
+        </label>
+      </div>
+      <div className="files-search">
+        <span aria-hidden="true">⌕</span>
+        <input
+          type="search" aria-label="Search files" placeholder="Search files"
+          value={query} onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
+      {uploadProgress && <p className="upload-progress files-progress" role="status" aria-live="polite">{uploadProgress}</p>}
+      <div className="files-list">
+        {files.length === 0 ? (
+          <div className="files-empty">
+            <span className="files-empty-icon" aria-hidden="true">▤</span>
+            <p>No files yet</p>
+            <small>Upload a PDF, image or text file to start chatting with it.</small>
+            <label htmlFor="files-upload-input" className="files-upload-pill large"><UploadIcon /> Upload a file</label>
+          </div>
+        ) : visible.length === 0 ? (
+          <p className="files-no-results">No files match “{query}”.</p>
+        ) : visible.map((file) => {
+          const isSelected = selectedFiles.includes(file.id);
+          const canSelect = isSelected || !wouldExceedLimit(file.id);
+          return (
+            <div key={file.id} className={`files-item${isSelected ? ' selected' : ''}`}>
+              <input
+                type="checkbox" aria-label={`Select document ${file.file_name}`}
+                checked={isSelected} disabled={!canSelect} onChange={() => onToggleFile(file.id)}
+              />
+              <button type="button" className="files-item-main" onClick={() => onOpenFile?.(file)} title="Open in viewer">
+                <span className="document-file-icon" aria-hidden="true">▤</span>
+                <span className="files-item-text">
+                  <strong>{file.file_name}</strong>
+                  <small>
+                    {(file.file_size / 1024).toFixed(1)} KB · {fileTokenEstimate(file).toLocaleString()} tokens
+                    {file.page_count ? ` · ${file.page_count} pages` : ''}
+                    {indexedIds.includes(file.id) ? ' · indexed' : ''}
+                    {file.ingestion_status && file.ingestion_status !== 'ready' ? ` · ${file.ingestion_status}` : ''}
+                    {file.index_truncated ? ' · truncated' : ''}
+                  </small>
+                </span>
+              </button>
+              <button type="button" className="files-item-action" aria-label={`Index ${file.file_name} for semantic search`}
+                title={indexedIds.includes(file.id) ? 'Indexed for semantic search' : 'Index for semantic search'}
+                disabled={indexingId === file.id} onClick={() => onIndexFile(file.id)}>
+                {indexingId === file.id ? '…' : indexedIds.includes(file.id) ? '✓' : '⌕'}
+              </button>
+              {file.ingestion_status === 'failed' && file.storage_path && (
+                <button type="button" className="files-item-action" aria-label={`Retry processing ${file.file_name}`} onClick={() => onRetryFile(file)}>↻</button>
+              )}
+              <button type="button" className="files-item-action" aria-label={`Delete document ${file.file_name}`}
+                onClick={() => { if (confirm('Delete this file?')) onDeleteFile(file.id); }}>×</button>
+            </div>
+          );
+        })}
+      </div>
+      <div className="files-storage">
+        <div className="files-storage-row">
+          <span>Storage used</span><span>{storageLabel} · {files.length} {files.length === 1 ? 'file' : 'files'}</span>
+        </div>
+        <div className="files-storage-bar" aria-hidden="true">
+          <span style={{ width: `${Math.min((totalBytes / (1024 * 1024 * 1024)) * 100, 100)}%` }} />
+        </div>
+        <small>{selectedTokens.toLocaleString()} tokens selected for this chat</small>
+      </div>
+    </aside>
+  );
+}
+
 export function DocumentsPanel({
   files,
   selectedFiles,
