@@ -9,7 +9,10 @@
 --   * Export a backup first (free tier has no automatic backups):
 --     Dashboard > Database > Backups, or pg_dump.
 
-create extension if not exists vector;
+-- Supabase installs pgvector in the extensions schema; pin it there so
+-- qualified references below resolve on fresh and existing projects.
+create schema if not exists extensions;
+create extension if not exists vector with schema extensions;
 
 create table if not exists public.document_chunks (
   id uuid primary key default gen_random_uuid(),
@@ -18,7 +21,7 @@ create table if not exists public.document_chunks (
     references public.file_uploads (id) on delete cascade,
   chunk_index integer not null check (chunk_index >= 0),
   content text not null check (char_length(content) <= 4000),
-  embedding vector(768) not null,
+  embedding extensions.vector(768) not null,
   created_at timestamptz not null default now(),
   unique (file_id, chunk_index)
 );
@@ -52,7 +55,7 @@ create index if not exists idx_document_chunks_file_id
 -- unlike IVFFlat which needs rows present before it works well.
 create index if not exists idx_document_chunks_embedding_hnsw
   on public.document_chunks
-  using hnsw (embedding vector_cosine_ops);
+  using hnsw (embedding extensions.vector_cosine_ops);
 
 alter table public.document_chunks enable row level security;
 
@@ -100,11 +103,11 @@ create policy "Users can delete their own document chunks"
 -- the explicit user_id filter is defence in depth and lets Postgres
 -- use the user_id index. similarity is cosine similarity in [-1, 1],
 -- higher is more relevant.
-drop function if exists public.match_document_chunks(vector, integer, uuid[]);
+drop function if exists public.match_document_chunks(extensions.vector, integer, uuid[]);
 drop function if exists
-  public.match_document_chunks(vector, integer, uuid[], double precision);
+  public.match_document_chunks(extensions.vector, integer, uuid[], double precision);
 create function public.match_document_chunks(
-  query_embedding vector(768),
+  query_embedding extensions.vector(768),
   match_count integer default 8,
   filter_file_ids uuid[] default null,
   match_threshold double precision default 0.35
@@ -120,7 +123,7 @@ returns table (
 language sql
 stable
 security invoker
-set search_path = public
+set search_path = public, extensions
 as $$
   select
     chunks.id,
@@ -128,7 +131,7 @@ as $$
     files.file_name,
     chunks.chunk_index,
     chunks.content,
-    1 - (chunks.embedding <=> query_embedding) as similarity
+    1 - (chunks.embedding OPERATOR(extensions.<=>) query_embedding) as similarity
   from public.document_chunks as chunks
   join public.file_uploads as files on files.id = chunks.file_id
   where chunks.user_id = auth.uid()
@@ -137,11 +140,11 @@ as $$
       filter_file_ids is null
       or chunks.file_id = any (filter_file_ids)
     )
-    and 1 - (chunks.embedding <=> query_embedding)
+    and 1 - (chunks.embedding OPERATOR(extensions.<=>) query_embedding)
         >= greatest(-1, least(match_threshold, 1))
-  order by chunks.embedding <=> query_embedding
+  order by chunks.embedding OPERATOR(extensions.<=>) query_embedding
   limit greatest(1, least(match_count, 20));
 $$;
 
-grant execute on function public.match_document_chunks(vector, integer, uuid[], double precision)
+grant execute on function public.match_document_chunks(extensions.vector, integer, uuid[], double precision)
   to authenticated;

@@ -4,7 +4,10 @@
 -- Free-tier safe: small metadata columns, one usage row per AI request.
 -- Export a backup first (the free tier has no automatic backups).
 
-create extension if not exists vector;
+-- Supabase installs pgvector in the extensions schema; pin it there so
+-- qualified references below resolve on fresh and existing projects.
+create schema if not exists extensions;
+create extension if not exists vector with schema extensions;
 
 -- ------------------------------------------------------------------
 -- Columns
@@ -246,11 +249,11 @@ grant execute on function public.replace_chat_messages(uuid, jsonb)
 -- Similarity-thresholded semantic search. Irrelevant chunks are
 -- dropped in Postgres instead of being presented as sources.
 -- ------------------------------------------------------------------
-drop function if exists public.match_document_chunks(vector, integer, uuid[]);
+drop function if exists public.match_document_chunks(extensions.vector, integer, uuid[]);
 drop function if exists
-  public.match_document_chunks(vector, integer, uuid[], double precision);
+  public.match_document_chunks(extensions.vector, integer, uuid[], double precision);
 create function public.match_document_chunks(
-  query_embedding vector(768),
+  query_embedding extensions.vector(768),
   match_count integer default 8,
   filter_file_ids uuid[] default null,
   match_threshold double precision default 0.35
@@ -266,7 +269,7 @@ returns table (
 language sql
 stable
 security invoker
-set search_path = public
+set search_path = public, extensions
 as $$
   select
     chunks.id,
@@ -274,7 +277,7 @@ as $$
     files.file_name,
     chunks.chunk_index,
     chunks.content,
-    1 - (chunks.embedding <=> query_embedding) as similarity
+    1 - (chunks.embedding OPERATOR(extensions.<=>) query_embedding) as similarity
   from public.document_chunks as chunks
   join public.file_uploads as files on files.id = chunks.file_id
   where chunks.user_id = auth.uid()
@@ -283,13 +286,13 @@ as $$
       filter_file_ids is null
       or chunks.file_id = any (filter_file_ids)
     )
-    and 1 - (chunks.embedding <=> query_embedding)
+    and 1 - (chunks.embedding OPERATOR(extensions.<=>) query_embedding)
         >= greatest(-1, least(match_threshold, 1))
-  order by chunks.embedding <=> query_embedding
+  order by chunks.embedding OPERATOR(extensions.<=>) query_embedding
   limit greatest(1, least(match_count, 20));
 $$;
 grant execute on function
-  public.match_document_chunks(vector, integer, uuid[], double precision)
+  public.match_document_chunks(extensions.vector, integer, uuid[], double precision)
   to authenticated;
 
 -- ------------------------------------------------------------------
