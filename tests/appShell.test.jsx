@@ -10,8 +10,8 @@ import {
   FilesColumn,
   HelpPanel,
   NewChatPanel,
-  SettingsPanel,
 } from '../src/components/chat/AppPanels.jsx';
+import SettingsPage from '../src/components/chat/SettingsPage.jsx';
 
 vi.mock('../src/supabaseClient.js', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },
@@ -100,19 +100,22 @@ describe('signed in app shell', () => {
     expect(onOpenChat).toHaveBeenCalled();
   });
 
-  it('puts logout and delete account in Settings and explains use in Help', () => {
+  it('puts sign out and delete account in Settings tabs and explains use in Help', () => {
     const onLogout = vi.fn();
     const { rerender } = render(
-      <SettingsPanel
+      <SettingsPage
         userDisplayName="Dishank Aswal"
-        onLogout={onLogout}
+        username="dishankaswal"
+        onSignOut={onLogout}
+        deleteAccount={vi.fn()}
       />
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Logout' }));
+    expect(screen.getByText('Appearance')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /Account/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(onLogout).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('tab', { name: /Data & privacy/ }));
     expect(screen.getByRole('button', { name: 'Delete account' })).toBeTruthy();
-    expect(screen.queryByText('Appearance')).toBeNull();
-    expect(screen.queryByRole('button', { name: /switch to (light|dark)/i })).toBeNull();
 
     rerender(<HelpPanel onOpenChat={vi.fn()} onOpenDocuments={vi.fn()} />);
     expect(screen.getByRole('heading', { name: 'Help' })).toBeTruthy();
@@ -266,7 +269,8 @@ describe('user display name', () => {
     expect(screen.getByText('Dishank Aswal')).toBeTruthy();
     expect(screen.queryByText(/@example\.com/)).toBeNull();
     expect(document.querySelector('.sidebar-avatar').textContent).toBe('DA');
-    rerender(<SettingsPanel userDisplayName="Dishank Aswal" onLogout={vi.fn()} />);
+    rerender(<SettingsPage userDisplayName="Dishank Aswal" username="dishankaswal" onSignOut={vi.fn()} deleteAccount={vi.fn()} />);
+    fireEvent.click(screen.getByRole('tab', { name: /Account/ }));
     expect(screen.getByText('Dishank Aswal')).toBeTruthy();
     expect(screen.queryByText(/@example\.com/)).toBeNull();
   });

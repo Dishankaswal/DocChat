@@ -4,6 +4,9 @@
 // the same resolution before first paint to prevent flashing.
 export const THEME_STORAGE_KEY = 'docchat-theme';
 export const THEME_PREFERENCES = ['light', 'dark', 'system'];
+// Fired whenever the shared preference or resolved theme changes so
+// the sidebar toggle and Settings appearance cards stay in sync.
+export const THEME_CHANGE_EVENT = 'docchat-theme-change';
 
 export function storedThemePreference(storage = globalThis.localStorage) {
   try {
@@ -30,6 +33,9 @@ export function applyTheme(preference, root = globalThis.document?.documentEleme
     root.dataset.themePreference = preference;
     root.style.colorScheme = resolved;
   }
+  globalThis.dispatchEvent?.(
+    new CustomEvent(THEME_CHANGE_EVENT, { detail: { preference, resolved } })
+  );
   return resolved;
 }
 

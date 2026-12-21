@@ -1,0 +1,653 @@
+/*
+ * Phase 4 Settings page. Loaded after workspace.css so it wins over
+ * legacy app-panel rules; every colour reads the semantic tokens in
+ * design-system.css. Layout aligns with My Documents: flat workspace,
+ * 960px content, no outer card.
+ */
+.proposed-layout .settings-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.proposed-layout .settings-page {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 28px 40px 48px;
+  color: var(--foreground);
+}
+
+.proposed-layout .settings-title {
+  margin: 0;
+  font-size: 29px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--foreground);
+}
+
+.proposed-layout .settings-subtitle {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+/* Tabs */
+.proposed-layout .settings-tabs {
+  display: flex;
+  gap: 24px;
+  margin-top: 24px;
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.proposed-layout .settings-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.proposed-layout .settings-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 2px 10px;
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  font-weight: 400;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 150ms ease, border-color 150ms ease;
+}
+
+.proposed-layout .settings-tab:hover {
+  color: var(--foreground);
+}
+
+.proposed-layout .settings-tab.active {
+  color: var(--accent-text);
+  border-bottom-color: var(--primary);
+  font-weight: 500;
+}
+
+.proposed-layout .settings-tabpanel {
+  padding-top: 28px;
+}
+
+.proposed-layout .settings-icon {
+  display: inline-flex;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.proposed-layout .settings-icon svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+}
+
+.proposed-layout .settings-section-heading {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.proposed-layout .settings-section-desc {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.proposed-layout .settings-subsection-heading {
+  margin: 32px 0 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.proposed-layout .settings-separator {
+  height: 1px;
+  margin: 24px 0;
+  background: var(--border);
+  border: 0;
+}
+
+.proposed-layout .settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.proposed-layout .settings-row-label {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.proposed-layout .settings-row-desc {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.proposed-layout .settings-row-value {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+/* Appearance cards */
+.proposed-layout .settings-appearance-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 240px));
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.proposed-layout .settings-appearance-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card-surface);
+  color: var(--foreground);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.proposed-layout .settings-appearance-card:hover {
+  border-color: var(--muted-foreground);
+}
+
+.proposed-layout .settings-appearance-card.selected {
+  border: 2px solid var(--primary);
+  padding: 4px;
+}
+
+.proposed-layout .settings-appearance-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 4px 4px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.proposed-layout .settings-appearance-check {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  color: var(--primary);
+}
+
+.proposed-layout .settings-appearance-check svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+}
+
+/* Miniature workspace previews. Fixed preview colours represent the
+   theme being previewed, not the current theme. */
+.proposed-layout .settings-preview {
+  display: block;
+  aspect-ratio: 1.5 / 1;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.proposed-layout .settings-preview-system {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.proposed-layout .settings-preview-pane {
+  display: flex;
+  height: 100%;
+  min-width: 0;
+}
+
+.proposed-layout .preview-light {
+  background: #FFFFFF;
+  color: #18181B;
+}
+
+.proposed-layout .preview-dark {
+  background: #0D0D0D;
+  color: #EEEEEE;
+}
+
+.proposed-layout .settings-preview-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: 30%;
+  padding: 8px 7px;
+}
+
+.proposed-layout .preview-light .settings-preview-sidebar {
+  background: #F7F7F8;
+  border-right: 1px solid #E4E4E7;
+}
+
+.proposed-layout .preview-dark .settings-preview-sidebar {
+  background: #151515;
+  border-right: 1px solid #333333;
+}
+
+.proposed-layout .settings-preview-logo {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: #2563EB;
+}
+
+.proposed-layout .settings-preview-line {
+  height: 4px;
+  width: 70%;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.35;
+}
+
+.proposed-layout .settings-preview-line.wide {
+  width: 92%;
+  opacity: 0.55;
+}
+
+.proposed-layout .settings-preview-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 9px 8px;
+  min-width: 0;
+}
+
+.proposed-layout .settings-preview-message {
+  height: 5px;
+  width: 82%;
+  border-radius: 3px;
+  background: currentColor;
+  opacity: 0.4;
+}
+
+.proposed-layout .settings-preview-message.short {
+  width: 55%;
+}
+
+.proposed-layout .settings-preview-composer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-top: auto;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+}
+
+.proposed-layout .preview-light .settings-preview-composer {
+  background: #F7F7F8;
+  border: 1px solid #E4E4E7;
+}
+
+.proposed-layout .preview-dark .settings-preview-composer {
+  background: #1C1C1C;
+  border: 1px solid #333333;
+}
+
+.proposed-layout .settings-preview-send {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #2563EB;
+}
+
+/* Cards and account */
+.proposed-layout .settings-card {
+  margin-top: 20px;
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card-surface);
+  color: var(--foreground);
+}
+
+.proposed-layout .settings-identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.proposed-layout .settings-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: var(--avatar);
+  color: var(--foreground);
+  font-size: 15px;
+  font-weight: 600;
+  object-fit: cover;
+}
+
+.proposed-layout .settings-identity-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.proposed-layout .settings-identity-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+}
+
+.proposed-layout .settings-identity-sub {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.proposed-layout .settings-card .settings-separator {
+  margin: 16px 0;
+}
+
+.proposed-layout .settings-fields {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+.proposed-layout .settings-field {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 14px;
+}
+
+.proposed-layout .settings-field dt {
+  color: var(--text-secondary);
+}
+
+.proposed-layout .settings-field dd {
+  margin: 0;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+/* Buttons */
+.proposed-layout .settings-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 37px;
+  padding: 0 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.proposed-layout .settings-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.proposed-layout .settings-btn-outline {
+  border: 1px solid var(--border);
+  background: var(--card-surface);
+  color: var(--foreground);
+}
+
+.proposed-layout .settings-btn-outline:hover:not(:disabled) {
+  background: var(--sidebar-hover);
+}
+
+.proposed-layout .settings-btn-destructive-outline {
+  border: 1px solid var(--destructive-border);
+  background: var(--card-surface);
+  color: var(--destructive);
+}
+
+.proposed-layout .settings-btn-destructive-outline:hover:not(:disabled) {
+  background: var(--sidebar-hover);
+}
+
+.proposed-layout .settings-btn-destructive-solid {
+  border: 1px solid var(--destructive-solid);
+  background: var(--destructive-solid);
+  color: #FFFFFF;
+}
+
+.proposed-layout .settings-btn-destructive-solid:hover:not(:disabled) {
+  background: var(--destructive-solid-hover);
+  border-color: var(--destructive-solid-hover);
+}
+
+.proposed-layout .settings-error {
+  margin: 14px 0 0;
+  font-size: 13px;
+  color: var(--destructive);
+}
+
+.proposed-layout .settings-spinner {
+  animation: settings-spin 0.9s linear infinite;
+}
+
+@keyframes settings-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Danger zone */
+.proposed-layout .settings-danger-zone {
+  border-color: var(--destructive-border);
+}
+
+.proposed-layout .settings-danger-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--destructive);
+}
+
+.proposed-layout .settings-danger-zone .settings-separator {
+  margin: 14px 0 16px;
+}
+
+/* Delete dialog */
+.proposed-layout .settings-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.proposed-layout .settings-dialog {
+  width: min(440px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--dialog-surface);
+  color: var(--foreground);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.25);
+}
+
+.proposed-layout .settings-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.proposed-layout .settings-dialog-header h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.proposed-layout .settings-dialog-close {
+  display: inline-flex;
+  padding: 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--icon);
+  cursor: pointer;
+}
+
+.proposed-layout .settings-dialog-close:hover:not(:disabled) {
+  background: var(--sidebar-hover);
+  color: var(--foreground);
+}
+
+.proposed-layout .settings-dialog-desc {
+  margin: 10px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.proposed-layout .settings-dialog-label {
+  display: block;
+  margin: 18px 0 7px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.proposed-layout .settings-input {
+  width: 100%;
+  height: 39px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 14px;
+}
+
+.proposed-layout .settings-input::placeholder {
+  color: var(--muted-foreground);
+}
+
+.proposed-layout .settings-dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+/* Theme colour transitions, restrained and reduced-motion aware. */
+.proposed-layout .settings-page,
+.proposed-layout .settings-card,
+.proposed-layout .settings-dialog {
+  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+}
+
+@media (max-width: 860px) {
+  .proposed-layout .settings-page {
+    padding: 24px 24px 40px;
+  }
+
+  .proposed-layout .settings-appearance-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .proposed-layout .settings-page {
+    padding: 20px 16px 36px;
+  }
+
+  .proposed-layout .settings-title {
+    font-size: 26px;
+  }
+
+  .proposed-layout .settings-tabs {
+    gap: 18px;
+  }
+
+  .proposed-layout .settings-appearance-cards {
+    grid-template-columns: 1fr;
+  }
+
+  .proposed-layout .settings-appearance-card {
+    max-width: 320px;
+  }
+
+  .proposed-layout .settings-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .proposed-layout .settings-row .settings-btn {
+    align-self: flex-start;
+    min-height: 40px;
+  }
+
+  .proposed-layout .settings-field {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .proposed-layout .settings-field dd {
+    text-align: left;
+  }
+
+  .proposed-layout .settings-dialog {
+    padding: 20px;
+  }
+
+  .proposed-layout .settings-dialog-footer {
+    flex-direction: column-reverse;
+  }
+
+  .proposed-layout .settings-dialog-footer .settings-btn {
+    width: 100%;
+    min-height: 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .proposed-layout .settings-page,
+  .proposed-layout .settings-card,
+  .proposed-layout .settings-dialog,
+  .proposed-layout .settings-tab,
+  .proposed-layout .settings-btn,
+  .proposed-layout .settings-appearance-card {
+    transition: none;
+  }
+
+  .proposed-layout .settings-spinner {
+    animation: none;
+  }
+}
