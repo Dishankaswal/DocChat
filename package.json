@@ -2,7 +2,7 @@
   "name": "docchat",
   "version": "1.0.0",
   "private": true,
-  "description": "AI-powered document assistant: upload PDFs, images and text files and chat with them using Supabase Auth/Postgres and Google Gemini via Netlify Functions.",
+  "description": "AI document assistant with cited answers: upload PDFs, images and text files and chat with them using Gemini embeddings, Supabase pgvector semantic search and Netlify Functions.",
   "type": "module",
   "homepage": "https://my-docchat.netlify.app/",
   "repository": {
@@ -19,7 +19,11 @@
     "gemini",
     "netlify",
     "document-chat",
-    "ai"
+    "ai",
+    "rag",
+    "pgvector",
+    "semantic-search",
+    "citations"
   ],
   "author": "Dishank Aswal",
   "license": "ISC",
