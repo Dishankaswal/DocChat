@@ -53,3 +53,15 @@ describe('chat layout legacy CSS regressions', () => {
     );
   });
 });
+
+describe('AnythingLLM-inspired workspace layout', () => {
+  it('uses inset zinc panels, workspace row and 750px composer', () => {
+    expect(css).toContain('.fullscreen-chat.anything-layout { background: #09090b;');
+    expect(css).toContain('.anything-layout .sidebar-panel {');
+    expect(css).toContain('border-radius: 16px;');
+    expect(css).toContain('.anything-layout .workspace-row {');
+    expect(css).toContain('.anything-layout .chat-main-area {');
+    expect(css).toMatch(/\.fullscreen-chat\.anything-layout \.chat-input-area \.input-wrapper,[^}]*width: min\(750px, 100%\);/s);
+    expect(css).toContain('background: #27272a; border-radius: 20px 20px 0 20px;');
+  });
+});
