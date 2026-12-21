@@ -138,8 +138,31 @@ export function tokenize(text) {
  * with a bonus for exact phrase matches, then returns the best chunks
  * in score order. Ties keep document order for stable citations.
  */
+// Small synonym expansion so paraphrased questions ("can I keep a
+// dog?", "how big is the deposit?") still rank the right section in
+// the local fallback. Semantic search handles this natively.
+const SYNONYMS = {
+  dog: ['pets'], apartment: ['property'], dogs: ['pets'], cat: ['pets'], cats: ['pets'],
+  deposit: ['bond', 'held'], holiday: ['leave'], vacation: ['leave'],
+  sick: ['personal'], doctor: ['medical'],
+  salary: ['pay'], wage: ['pay'], wages: ['pay'],
+  quit: ['notice', 'resign'], resign: ['notice'],
+  broken: ['repairs', 'maintenance'], leak: ['repairs', 'maintenance'],
+  wifi: ['internet'], parking: ['car'],
+  cost: ['rent', 'price', 'costs'], renting: ['rent'], weekly: ['week'],
+  duration: ['term', 'months'], backups: ['backed', 'backup'], backup: ['backed'], kept: ['retained'], agreement: ['lease', 'term'],
+};
+
+export function expandQueryTerms(query) {
+  const terms = new Set(tokenize(query));
+  for (const term of [...terms]) {
+    for (const synonym of SYNONYMS[term] || []) terms.add(synonym);
+  }
+  return [...terms];
+}
+
 export function rankChunks(query, chunks, limit = MAX_RETRIEVED_CHUNKS) {
-  const terms = [...new Set(tokenize(query))];
+  const terms = expandQueryTerms(query);
   const phrase = (query || '').trim().toLowerCase();
 
   return chunks
@@ -147,19 +170,24 @@ export function rankChunks(query, chunks, limit = MAX_RETRIEVED_CHUNKS) {
       const content = chunk.content || '';
       const lower = content.toLowerCase();
       let score = 0;
+      let matchedTerms = 0;
       for (const term of terms) {
         const occurrences = lower.split(term).length - 1;
+        if (occurrences > 0) matchedTerms += 1;
         score += Math.min(occurrences, 5);
       }
       if (phrase.length > 8 && lower.includes(phrase)) score += 10;
-      return { ...chunk, score, position };
+      return { ...chunk, score, matchedTerms, position };
     })
-    .filter((chunk) => chunk.score > 0)
+    // A single shared word in a longer question is not evidence:
+    // require two distinct term matches so off-topic questions
+    // retrieve nothing instead of a spurious source.
+    .filter((chunk) => chunk.score > 0 && (terms.length <= 2 || chunk.matchedTerms >= 2))
     .sort((a, b) => b.score - a.score || a.position - b.position)
     .slice(0, limit)
     .map((chunk) => {
-      const { position, ...rest } = chunk;
-      void position;
+      const { position, matchedTerms, ...rest } = chunk;
+      void position; void matchedTerms;
       return rest;
     });
 }
@@ -169,9 +197,9 @@ export function rankChunks(query, chunks, limit = MAX_RETRIEVED_CHUNKS) {
  * and rank them lexically. This gives cited answers immediately, even
  * before pgvector is enabled, at zero extra cost.
  */
-export function retrieveLocally(query, documents, limit = MAX_RETRIEVED_CHUNKS) {
+export function retrieveLocally(query, documents, limit = MAX_RETRIEVED_CHUNKS, chunkOptions) {
   const allChunks = documents.flatMap((document) =>
-    chunkText(document.extracted_info).map((chunk) => ({
+    chunkText(document.extracted_info, chunkOptions).map((chunk) => ({
       documentId: document.id,
       fileName: document.file_name,
       chunkIndex: chunk.index,
@@ -273,4 +301,21 @@ export function extractCitationNumbers(answer) {
     if (!numbers.includes(number)) numbers.push(number);
   }
   return numbers;
+}
+
+/**
+ * Validate an answer's citation markers against the retrieved set.
+ * Returns which cited numbers exist, which were invented, and
+ * whether every retrieved source was actually cited.
+ */
+export function validateAnswerCitations(answer, citations) {
+  const valid = new Set((citations || []).map((c) => c.citation));
+  const cited = extractCitationNumbers(answer);
+  const invalid = cited.filter((n) => !valid.has(n));
+  return {
+    cited,
+    invalid,
+    uncited: [...valid].filter((n) => !cited.includes(n)),
+    ok: invalid.length === 0,
+  };
 }

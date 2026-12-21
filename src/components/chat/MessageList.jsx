@@ -1,0 +1,109 @@
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import { safeMarkdownComponents } from '../../utils/safeMarkdown.jsx';
+import {
+  extractCitationNumbers,
+  formatCitationSource,
+} from '../../../shared/rag.mjs';
+
+export const SAMPLE_PROMPTS = [
+  'Summarise the key points of my documents',
+  'What dates or deadlines are mentioned?',
+  'List the main names, amounts and obligations',
+  'What should I pay attention to or follow up on?',
+];
+
+function MessageList({
+  messages,
+  files,
+  selectedFiles,
+  loading,
+  copiedIndex,
+  messagesEndRef,
+  onSendPrompt,
+  onCopy,
+  onRegenerate,
+}) {
+  if (messages.length === 0) {
+    return (
+      <div className="chat-empty-state">
+        <h1>Ready when you are.</h1>
+        <p className="empty-hint">
+          {files.length === 0
+            ? 'Upload a PDF, image or text file from the sidebar to get started.'
+            : selectedFiles.length === 0
+              ? 'Select documents from the sidebar, then ask a question. Answers cite the exact sections they came from.'
+              : 'Ask anything about your selected documents. Answers cite the exact sections they came from.'}
+        </p>
+        <div className="sample-prompts">
+          {SAMPLE_PROMPTS.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              className="sample-prompt-btn"
+              onClick={() => onSendPrompt(prompt)}
+              disabled={loading}
+            >
+              {prompt}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="messages-list">
+      {messages.map((msg, idx) => (
+        <div key={idx} className={`chat-message ${msg.role}`}>
+          <div className="message-avatar">{msg.role === 'user' ? '👤' : '🤖'}</div>
+          <div className="message-text">
+            {msg.role === 'assistant' ? (
+              <ReactMarkdown remarkPlugins={[remarkGfm]} components={safeMarkdownComponents}>
+                {msg.content}
+              </ReactMarkdown>
+            ) : (
+              msg.content
+            )}
+            {msg.role === 'assistant' && msg.citations?.length > 0 && (
+              <div className="citation-list" aria-label="Sources">
+                {msg.citations
+                  .filter(
+                    (chunk) =>
+                      extractCitationNumbers(msg.content).includes(chunk.citation) ||
+                      !msg.content
+                  )
+                  .map((chunk) => (
+                    <details key={chunk.citation} className="citation-item">
+                      <summary>{formatCitationSource(chunk)}</summary>
+                      <p>{chunk.content || 'This source was removed when its document was deleted.'}</p>
+                      {typeof chunk.similarity === 'number' && (
+                        <p className="citation-score">
+                          Relevance {(chunk.similarity * 100).toFixed(0)}%
+                        </p>
+                      )}
+                    </details>
+                  ))}
+              </div>
+            )}
+            {msg.role === 'assistant' && msg.content && (
+              <div className="message-actions">
+                <button type="button" onClick={() => onCopy(msg.content, idx)}>
+                  {copiedIndex === idx ? 'Copied ✓' : 'Copy'}
+                </button>
+                {idx === messages.length - 1 && (
+                  <button type="button" onClick={onRegenerate} disabled={loading}>
+                    Regenerate
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      ))}
+      <div ref={messagesEndRef} />
+    </div>
+  );
+}
+
+export default MessageList;

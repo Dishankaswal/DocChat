@@ -4,12 +4,18 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 
 const signInWithPassword = vi.fn();
 const signUp = vi.fn();
+const resetPasswordForEmail = vi.fn();
+const resend = vi.fn();
+const updateUser = vi.fn();
 
 vi.mock('../src/supabaseClient.js', () => ({
   default: {
     auth: {
       signInWithPassword: (...args) => signInWithPassword(...args),
       signUp: (...args) => signUp(...args),
+      resetPasswordForEmail: (...args) => resetPasswordForEmail(...args),
+      resend: (...args) => resend(...args),
+      updateUser: (...args) => updateUser(...args),
     },
   },
 }));
@@ -19,6 +25,9 @@ import Auth, { validateAuthForm } from '../src/components/Auth.jsx';
 beforeEach(() => {
   signInWithPassword.mockReset().mockResolvedValue({ error: null });
   signUp.mockReset().mockResolvedValue({ error: null });
+  resetPasswordForEmail.mockReset().mockResolvedValue({ error: null });
+  resend.mockReset().mockResolvedValue({ error: null });
+  updateUser.mockReset().mockResolvedValue({ error: null });
 });
 
 afterEach(() => {
@@ -114,6 +123,7 @@ describe('auth screen', () => {
       email: 'jane@example.com',
       password: 'password123',
       options: {
+        emailRedirectTo: window.location.origin,
         data: {
           first_name: 'Jane',
           last_name: 'Smith',
@@ -144,5 +154,47 @@ describe('auth screen', () => {
     expect(password.type).toBe('text');
     fireEvent.click(screen.getByRole('button', { name: 'Hide password' }));
     expect(password.type).toBe('password');
+  });
+});
+
+describe('password reset and resend verification', () => {
+  it('forgot password sends a reset link for the entered email', async () => {
+    render(<Auth />);
+    fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }));
+    expect(screen.getByRole('heading', { name: 'Reset Password' })).toBeTruthy();
+    expect(screen.queryByLabelText('Password')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Email Address'), {
+      target: { value: 'jane@example.com' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send Reset Link' }));
+    await waitFor(() => expect(resetPasswordForEmail).toHaveBeenCalledOnce());
+    expect(resetPasswordForEmail).toHaveBeenCalledWith('jane@example.com', {
+      redirectTo: window.location.origin,
+    });
+    expect(await screen.findByText(/password reset link is on its way/)).toBeTruthy();
+  });
+
+  it('resend verification requires an email, then cools down', async () => {
+    render(<Auth />);
+    fireEvent.click(screen.getByRole('button', { name: 'Resend verification email' }));
+    expect(await screen.findByText('Enter your email address first.')).toBeTruthy();
+    expect(resend).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText('Email Address'), {
+      target: { value: 'jane@example.com' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Resend verification email' }));
+    await waitFor(() => expect(resend).toHaveBeenCalledOnce());
+    expect(resend).toHaveBeenCalledWith({
+      type: 'signup',
+      email: 'jane@example.com',
+      options: { emailRedirectTo: window.location.origin },
+    });
+    expect(await screen.findByText(/Verification email resent/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Resend verification \(60s\)/ })).toBeTruthy();
+  });
+
+  it('shows the privacy notice on the sign-in screen', () => {
+    render(<Auth />);
+    expect(screen.getByText(/Privacy & how your documents/)).toBeTruthy();
   });
 });

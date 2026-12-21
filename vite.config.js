@@ -19,5 +19,13 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.{js,jsx}'],
+    coverage: {
+      provider: 'v8',
+      // Gate the server + shared retrieval code, where a regression
+      // is a security/correctness issue, not just a UI glitch.
+      include: ['netlify/functions/**/*.mjs', 'shared/**/*.mjs'],
+      reporter: ['text', 'json-summary'],
+      thresholds: { lines: 80, functions: 85, branches: 65, statements: 80 },
+    },
   },
 });

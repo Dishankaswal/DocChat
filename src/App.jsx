@@ -1,6 +1,7 @@
 import { Suspense, lazy, useState, useEffect } from 'react';
 import supabase from './supabaseClient';
 import Auth from './components/Auth';
+import PasswordRecovery from './components/PasswordRecovery';
 import ErrorBoundary from './components/ErrorBoundary';
 // Lazy-load the chat UI (incl. Markdown rendering) so the sign-in screen
 // stays small on slow connections and free-tier bandwidth.
@@ -13,6 +14,11 @@ function App() {
   const [demo, setDemo] = useState(
     () => new URLSearchParams(window.location.search).has('demo')
   );
+  const [recovering, setRecovering] = useState(
+    () =>
+      window.location.hash.includes('type=recovery') ||
+      new URLSearchParams(window.location.search).get('type') === 'recovery'
+  );
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -22,8 +28,9 @@ function App() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       setSession(session);
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true);
     });
 
     return () => subscription.unsubscribe();
@@ -43,7 +50,16 @@ function App() {
 
   return (
     <ErrorBoundary>
-      {demo ? (
+      {recovering ? (
+        <div className="auth-container">
+          <PasswordRecovery
+            onDone={() => {
+              setRecovering(false);
+              window.history.replaceState(null, '', window.location.pathname);
+            }}
+          />
+        </div>
+      ) : demo ? (
         <Suspense fallback={<div className="loading-screen"><h1>Loading...</h1></div>}>
           <DemoMode onExit={() => setDemo(false)} />
         </Suspense>

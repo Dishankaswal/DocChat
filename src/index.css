@@ -2002,3 +2002,17 @@ html[data-theme='light'] .demo-mode .demo-composer input { background: transpare
   .demo-doc-preview { max-height: 150px; }
   .demo-bubble { max-width: 88%; }
 }
+
+/* Privacy notice + auth secondary actions (Phase B) */
+.privacy-notice { font-size: 0.82rem; text-align: left; }
+.privacy-notice summary { cursor: pointer; opacity: 0.85; }
+.privacy-notice-body p { margin-top: 0.5rem; line-height: 1.45; opacity: 0.9; }
+.privacy-notice-auth { margin-top: 1rem; }
+.privacy-notice-sidebar { margin-bottom: 0.75rem; }
+.auth-secondary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  justify-content: center;
+  margin-bottom: 0.75rem;
+}
