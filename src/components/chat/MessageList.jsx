@@ -56,8 +56,15 @@ function MessageList({
     <div className="messages-list">
       {messages.map((msg, idx) => (
         <div key={idx} className={`chat-message ${msg.role}`}>
-          <div className="message-avatar">{msg.role === 'user' ? '👤' : '🤖'}</div>
+          <div className={`message-avatar ${msg.role}`} aria-hidden="true">
+            {msg.role === 'user' ? (
+              <svg viewBox="0 0 24 24"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4 0-7 2-7 4.5V21h14v-2.5C19 16 16 14 12 14z" /></svg>
+            ) : (
+              <svg viewBox="0 0 24 24"><path d="M7 3h7l5 5v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm6 1.5V9h4.5zM9.5 13.5h5v2h-5zm0 4h5v2h-5z" /></svg>
+            )}
+          </div>
           <div className="message-text">
+            <div className="message-author">{msg.role === 'user' ? 'You' : 'DocChat'}</div>
             {msg.role === 'assistant' ? (
               <ReactMarkdown remarkPlugins={[remarkGfm]} components={safeMarkdownComponents}>
                 {msg.content}

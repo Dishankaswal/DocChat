@@ -404,6 +404,8 @@ A short plain-English overview of this is shown in the app
 
 Built with React, Supabase, Google Gemini AI, and Netlify.
 
+Sidebar coast photo: "Ocean waves drone view of Palm Coast beach", CC0 via Wikimedia Commons, cropped, resized and converted to WebP for the app bundle.
+
 Sign-in ocean photo: "Ocean view towards the pale yellow horizon" by Colin Maynard, CC0 via Wikimedia Commons, resized and converted to WebP for the app bundle.
 
 **DocChat — Turn documents into conversations.**
