@@ -49,6 +49,8 @@
   --citation-bg: #E8F0FE;
   --citation-accent: #2563EB;
   --link: #2563EB;
+  --tooltip-background: #18181B;
+  --tooltip-foreground: #FFFFFF;
   --code-background: #F7F7F8;
   --code-keyword: #6D28D9;
   --code-string: #15803D;
@@ -84,6 +86,8 @@
   --citation-bg: #1D293B;
   --citation-accent: #93C5FD;
   --link: #93C5FD;
+  --tooltip-background: #EEEEEE;
+  --tooltip-foreground: #18181B;
   --code-background: #1C1C1C;
   --code-keyword: #C4B5FD;
   --code-string: #86EFAC;

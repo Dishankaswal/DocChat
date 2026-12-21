@@ -1,7 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { docChatRepository } from '../../data/docchatRepository';
 
 const ZOOMS = [50, 75, 100, 125, 150, 200];
+
+
+const excerptIconProps = {
+  viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75,
+  strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
+};
+const ExcerptCopyIcon = () => (
+  <svg {...excerptIconProps} data-icon="copy">
+    <rect x="9" y="9" width="13" height="13" rx="2" />
+    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+  </svg>
+);
+const ExcerptCheckIcon = () => (
+  <svg {...excerptIconProps} data-icon="check"><path d="M20 6 9 17l-5-5" /></svg>
+);
 
 function DocumentViewer({ file, citation, onClose }) {
   const totalPages = file?.page_count || null;
@@ -10,6 +25,13 @@ function DocumentViewer({ file, citation, onClose }) {
   const [zoom, setZoom] = useState(100);
   const [signedUrl, setSignedUrl] = useState(null);
   const [status, setStatus] = useState(file?.storage_path ? 'loading' : 'unavailable');
+  const [excerptCopy, setExcerptCopy] = useState({ content: null, state: 'idle' });
+  const excerptCopyState =
+    excerptCopy.content === citation?.content ? excerptCopy.state : 'idle';
+  const setExcerptCopyState = (state) =>
+    setExcerptCopy({ content: citation?.content, state });
+  const excerptCopyTimerRef = useRef(null);
+  useEffect(() => () => clearTimeout(excerptCopyTimerRef.current), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -80,7 +102,28 @@ function DocumentViewer({ file, citation, onClose }) {
 
       {excerpt && (
         <div className="document-viewer-excerpt">
-          <strong>Cited excerpt{citation?.pageNumber || citation?.page_number ? ` · page ${citedPage}` : section !== null && section !== undefined ? ` · section ${section + 1}` : ''}</strong>
+          <div className="document-viewer-excerpt-head">
+            <strong>Cited excerpt{citation?.pageNumber || citation?.page_number ? ` · page ${citedPage}` : section !== null && section !== undefined ? ` · section ${section + 1}` : ''}</strong>
+            <button
+              type="button"
+              className={`excerpt-copy-btn copy-feedback-btn${excerptCopyState === 'copied' ? ' copied' : ''}`}
+              aria-label={excerptCopyState === 'copied' ? 'Excerpt copied' : 'Copy cited excerpt'}
+              title={excerptCopyState === 'idle' ? 'Copy excerpt' : undefined}
+              data-tooltip={excerptCopyState === 'copied' ? 'Copied' : excerptCopyState === 'failed' ? 'Could not copy' : undefined}
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(excerpt);
+                  setExcerptCopyState('copied');
+                } catch {
+                  setExcerptCopyState('failed');
+                }
+                clearTimeout(excerptCopyTimerRef.current);
+                excerptCopyTimerRef.current = setTimeout(() => setExcerptCopyState('idle'), 2000);
+              }}
+            >
+              {excerptCopyState === 'copied' ? <ExcerptCheckIcon /> : <ExcerptCopyIcon />}
+            </button>
+          </div>
           <mark>{excerpt}</mark>
         </div>
       )}

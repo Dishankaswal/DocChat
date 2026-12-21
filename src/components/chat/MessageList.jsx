@@ -92,6 +92,17 @@ const MessageItem = memo(function MessageItem({
       ),
     [msg.citations]
   );
+  const [localCopied, setLocalCopied] = useState(false);
+  const copyTimerRef = useRef(null);
+  useEffect(() => () => clearTimeout(copyTimerRef.current), []);
+  const isCopied = copied || localCopied;
+  const handleCopy = async () => {
+    const result = await onCopy(content, msg.id);
+    if (result === false) return;
+    setLocalCopied(true);
+    clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setLocalCopied(false), 2000);
+  };
   const pending = msg.role === 'assistant' && generating && !content;
   const showActions = msg.role === 'assistant' && Boolean(content);
   const actionsReserved = msg.role === 'assistant' && (showActions || generating);
@@ -182,12 +193,13 @@ const MessageItem = memo(function MessageItem({
               <>
                 <button
                   type="button"
-                  className={copied ? 'copied' : undefined}
-                  aria-label={copied ? 'Copied' : 'Copy answer'}
-                  title={copied ? 'Copied' : 'Copy'}
-                  onClick={() => onCopy(content, msg.id)}
+                  className={isCopied ? 'copied copy-feedback-btn' : 'copy-feedback-btn'}
+                  aria-label={isCopied ? 'Copied' : 'Copy answer'}
+                  title={isCopied ? undefined : 'Copy'}
+                  data-tooltip={isCopied ? 'Copied' : undefined}
+                  onClick={handleCopy}
                 >
-                  {copied ? <CheckIcon /> : <CopyIcon />}
+                  {isCopied ? <CheckIcon /> : <CopyIcon />}
                 </button>
                 {isLatest && (
                   <button
