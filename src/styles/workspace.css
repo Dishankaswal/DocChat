@@ -1294,3 +1294,82 @@
     animation: none;
   }
 }
+
+/* Phase 3: unified document selector (chips, count, popover). */
+.proposed-layout .sources-count.active { background: var(--primary); color: var(--primary-foreground); }
+.proposed-layout .composer-chevron { display: grid; place-items: center; }
+.proposed-layout .composer-chevron svg { width: 14px; height: 14px; flex-basis: 14px; }
+.proposed-layout .selected-doc-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 2px 8px; }
+.proposed-layout .selected-doc-chip {
+  height: 30px; max-width: 240px; padding: 0 6px 0 8px;
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid var(--border); border-radius: 7px;
+  background: var(--sidebar-accent); color: var(--foreground);
+  font-size: 12px; font-family: inherit;
+}
+.proposed-layout .selected-doc-chip .doc-file-icon { width: 20px; height: 20px; flex: 0 0 20px; border-radius: 5px; }
+.proposed-layout .selected-doc-chip .doc-file-icon svg { width: 13px; height: 13px; }
+.proposed-layout .selected-doc-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proposed-layout .selected-doc-chip button {
+  width: 20px; height: 20px; padding: 0; display: grid; place-items: center;
+  border: 0; border-radius: 5px; background: transparent; color: var(--icon); cursor: pointer;
+}
+.proposed-layout .selected-doc-chip button:hover { background: var(--sidebar-hover); color: var(--foreground); }
+.proposed-layout .selected-doc-chip button svg { width: 13px; height: 13px; }
+.proposed-layout button.selected-doc-chip.more { cursor: pointer; color: var(--text-secondary); }
+.proposed-layout .document-selector {
+  left: 8px; width: min(420px, calc(100vw - 32px));
+  max-height: min(520px, calc(100dvh - 140px)); padding: 14px;
+  border-radius: 12px;
+}
+.proposed-layout .document-selector .sources-popover-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px;
+}
+.proposed-layout .document-selector .sources-popover-head strong { display: block; font-size: 15px; font-weight: 600; }
+.proposed-layout .document-selector .sources-popover-head small { display: block; margin-top: 2px; color: var(--muted-foreground); font-size: 12px; }
+.proposed-layout .document-selector .sources-popover-head button {
+  border: 0; background: transparent; cursor: pointer; font: inherit; font-size: 13px; white-space: nowrap;
+}
+.proposed-layout .document-selector .sources-search { flex: none; }
+.proposed-layout .document-selector .sources-search:focus-within { outline: 2px solid var(--primary); outline-offset: 1px; }
+.proposed-layout .document-selector .sources-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; }
+.proposed-layout .document-selector .sources-search svg { width: 16px; height: 16px; }
+.proposed-layout .document-selector .sources-search button {
+  width: 24px; height: 24px; padding: 0; display: grid; place-items: center;
+  border: 0; border-radius: 6px; background: transparent; color: var(--icon); cursor: pointer;
+}
+.proposed-layout .sources-select-all, .proposed-layout .sources-footer {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px 2px; color: var(--text-secondary); font-size: 13px;
+}
+.proposed-layout .sources-select-all label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.proposed-layout .sources-select-all input, .proposed-layout .document-selector .sources-item input { accent-color: var(--primary); }
+.proposed-layout .document-selector .sources-list {
+  max-height: 300px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px;
+  border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 6px 0;
+}
+.proposed-layout .document-selector .sources-item {
+  min-height: 52px; padding: 6px 8px; display: flex; align-items: center; gap: 10px;
+  border-radius: 8px; cursor: pointer;
+}
+.proposed-layout .document-selector .sources-item .doc-file-icon { width: 32px; height: 32px; flex: 0 0 32px; }
+.proposed-layout .sources-item-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.proposed-layout .document-selector .sources-item-name { font-size: 14px; font-weight: 500; color: var(--foreground); }
+.proposed-layout .sources-item-text small { display: inline-flex; align-items: center; gap: 4px; color: var(--muted-foreground); font-size: 12px; }
+.proposed-layout .sources-item-text .doc-status { display: inline-flex; align-items: center; gap: 4px; }
+.proposed-layout .sources-item-text .doc-status svg { width: 13px; height: 13px; }
+.proposed-layout .sources-footer button, .proposed-layout .sources-empty button {
+  border: 0; background: transparent; color: var(--primary); font: inherit; font-size: 13px; cursor: pointer;
+}
+.proposed-layout .sources-footer button:disabled { color: var(--muted-foreground); cursor: not-allowed; }
+.proposed-layout .sources-skeleton { height: 52px; border-radius: 8px; background: var(--sidebar-hover); }
+.proposed-layout .document-selector .sources-empty { padding: 16px 8px; text-align: center; }
+.proposed-layout .document-selector .sources-empty p { margin: 0 0 6px; }
+.proposed-layout .document-selector .sources-upload { display: inline-block; margin-top: 8px; padding: 7px 12px; cursor: pointer; }
+@media (max-width: 640px) {
+  .proposed-layout .document-selector { left: 0; right: 0; width: 100%; max-height: min(70dvh, 520px); }
+  .proposed-layout .selected-doc-chip { max-width: 170px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .proposed-layout .document-selector .spin { animation: none; }
+}

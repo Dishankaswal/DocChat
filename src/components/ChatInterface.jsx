@@ -13,7 +13,6 @@ import { appViewPath, chatPath } from '../utils/navigation';
 function ChatInterface({ userId, onLogout, userDisplayName, onReady, route, onNavigate }) {
   const chat = useDocChat(userId);
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth > 768);
-  const [knowledgeOpenSignal, setKnowledgeOpenSignal] = useState(0);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const [renamingHeader, setRenamingHeader] = useState(false);
   const [headerRenameValue, setHeaderRenameValue] = useState('');
@@ -71,14 +70,8 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady, route, onNa
   }, [view, currentChatId, routeChatId, onNavigate]);
 
   const goView = (next) => {
-    setKnowledgeOpenSignal(0);
     setHeaderMenuOpen(false);
     onNavigate?.(appViewPath(next, chat.currentChatId));
-  };
-  const openKnowledge = () => {
-    if (view !== 'home') onNavigate?.(appViewPath('home', chat.currentChatId));
-    setKnowledgeOpenSignal((value) => value + 1);
-    if (window.innerWidth <= 768) setSidebarOpen(false);
   };
   const viewerFile = viewerDocId ? chat.files.find((f) => f.id === viewerDocId) : null;
   const [openedCitation, setOpenedCitation] = useState(null);
@@ -183,7 +176,6 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady, route, onNa
         onDeleteChat={async (id) => { await chat.deleteChat(id); if (routeChatId === id) onNavigate?.('/app', { replace: true }); }}
         onCollapse={() => setSidebarOpen(false)}
         onExpand={() => setSidebarOpen(true)}
-        onOpenKnowledge={openKnowledge}
       />
 
       <div className={`chat-workspace ${viewer ? 'viewer-open' : ''}`}>
@@ -273,7 +265,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady, route, onNa
               onRetryLoad={chat.refreshFiles}
               onPreviewFile={(file) => openViewer(file)}
               onDownloadFile={chat.downloadFile}
-              onAddToKnowledge={(id) => chat.selectFiles([...new Set([...chat.selectedFiles, id])])}
+              onSelectForChat={(id) => chat.selectFiles([...new Set([...chat.selectedFiles, id])])}
               onChatWithSelected={(ids) => {
                 const chosen = chat.selectFiles(ids);
                 if (!chosen.length) return;
@@ -329,7 +321,12 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady, route, onNa
           onToggleFile={chat.toggleFileSelection}
           onUploadFile={chat.uploadFile}
           onOpenDocuments={() => goView('documents')}
-          knowledgeOpenSignal={knowledgeOpenSignal}
+          indexedIds={chat.indexedIds}
+          indexingId={chat.indexingId}
+          filesLoading={chat.initialLoading}
+          filesError={chat.filesError}
+          onRetryLoad={chat.refreshFiles}
+          onSelectFiles={chat.selectFiles}
         />
           </>
         )}

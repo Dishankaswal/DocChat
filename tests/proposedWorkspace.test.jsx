@@ -41,7 +41,6 @@ function sidebarProps(overrides = {}) {
     onDeleteChat: vi.fn(),
     onCollapse: vi.fn(),
     onExpand: vi.fn(),
-    onOpenKnowledge: vi.fn(),
     ...overrides,
   };
 }
@@ -80,7 +79,6 @@ describe('proposed workspace sidebar', () => {
       'New Chat',
       'Search Chats',
       'My Documents',
-      'Knowledge',
       'Today',
       'Yesterday',
       'Previous 7 Days',
@@ -98,8 +96,7 @@ describe('proposed workspace sidebar', () => {
       return next + label.length;
     }, 0);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Knowledge' }));
-    expect(props.onOpenKnowledge).toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Knowledge' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'My Documents' }));
     expect(props.onNavigate).toHaveBeenCalledWith('documents');
   });
@@ -179,7 +176,7 @@ describe('proposed welcome and composer', () => {
     }
   });
 
-  it('shows document count and opens Knowledge from the sidebar signal', () => {
+  it('shows selected/available count and opens the unified selector', () => {
     const files = [
       { id: 'f1', file_name: 'Report.pdf', page_count: 8 },
       { id: 'f2', file_name: 'Notes.txt', page_count: null },
@@ -190,12 +187,12 @@ describe('proposed welcome and composer', () => {
         onInput={vi.fn()} onSend={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()}
         files={files} selectedFiles={[]} wouldExceedLimit={() => false}
         onToggleFile={vi.fn()} onUploadFile={vi.fn()} onOpenDocuments={vi.fn()}
-        knowledgeOpenSignal={1}
       />
     );
-    expect(screen.getByRole('button', { name: 'Select existing documents' }).textContent)
-      .toContain('Documents2');
-    expect(screen.getByRole('dialog', { name: 'Choose knowledge sources' })).toBeTruthy();
+    const trigger = screen.getByRole('button', { name: 'Documents, 0 of 2 documents selected' });
+    expect(trigger.textContent).toContain('0/2');
+    fireEvent.click(trigger);
+    expect(screen.getByRole('dialog', { name: 'Select documents' })).toBeTruthy();
     expect(screen.getByPlaceholderText('How can DocChat help you?')).toBeTruthy();
     expect(screen.getByText(
       'DocChat can make mistakes. Please review critical information using the cited sources.'
