@@ -288,7 +288,7 @@ describe('document viewer', () => {
     );
     expect(screen.getByText('Research paper.pdf')).toBeTruthy();
     expect(screen.getByText(/Cited excerpt/)).toBeTruthy();
-    expect(document.querySelector('mark').textContent).toContain('Retrieval augmented');
+    expect(document.querySelector('.document-viewer-excerpt-body').textContent).toContain('Retrieval augmented');
     const frame = await screen.findByTitle('Research paper.pdf page 3');
     expect(spy).toHaveBeenCalledWith('u1/paper.pdf');
     expect(frame.getAttribute('src')).toContain('#page=3&zoom=100');
@@ -312,7 +312,7 @@ describe('document viewer', () => {
       />
     );
     expect(screen.getByText(/original file is not stored/)).toBeTruthy();
-    expect(document.querySelector('mark').textContent).toContain('Important note');
+    expect(document.querySelector('.document-viewer-excerpt-body').textContent).toContain('Important note');
   });
 
   it('citation chip opens the viewer callback', async () => {
@@ -326,7 +326,7 @@ describe('document viewer', () => {
         onRegenerate={vi.fn()} onOpenCitation={onOpenCitation}
       />
     );
-    fireEvent.click(screen.getByRole('button', { name: /Open source/ }));
+    fireEvent.click(document.querySelector('.citation-chip'));
     expect(onOpenCitation).toHaveBeenCalledWith(expect.objectContaining({ documentId: 'f9', pageNumber: 3 }));
   });
 });

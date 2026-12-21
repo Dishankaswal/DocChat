@@ -48,6 +48,8 @@
   --image-icon-fg: #2563EB;
   --citation-bg: #E8F0FE;
   --citation-accent: #2563EB;
+  --viewer-background: #FAFAFA;
+  --excerpt-surface: #FFFFFF;
   --link: #2563EB;
   --tooltip-background: #18181B;
   --tooltip-foreground: #FFFFFF;
@@ -85,6 +87,8 @@
   --image-icon-fg: #93C5FD;
   --citation-bg: #1D293B;
   --citation-accent: #93C5FD;
+  --viewer-background: #151515;
+  --excerpt-surface: #0D0D0D;
   --link: #93C5FD;
   --tooltip-background: #EEEEEE;
   --tooltip-foreground: #18181B;

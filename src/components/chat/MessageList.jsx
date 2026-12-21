@@ -83,6 +83,65 @@ const MessageItem = memo(function MessageItem({
     () => (msg.role === 'assistant' ? extractCitationNumbers(content || '') : []),
     [msg.role, content]
   );
+  // Citations shown in the consolidated Sources section: the ones the
+  // answer actually references, or every retrieved source once the
+  // answer is complete (authoritative retrieval metadata, never
+  // invented). The server fallback line "Sources: [1]" is presentation
+  // only and is not shown as plain text.
+  const visibleCitations = useMemo(() => {
+    if (msg.role !== 'assistant' || !msg.citations?.length || !content) return [];
+    return msg.citations.filter((chunk) =>
+      citedNumbers.length ? citedNumbers.includes(chunk.citation) : !generating
+    );
+  }, [msg.role, msg.citations, content, citedNumbers, generating]);
+  const displayContent = useMemo(() => {
+    if (!content || !msg.citations?.length) return content;
+    return content.replace(/\n+\s*Sources:\s*(?:\[\d+\]\s*)+$/, '').trimEnd();
+  }, [content, msg.citations]);
+  // Turn valid inline [n] references into clickable citation links,
+  // leaving code spans and fenced blocks untouched so legitimate
+  // markup in answers is preserved.
+  const linkedContent = useMemo(() => {
+    if (!displayContent || !visibleCitations.length) return displayContent;
+    const valid = new Set(visibleCitations.map((c) => c.citation));
+    return displayContent
+      .split(/(```[\s\S]*?```|`[^`\n]*`)/g)
+      .map((segment, i) =>
+        i % 2 === 1
+          ? segment
+          : segment.replace(/\[(\d+)\](?!\()/g, (match, n) =>
+              valid.has(Number(n)) ? `[[${n}]](#docchat-citation-${n})` : match
+            )
+      )
+      .join('');
+  }, [displayContent, visibleCitations]);
+  const markdownComponents = useMemo(
+    () => ({
+      ...safeMarkdownComponents,
+      a: ({ href, children }) => {
+        const citationMatch = /^#docchat-citation-(\d+)$/.exec(href || '');
+        if (citationMatch) {
+          const chunk = visibleCitations.find(
+            (c) => c.citation === Number(citationMatch[1])
+          );
+          if (chunk) {
+            return (
+              <button
+                type="button"
+                className="inline-citation-ref"
+                aria-label={`Open source ${formatCitationSource(chunk)} in document viewer`}
+                onClick={() => onOpenCitation?.(chunk)}
+              >
+                {children}
+              </button>
+            );
+          }
+        }
+        return safeMarkdownComponents.a({ href, children });
+      },
+    }),
+    [visibleCitations, onOpenCitation]
+  );
   const citedDocs = useMemo(
     () =>
       new Set(
@@ -145,44 +204,38 @@ const MessageItem = memo(function MessageItem({
         {msg.role === 'assistant' ? (
           content ? (
             <div className={generating ? 'streaming-markdown' : undefined}>
-              <ReactMarkdown remarkPlugins={[remarkGfm]} components={safeMarkdownComponents}>
-                {content}
+              <ReactMarkdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+                {linkedContent}
               </ReactMarkdown>
             </div>
           ) : null
         ) : (
           msg.content
         )}
-        {msg.role === 'assistant' && msg.citations?.length > 0 && content && (
-          <div className="citation-list" aria-label="Sources">
-            {msg.citations
-              .filter((chunk) => citedNumbers.length ? citedNumbers.includes(chunk.citation) : !generating)
-              .map((chunk) => (
-                <span key={chunk.citation} className="citation-entry">
-                  <Chip
-                    className="citation-chip"
-                    onClick={() => onOpenCitation?.(chunk)}
-                    aria-label={`Open source ${formatCitationSource(chunk)} in document viewer`}
-                  >
-                    <span aria-hidden="true">▤</span>
-                    {chunk.fileName || chunk.file_name || 'Document'}
-                    {(chunk.pageNumber ?? chunk.page_number)
-                      ? ` · Page ${chunk.pageNumber ?? chunk.page_number}`
-                      : ` · Section ${(chunk.chunkIndex ?? chunk.chunk_index ?? 0) + 1}`}
-                    <span aria-hidden="true">↗</span>
-                  </Chip>
-                  <details className="citation-item">
-                    <summary>{formatCitationSource(chunk)}</summary>
-                    <p>{chunk.content || 'This source was removed when its document was deleted.'}</p>
-                    {typeof chunk.similarity === 'number' && (
-                      <p className="citation-score">
-                        Relevance {(chunk.similarity * 100).toFixed(0)}%
-                      </p>
-                    )}
-                  </details>
-                </span>
+        {visibleCitations.length > 0 && (
+          <details className="sources-section">
+            <summary>
+              Sources ({visibleCitations.length}){' '}
+              <span aria-hidden="true">›</span>
+            </summary>
+            <div className="citation-list" aria-label="Sources">
+              {visibleCitations.map((chunk) => (
+                <Chip
+                  key={chunk.citation}
+                  className="citation-chip"
+                  onClick={() => onOpenCitation?.(chunk)}
+                  aria-label={`Open source ${formatCitationSource(chunk)} in document viewer`}
+                >
+                  <span className="citation-chip-number">[{chunk.citation}]</span>
+                  {chunk.fileName || chunk.file_name || 'Document'}
+                  {(chunk.pageNumber ?? chunk.page_number)
+                    ? ` · Page ${chunk.pageNumber ?? chunk.page_number}`
+                    : ` · Section ${(chunk.chunkIndex ?? chunk.chunk_index ?? 0) + 1}`}
+                  <span aria-hidden="true">↗</span>
+                </Chip>
               ))}
-          </div>
+            </div>
+          </details>
         )}
         {actionsReserved && (
           <div
