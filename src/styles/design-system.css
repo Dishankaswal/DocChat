@@ -1,0 +1,130 @@
+/*
+ * DocChat design system
+ *
+ * One token layer for the whole product: landing, auth, demo and the
+ * signed-in workspace all read from these variables so spacing, radius,
+ * colour and focus treatment stay consistent. The dark workspace palette
+ * follows the zinc scale used by established open-source document chat
+ * interfaces such as AnythingLLM (MIT); no third-party code or assets
+ * are copied, only the shared token values.
+ *
+ * Breakpoints used across the app (keep new media queries on these):
+ *   480px  small phones
+ *   768px  phones / sidebar overlay
+ *   860px  stacked panels
+ *   1100px compact sidebar
+ *   1250px document viewer squeeze
+ */
+:root {
+  /* Brand */
+  --ds-violet: #6d28d9;
+  --ds-violet-dark: #5b21b6;
+  --ds-violet-soft: #ede9fe;
+  --ds-sky: #38bdf8;
+  --ds-focus: #b79cff;
+
+  /* Dark workspace (zinc) */
+  --ds-bg: #09090b;
+  --ds-surface: #18181b;
+  --ds-surface-raised: #27272a;
+  --ds-border: #3f3f46;
+  --ds-text: #f4f4f5;
+  --ds-text-muted: #a1a1aa;
+
+  /* Light surfaces (landing) */
+  --ds-ink: #14101f;
+  --ds-ink-muted: #5d5870;
+  --ds-paper: #ffffff;
+  --ds-paper-alt: #f7f6fb;
+  --ds-line: #e6e2f0;
+
+  /* Feedback */
+  --ds-danger: #e74c3c;
+  --ds-danger-dark: #c0392b;
+  --ds-success: #22c55e;
+
+  /* Radius scale */
+  --ds-radius-sm: 8px;
+  --ds-radius-md: 12px;
+  --ds-radius-lg: 16px;
+  --ds-radius-xl: 24px;
+  --ds-radius-pill: 999px;
+
+  /* Spacing scale */
+  --ds-space-1: 0.25rem;
+  --ds-space-2: 0.5rem;
+  --ds-space-3: 0.75rem;
+  --ds-space-4: 1rem;
+  --ds-space-5: 1.5rem;
+  --ds-space-6: 2rem;
+
+  /* Motion */
+  --ds-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ds-duration: 0.25s;
+
+  /* Layout */
+  --ds-sidebar-width: 292px;
+  --ds-composer-width: 750px;
+  --ds-content-width: 1240px;
+}
+
+/* Responsive safeguards: nothing may force horizontal scrolling. */
+html,
+body {
+  overflow-x: clip;
+}
+
+img,
+svg,
+video {
+  max-width: 100%;
+}
+
+/* Shared primitives. Existing component classes keep their own look;
+   these add the common behaviour every control should share. */
+.ds-btn,
+.ds-chip {
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color var(--ds-duration) var(--ds-ease),
+    border-color var(--ds-duration) var(--ds-ease),
+    color var(--ds-duration) var(--ds-ease),
+    transform var(--ds-duration) var(--ds-ease);
+}
+
+.ds-btn:disabled,
+.ds-chip:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.ds-btn:focus-visible,
+.ds-chip:focus-visible,
+.ds-input:focus-visible {
+  outline: 3px solid var(--ds-focus);
+  outline-offset: 2px;
+}
+
+.ds-chip {
+  border-radius: var(--ds-radius-pill);
+}
+
+.ds-panel {
+  background: var(--ds-surface);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-lg);
+}
+
+.ds-input {
+  font: inherit;
+  border-radius: var(--ds-radius-md);
+  min-width: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-btn,
+  .ds-chip {
+    transition: none;
+  }
+}

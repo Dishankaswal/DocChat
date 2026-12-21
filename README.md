@@ -180,7 +180,8 @@ DocChat/
 ├── supabase/migrations/
 ├── public/
 ├── src/
-│   ├── components/  # rendering only (chat/, Auth, PrivacyNotice)
+│   ├── components/  # rendering only (chat/, Auth, ui primitives)
+│   ├── styles/      # design-system.css tokens and shared primitives
 │   ├── data/        # Supabase repositories (documents/chats, auth)
 │   ├── hooks/       # useDocChat orchestration
 │   ├── utils/
@@ -357,6 +358,13 @@ validated against the retrieved set and invented numbers stripped.
   stored-text caps, chunk caps, 768-dimension vectors, column-limited
   paginated queries and lazy-loaded chat UI all exist to keep the app
   comfortably inside Supabase/Netlify/Gemini free quotas.
+- **One design system, no UI dependency.** Colour, radius, spacing,
+  focus and layout tokens live in `src/styles/design-system.css` and
+  shared Button/Chip primitives in `src/components/ui.jsx`, following
+  the patterns of established open-source document chat interfaces
+  such as AnythingLLM. Landing, auth, demo and workspace all read the
+  same tokens, so the product stays consistent without a paid or
+  heavyweight component library.
 - **Deterministic chunking.** The same document always produces the
   same chunks, so re-indexing is idempotent and citation section
   numbers are stable.

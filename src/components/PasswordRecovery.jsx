@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Button } from './ui';
 import { authRepository } from '../data/authRepository';
 
 // Shown after a password-reset email link lands back on the app
@@ -73,9 +74,9 @@ function PasswordRecovery({ onDone }) {
             {message.text}
           </div>
         )}
-        <button className="auth-button" type="submit" disabled={loading}>
+        <Button className="auth-button" type="submit" disabled={loading}>
           {loading ? 'Processing...' : 'Update Password'}
-        </button>
+        </Button>
       </form>
     </div>
   );

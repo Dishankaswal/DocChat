@@ -1,5 +1,6 @@
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { Chip } from '../ui';
 import { safeMarkdownComponents } from '../../utils/safeMarkdown.jsx';
 import {
   extractCitationNumbers,
@@ -43,15 +44,14 @@ function MessageList({
         )}
         <div className="sample-prompts">
           {SAMPLE_PROMPTS.map((prompt) => (
-            <button
+            <Chip
               key={prompt}
-              type="button"
               className="sample-prompt-btn"
               onClick={() => onSendPrompt(prompt)}
               disabled={loading}
             >
               {prompt}
-            </button>
+            </Chip>
           ))}
         </div>
       </div>
@@ -80,8 +80,7 @@ function MessageList({
                   )
                   .map((chunk) => (
                     <span key={chunk.citation} className="citation-entry">
-                      <button
-                        type="button"
+                      <Chip
                         className="citation-chip"
                         onClick={() => onOpenCitation?.(chunk)}
                         aria-label={`Open source ${formatCitationSource(chunk)} in document viewer`}
@@ -92,7 +91,7 @@ function MessageList({
                           ? ` · Page ${chunk.pageNumber ?? chunk.page_number}`
                           : ` · Section ${(chunk.chunkIndex ?? chunk.chunk_index ?? 0) + 1}`}
                         <span aria-hidden="true">↗</span>
-                      </button>
+                      </Chip>
                       <details className="citation-item">
                         <summary>{formatCitationSource(chunk)}</summary>
                         <p>{chunk.content || 'This source was removed when its document was deleted.'}</p>
