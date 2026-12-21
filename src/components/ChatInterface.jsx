@@ -10,6 +10,11 @@ import {
 } from '../utils/fileValidation';
 import { indexDocument, retrieveSources } from '../utils/ragClient';
 import {
+  isMissingCitationsColumn,
+  messageToRow,
+  rowToMessage,
+} from '../utils/citationPersistence';
+import {
   buildCitedContext,
   extractCitationNumbers,
   formatCitationSource,
@@ -36,6 +41,40 @@ function ChatInterface({ userId, onLogout, userEmail }) {
   const [copiedIndex, setCopiedIndex] = useState(null);
   const [indexedIds, setIndexedIds] = useState([]);
   const [indexingId, setIndexingId] = useState(null);
+  const [toast, setToast] = useState('');
+  const [theme, setTheme] = useState(
+    () => localStorage.getItem('docchat-theme') || 'dark'
+  );
+
+  const showToast = (text) => {
+    setToast(text);
+    setTimeout(() => setToast(''), 3500);
+  };
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem('docchat-theme', theme);
+  }, [theme]);
+
+  // Keyboard shortcuts: Cmd/Ctrl+K new chat, Cmd/Ctrl+/ focus input,
+  // Cmd/Ctrl+Shift+L toggle theme.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!(e.metaKey || e.ctrlKey)) return;
+      if (e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        newChat();
+      } else if (e.key === '/') {
+        e.preventDefault();
+        textareaRef.current?.focus();
+      } else if (e.shiftKey && e.key.toLowerCase() === 'l') {
+        e.preventDefault();
+        setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
 
@@ -158,13 +197,24 @@ function ChatInterface({ userId, onLogout, userEmail }) {
       // Delete old messages and insert new ones
       await supabase.from('chat_messages').delete().eq('chat_id', chatId);
 
-      const chatMessages = messages.map(msg => ({
-        chat_id: chatId,
-        role: msg.role,
-        content: msg.content
-      }));
+      const chatMessages = messages.map((msg) => messageToRow(chatId, msg));
 
-      await supabase.from('chat_messages').insert(chatMessages);
+      const { error: insertError } = await supabase
+        .from('chat_messages')
+        .insert(chatMessages);
+      if (insertError) {
+        if (!isMissingCitationsColumn(insertError)) throw insertError;
+        // Citations migration not run yet: save without the column so
+        // chat history keeps working; sources remain session-only.
+        const legacy = chatMessages.map(({ citations, ...rest }) => {
+          void citations;
+          return rest;
+        });
+        const { error: legacyError } = await supabase
+          .from('chat_messages')
+          .insert(legacy);
+        if (legacyError) throw legacyError;
+      }
 
       // Refresh chat list
       fetchUserChats();
@@ -178,13 +228,21 @@ function ChatInterface({ userId, onLogout, userEmail }) {
   const loadChat = async (chatId) => {
     try {
       // Load messages
-      const { data: messagesData, error: messagesError } = await supabase
+      let { data: messagesData, error: messagesError } = await supabase
         .from('chat_messages')
-        .select('role, content, created_at')
+        .select('role, content, citations, created_at')
         .eq('chat_id', chatId)
         .order('created_at', { ascending: true })
         .limit(500);
 
+      if (messagesError && isMissingCitationsColumn(messagesError)) {
+        ({ data: messagesData, error: messagesError } = await supabase
+          .from('chat_messages')
+          .select('role, content, created_at')
+          .eq('chat_id', chatId)
+          .order('created_at', { ascending: true })
+          .limit(500));
+      }
       if (messagesError) throw messagesError;
 
       // Load selected files
@@ -195,7 +253,7 @@ function ChatInterface({ userId, onLogout, userEmail }) {
 
       if (filesError) throw filesError;
 
-      setMessages(messagesData.map(m => ({ role: m.role, content: m.content })));
+      setMessages(messagesData.map(rowToMessage));
       setSelectedFiles(filesData.map(f => f.file_id));
       setCurrentChatId(chatId);
     } catch (error) {
@@ -341,6 +399,7 @@ User question: ${question}`;
     try {
       await navigator.clipboard.writeText(content);
       setCopiedIndex(index);
+      showToast('Answer copied');
       setTimeout(() => setCopiedIndex(null), 2000);
     } catch {
       setCopiedIndex(null);
@@ -730,6 +789,20 @@ User question: ${question}`;
           >
             ☰
           </button>
+          <button
+            type="button"
+            className="theme-toggle"
+            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+            title="Toggle theme (Ctrl+Shift+L)"
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          >
+            {theme === 'dark' ? '☀' : '☾'}
+          </button>
+          {toast && (
+            <div className="toast" role="status" aria-live="polite">
+              {toast}
+            </div>
+          )}
           {selectedFiles.length > 0 && (
             <div className="topbar-info">
               <div className="selected-chips" aria-label="Selected documents">

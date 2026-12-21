@@ -1,0 +1,49 @@
+// Citations are stored alongside saved assistant messages so source
+// chips survive reloads. Only the fields the UI needs are persisted,
+// with hard caps so a long answer cannot bloat the free-tier database.
+export const MAX_PERSISTED_CITATIONS = 8;
+export const MAX_CITATION_CHARS = 2000;
+
+export function sanitizeCitations(citations) {
+  if (!Array.isArray(citations)) return [];
+  return citations
+    .filter((c) => c && typeof c.content === 'string' && c.content.trim())
+    .slice(0, MAX_PERSISTED_CITATIONS)
+    .map((c, i) => ({
+      citation: Number.isInteger(c.citation) ? c.citation : i + 1,
+      documentId: c.documentId ?? c.document_id ?? null,
+      fileName: String(c.fileName || c.file_name || 'Document').slice(0, 200),
+      chunkIndex: Number.isInteger(c.chunkIndex ?? c.chunk_index)
+        ? (c.chunkIndex ?? c.chunk_index)
+        : 0,
+      content: c.content.slice(0, MAX_CITATION_CHARS),
+      similarity:
+        typeof c.similarity === 'number' && Number.isFinite(c.similarity)
+          ? Math.max(-1, Math.min(1, c.similarity))
+          : null,
+    }));
+}
+
+export function messageToRow(chatId, msg) {
+  return {
+    chat_id: chatId,
+    role: msg.role,
+    content: msg.content,
+    citations: msg.role === 'assistant' ? sanitizeCitations(msg.citations) : [],
+  };
+}
+
+export function rowToMessage(row) {
+  return {
+    role: row.role,
+    content: row.content,
+    citations: sanitizeCitations(row.citations),
+  };
+}
+
+// True when an insert failed only because the citations column does not
+// exist yet (migration not run), so callers can retry without it.
+export function isMissingCitationsColumn(error) {
+  const text = `${error?.message || ''} ${error?.details || ''}`;
+  return /citations/i.test(text) && /(column|schema cache|does not exist)/i.test(text);
+}
