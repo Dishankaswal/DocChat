@@ -14,6 +14,57 @@ import { sanitizeAnswerCitations } from '../../shared/rag.mjs';
 
 export const GEMINI_TOKEN_LIMIT = 200000;
 
+let messageCounter = 0;
+/** Stable client-side message id: React keys never depend on index. */
+export function createMessageId() {
+  messageCounter += 1;
+  return globalThis.crypto?.randomUUID?.() || `msg-${Date.now()}-${messageCounter}`;
+}
+
+/**
+ * Coalesce rapid stream deltas into one render per animation frame.
+ * The text itself is never delayed beyond a frame and flush() always
+ * publishes the latest snapshot synchronously (completion, stop).
+ */
+export function createDeltaBatcher(publish) {
+  let frame = null;
+  let latest;
+  let hasPending = false;
+  const run = () => {
+    frame = null;
+    if (!hasPending) return;
+    hasPending = false;
+    publish(latest);
+  };
+  return {
+    push(value) {
+      latest = value;
+      hasPending = true;
+      if (frame !== null) return;
+      frame =
+        typeof requestAnimationFrame === 'function'
+          ? requestAnimationFrame(run)
+          : setTimeout(run, 16);
+    },
+    flush() {
+      if (frame !== null) {
+        if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+        else clearTimeout(frame);
+        frame = null;
+      }
+      run();
+    },
+    cancel() {
+      if (frame !== null) {
+        if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+        else clearTimeout(frame);
+        frame = null;
+      }
+      hasPending = false;
+    },
+  };
+}
+
 export function useDocChat(userId) {
   const [files, setFiles] = useState([]);
   const [selectedFiles, setSelectedFiles] = useState([]);
@@ -24,12 +75,15 @@ export function useDocChat(userId) {
   const [chats, setChats] = useState([]);
   const [currentChatId, setCurrentChatId] = useState(null);
   const [uploadProgress, setUploadProgress] = useState('');
-  const [copiedIndex, setCopiedIndex] = useState(null);
+  const [copiedId, setCopiedId] = useState(null);
   const [indexedIds, setIndexedIds] = useState([]);
   const [indexingId, setIndexingId] = useState(null);
   const [toast, setToast] = useState('');
   const [failedQuestion, setFailedQuestion] = useState(null);
   const abortRef = useRef(null);
+  // Incremented whenever the visible conversation is replaced, so a
+  // stream belonging to the previous chat can never write into it.
+  const generationRef = useRef(0);
   const savingRef = useRef(false);
   const toastTimerRef = useRef(null);
 
@@ -82,17 +136,26 @@ export function useDocChat(userId) {
     };
   }, [refreshFiles, refreshChats]);
 
+  const cancelActiveStream = useCallback(() => {
+    generationRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setLoading(false);
+  }, []);
+
   const newChat = useCallback(() => {
+    cancelActiveStream();
     setMessages([]);
     setSelectedFiles([]);
     setCurrentChatId(null);
     setFailedQuestion(null);
-  }, []);
+  }, [cancelActiveStream]);
 
   // Auto-save after each completed turn. The repository replace is
   // atomic, so re-saving can never duplicate history.
   useEffect(() => {
     if (messages.length === 0 || loading || savingRef.current) return;
+    if (messages.some((m) => m.status === 'pending' || m.status === 'streaming')) return;
     savingRef.current = true;
     docChatRepository
       .saveChat({ userId, chatId: currentChatId, messages, selectedFiles })
@@ -111,16 +174,23 @@ export function useDocChat(userId) {
 
   const loadChat = useCallback(
     async (chatId) => {
+      cancelActiveStream();
       try {
         const loaded = await docChatRepository.loadChat(chatId);
-        setMessages(loaded.messages);
+        setMessages(
+          loaded.messages.map((msg, index) => ({
+            ...msg,
+            id: msg.id || `${chatId}:${index}`,
+            status: 'complete',
+          }))
+        );
         setSelectedFiles(loaded.selectedFiles);
         setCurrentChatId(chatId);
       } catch (error) {
         showToast(`Could not load chat: ${error.message}`);
       }
     },
-    [showToast]
+    [showToast, cancelActiveStream]
   );
 
   const deleteChat = useCallback(
@@ -191,63 +261,100 @@ export function useDocChat(userId) {
         .slice(-10)
         .map((msg) => ({ role: msg.role, text: msg.content.slice(0, 2000) }));
 
+      // Show the question and a pending assistant placeholder in the
+      // same render, so waiting, streaming and completion are one
+      // stable message that only ever gains content.
+      const assistantId = createMessageId();
+      const placeholder = {
+        id: assistantId,
+        role: 'assistant',
+        content: '',
+        citations: [],
+        status: 'pending',
+      };
       if (reuseTurn) {
-        // Drop any partial assistant reply after the reused question.
-        setMessages((prev) => prev.slice(0, lastUserIndex + 1));
+        setMessages((prev) => [...prev.slice(0, lastUserIndex + 1), placeholder]);
       } else if (!regenerate) {
-        setMessages((prev) => [...prev, { role: 'user', content: question }]);
+        setMessages((prev) => [
+          ...prev,
+          { id: createMessageId(), role: 'user', content: question, status: 'complete' },
+          placeholder,
+        ]);
         setInput('');
       } else {
-        setMessages((prev) => prev.slice(0, -1));
+        setMessages((prev) => [...prev.slice(0, -1), placeholder]);
       }
       setFailedQuestion(null);
       setLoading(true);
       const controller = new AbortController();
       abortRef.current = controller;
+      const generation = generationRef.current;
+      const isCurrent = () => generationRef.current === generation;
+      const updateAssistant = (patch) => {
+        if (!isCurrent()) return;
+        setMessages((prev) =>
+          prev.map((msg) => (msg.id === assistantId ? { ...msg, ...patch } : msg))
+        );
+      };
 
       // The server retrieves, builds the grounded prompt with a system
       // instruction, and streams citations first, then answer deltas.
       let citations = [];
       let fullText = '';
-      let bubbleAdded = false;
+      const batcher = createDeltaBatcher((snapshot) => {
+        updateAssistant({
+          content: sanitizeAnswerCitations(snapshot, citations),
+          citations,
+          status: 'streaming',
+        });
+      });
       try {
         for await (const event of streamChat(
           { question, documentIds: selectedFiles, history },
           { signal: controller.signal }
         )) {
+          if (!isCurrent()) break;
           if (event.type === 'citations') {
             citations = event.citations || [];
-            bubbleAdded = true;
-            setMessages((prev) => [
-              ...prev,
-              { role: 'assistant', content: '', citations },
-            ]);
-          } else if (event.type === 'delta') {
-            fullText += event.text;
-            const snapshot = fullText;
-            setMessages((prev) => {
-              const next = [...prev];
-              next[next.length - 1] = {
-                ...next[next.length - 1],
-                content: sanitizeAnswerCitations(snapshot, citations),
-                citations,
-              };
-              return next;
+            updateAssistant({
+              citations,
+              retrieval: { mode: event.mode || null, count: citations.length },
             });
+          } else if (event.type === 'delta' && event.text) {
+            fullText += event.text;
+            batcher.push(fullText);
           }
         }
+        if (!isCurrent()) return;
+        batcher.flush();
         if (!fullText.trim()) throw new Error('The AI returned an empty answer.');
+        updateAssistant({
+          content: sanitizeAnswerCitations(fullText, citations),
+          citations,
+          status: 'complete',
+        });
       } catch (error) {
+        if (!isCurrent()) return;
+        batcher.flush();
         const stopped = error.name === 'AbortError';
-        // Never save an empty bubble or error text as a chat turn.
-        if (bubbleAdded && !fullText.trim()) {
-          setMessages((prev) => prev.slice(0, -1));
+        if (!fullText.trim()) {
+          // Never save an empty bubble or error text as a chat turn.
+          setMessages((prev) => prev.filter((msg) => msg.id !== assistantId));
+        } else {
+          // Keep the partial answer, clearly finished, so it can be
+          // read, copied or regenerated instead of vanishing.
+          updateAssistant({
+            content: sanitizeAnswerCitations(fullText, citations),
+            citations,
+            status: stopped ? 'stopped' : 'interrupted',
+          });
         }
         showToast(stopped ? 'Stopped.' : `AI request failed: ${error.message}`);
         if (!stopped) setFailedQuestion(question);
       } finally {
-        abortRef.current = null;
-        setLoading(false);
+        batcher.cancel();
+        if (abortRef.current === controller) abortRef.current = null;
+        if (isCurrent()) setLoading(false);
       }
     },
     [input, loading, messages, selectedFiles, showToast]
@@ -261,14 +368,14 @@ export function useDocChat(userId) {
   }, [messages, loading, sendMessage]);
 
   const copyAnswer = useCallback(
-    async (content, index) => {
+    async (content, messageId) => {
       try {
         await navigator.clipboard.writeText(content);
-        setCopiedIndex(index);
+        setCopiedId(messageId);
         showToast('Answer copied');
-        setTimeout(() => setCopiedIndex(null), 2000);
+        setTimeout(() => setCopiedId(null), 2000);
       } catch {
-        setCopiedIndex(null);
+        setCopiedId(null);
       }
     },
     [showToast]
@@ -439,7 +546,7 @@ export function useDocChat(userId) {
     chats,
     currentChatId,
     uploadProgress,
-    copiedIndex,
+    copiedId,
     indexedIds,
     indexingId,
     toast,

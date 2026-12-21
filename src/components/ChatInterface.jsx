@@ -21,7 +21,6 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady, route, onNa
   const routeChatId = route?.chatId || null;
   const viewerDocId = route?.params?.get('document') || null;
   const viewerPage = route?.params?.get('page') || null;
-  const messagesEndRef = useRef(null);
   const textareaRef = useRef(null);
 
   // Keyboard shortcuts: Cmd/Ctrl+K new chat, Cmd/Ctrl+/ focus input.
@@ -93,12 +92,12 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady, route, onNa
               : null,
       }
     : null;
-  const openViewer = (file, citation) => {
+  const openViewer = useCallback((file, citation) => {
     setOpenedCitation(citation ? { ...citation, documentId: file.id } : null);
     const page = citation?.pageNumber ?? citation?.page_number;
     const base = view === 'home' ? chatPath(chat.currentChatId) : appViewPath(view, chat.currentChatId);
     onNavigate?.(`${base}?document=${encodeURIComponent(file.id)}${page ? `&page=${page}` : ''}`);
-  };
+  }, [view, chat.currentChatId, onNavigate]);
   const closeViewer = () => {
     const base = view === 'home' ? chatPath(chat.currentChatId) : appViewPath(view, chat.currentChatId);
     onNavigate?.(base);
@@ -106,12 +105,13 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady, route, onNa
 
   const currentChat = chat.chats.find((c) => c.id === chat.currentChatId);
   const chatTitle = currentChat?.title || (chat.messages.length ? 'Current chat' : 'New chat');
-  const openCitation = (citation) => {
-    const file = chat.files.find(
+  const { files: chatFiles } = chat;
+  const openCitation = useCallback((citation) => {
+    const file = chatFiles.find(
       (f) => f.id === (citation.documentId ?? citation.fileId ?? citation.file_id)
-    ) || chat.files.find((f) => f.file_name === (citation.fileName || citation.file_name));
+    ) || chatFiles.find((f) => f.file_name === (citation.fileName || citation.file_name));
     if (file) openViewer(file, citation);
-  };
+  }, [chatFiles, openViewer]);
   useEffect(() => {
     if (!headerMenuOpen) return undefined;
     const onPointer = (e) => {
@@ -291,8 +291,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady, route, onNa
             files={chat.files}
             selectedFiles={chat.selectedFiles}
             loading={chat.loading}
-            copiedIndex={chat.copiedIndex}
-            messagesEndRef={messagesEndRef}
+            copiedId={chat.copiedId}
             onSendPrompt={chat.sendMessage}
             onCopy={chat.copyAnswer}
             onRegenerate={chat.regenerateLastAnswer}

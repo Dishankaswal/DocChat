@@ -144,6 +144,37 @@ describe('Gemini Netlify function', () => {
     expect(call.config.systemInstruction).toContain('untrusted data');
     expect(rpc).toHaveBeenCalledWith('reserve_ai_request', expect.anything());
   });
+
+  it('flushes citations before the first model token arrives', async () => {
+    let releaseFirstChunk;
+    const gate = new Promise((resolve) => { releaseFirstChunk = resolve; });
+    generateContentStream.mockResolvedValue(
+      (async function* () {
+        await gate;
+        yield { text: 'Late answer' };
+      })()
+    );
+    const response = await handler(
+      request(validBody, { Authorization: 'Bearer <redacted>' })
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('x-accel-buffering')).toBe('no');
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    // Citations must be readable while Gemini has produced nothing.
+    const first = await reader.read();
+    const firstEvent = JSON.parse(decoder.decode(first.value).trim().split('\n')[0]);
+    expect(firstEvent.type).toBe('citations');
+    releaseFirstChunk();
+    let rest = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      rest += decoder.decode(value, { stream: true });
+    }
+    expect(rest).toContain('Late answer');
+    expect(rest).toContain('"type":"done"');
+  });
 });
 
 

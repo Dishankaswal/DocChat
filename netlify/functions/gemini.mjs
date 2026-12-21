@@ -10,7 +10,7 @@ import {
   validateRagRequest,
 } from './_lib/validation.mjs';
 import { embedQuery, embedTexts } from './_lib/embeddings.mjs';
-import { errorClass, logInvocation, withRetry } from './_lib/reliability.mjs';
+import { errorClass, isRetryable, logInvocation, withRetry } from './_lib/reliability.mjs';
 import {
   MAX_RETRIEVED_CHUNKS,
   MIN_SIMILARITY,
@@ -345,59 +345,110 @@ async function demoAnswer({ request, apiKey, body }) {
   }
 }
 
-/** NDJSON event stream: citations first, then deltas, then done/error. */
+/**
+ * NDJSON event stream: citations first, then deltas, then done/error.
+ * Pull-based, so each event is flushed to the client as it is produced
+ * and a slow client applies backpressure instead of the function
+ * buffering the whole answer. Citations are sent before the first
+ * model token, so retrieval status appears immediately.
+ */
 function ndjsonStream({ citations, mode, generate, onDone }) {
   const encoder = new TextEncoder();
-  const send = (controller, event) =>
-    controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+  const encode = (event) => encoder.encode(`${JSON.stringify(event)}\n`);
+  let iterator = null;
+  let sentCitations = false;
+  let finished = false;
+  let output = '';
+  let usage = null;
+  const finish = async (controller, status, error) => {
+    if (finished) return;
+    finished = true;
+    try {
+      controller.enqueue(
+        encode(
+          status === 'completed'
+            ? { type: 'done', usage }
+            : {
+                type: 'error',
+                error:
+                  status === 'aborted'
+                    ? 'Request stopped.'
+                    : 'The AI request failed. Please retry.',
+                errorClass: error ? errorClass(error) : status,
+              }
+        )
+      );
+    } catch { /* client already gone */ }
+    await onDone?.({ status, output, usage, error });
+    try { controller.close(); } catch { /* already closed */ }
+  };
   return new ReadableStream({
-    async start(controller) {
-      let output = '';
-      let usage = null;
+    async pull(controller) {
+      if (!sentCitations) {
+        sentCitations = true;
+        controller.enqueue(encode({ type: 'citations', citations, mode }));
+        return;
+      }
       try {
-        send(controller, { type: 'citations', citations, mode });
-        for await (const chunk of generate()) {
+        iterator ??= generate()[Symbol.asyncIterator]();
+        // Metadata-only chunks are consumed without stalling the pull.
+        for (;;) {
+          const { done, value: chunk } = await iterator.next();
+          if (done) {
+            await finish(controller, 'completed');
+            return;
+          }
           if (chunk.usageMetadata) usage = chunk.usageMetadata;
           if (chunk.text) {
             output += chunk.text;
-            send(controller, { type: 'delta', text: chunk.text });
+            controller.enqueue(encode({ type: 'delta', text: chunk.text }));
+            return;
           }
         }
-        send(controller, { type: 'done', usage });
-        await onDone?.({ status: 'completed', output, usage });
       } catch (error) {
         const aborted = errorClass(error) === 'aborted';
-        try {
-          send(controller, {
-            type: 'error',
-            error: aborted ? 'Request stopped.' : 'The AI request failed. Please retry.',
-            errorClass: errorClass(error),
-          });
-        } catch { /* client already gone */ }
-        await onDone?.({ status: aborted ? 'aborted' : 'failed', output, usage, error });
-      } finally {
-        try { controller.close(); } catch { /* already closed */ }
+        await finish(controller, aborted ? 'aborted' : 'failed', error);
+      }
+    },
+    async cancel() {
+      // Client disconnected or pressed Stop: stop pulling from Gemini
+      // and record the aborted usage exactly once.
+      try { await iterator?.return?.(); } catch { /* already ended */ }
+      if (!finished) {
+        finished = true;
+        await onDone?.({ status: 'aborted', output, usage });
       }
     },
   });
 }
 
-async function streamGemini({ ai, contents, systemInstruction, maxOutputTokens, signal }) {
-  // Retry only until the first chunk arrives; mid-stream failures are
-  // surfaced to the client as a stream error with a retry option.
-  return withRetry(async () => {
-    const stream = await ai.models.generateContentStream({
-      model: MODEL,
-      contents,
-      config: { systemInstruction, maxOutputTokens, temperature: 0.3, abortSignal: signal },
-    });
-    const iterator = stream[Symbol.asyncIterator]();
-    const first = await iterator.next();
-    return (async function* () {
-      if (!first.done) yield first.value;
-      yield* { [Symbol.asyncIterator]: () => iterator };
-    })();
-  });
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Genuine Gemini streaming. Retries happen only before the first
+ * chunk is yielded, inside the generator, so callers can return the
+ * HTTP response (and flush citations) without waiting for the first
+ * model token. Mid-stream failures surface as stream errors.
+ */
+async function* streamGemini({ ai, contents, systemInstruction, maxOutputTokens, signal }) {
+  let yielded = false;
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const stream = await ai.models.generateContentStream({
+        model: MODEL,
+        contents,
+        config: { systemInstruction, maxOutputTokens, temperature: 0.3, abortSignal: signal },
+      });
+      for await (const chunk of stream) {
+        yielded = true;
+        yield chunk;
+      }
+      return;
+    } catch (error) {
+      if (yielded || attempt >= 2 || !isRetryable(error) || signal?.aborted) throw error;
+      await sleep(250 * 2 ** attempt + Math.floor(Math.random() * 100));
+    }
+  }
 }
 
 async function chatAnswer({ supabase, ai, user, body, signal, requestId, startedAt }) {
@@ -490,22 +541,15 @@ async function chatAnswer({ supabase, ai, user, body, signal, requestId, started
           logInvocation({ requestId, userId: user.id, action: 'chat', status: 200, mode: 'none', latencyMs: Date.now() - startedAt });
         },
       }),
-      { headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' } }
+      { headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' } }
     );
   }
 
   const contents = [...history, { role: 'user', parts: [{ text: prompt }] }];
-  let stream;
-  try {
-    stream = await streamGemini({
-      ai, contents, systemInstruction: CHAT_SYSTEM_PROMPT,
-      maxOutputTokens: 4096, signal,
-    });
-  } catch (error) {
-    await recordUsage({ supabase, requestId, inputTokens: estimatedTokens, outputTokens: 0, status: 'failed' });
-    logInvocation({ requestId, userId: user.id, action: 'chat', status: 502, errorClass: errorClass(error), latencyMs: Date.now() - startedAt });
-    return jsonError('The AI request failed. Please retry.', 502);
-  }
+  const stream = streamGemini({
+    ai, contents, systemInstruction: CHAT_SYSTEM_PROMPT,
+    maxOutputTokens: 4096, signal,
+  });
 
   return new Response(
     ndjsonStream({
@@ -529,7 +573,7 @@ async function chatAnswer({ supabase, ai, user, body, signal, requestId, started
         });
       },
     }),
-    { headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' } }
+    { headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' } }
   );
 }
 
@@ -570,20 +614,13 @@ async function analyzeDocument({ supabase, ai, user, body, signal, requestId, st
     });
   }
 
-  let stream;
-  try {
-    stream = await streamGemini({
-      ai,
-      contents: [{ role: 'user', parts }],
-      systemInstruction: ANALYZE_SYSTEM_PROMPT,
-      maxOutputTokens: 8192,
-      signal,
-    });
-  } catch (error) {
-    await recordUsage({ supabase, requestId, inputTokens: estimatedTokens, outputTokens: 0, status: 'failed' });
-    logInvocation({ requestId, userId: user.id, action: 'analyze-document', status: 502, errorClass: errorClass(error), latencyMs: Date.now() - startedAt });
-    return jsonError('The AI request failed. Please retry.', 502);
-  }
+  const stream = streamGemini({
+    ai,
+    contents: [{ role: 'user', parts }],
+    systemInstruction: ANALYZE_SYSTEM_PROMPT,
+    maxOutputTokens: 8192,
+    signal,
+  });
 
   return new Response(
     ndjsonStream({
@@ -605,7 +642,7 @@ async function analyzeDocument({ supabase, ai, user, body, signal, requestId, st
         });
       },
     }),
-    { headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' } }
+    { headers: { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' } }
   );
 }
 
