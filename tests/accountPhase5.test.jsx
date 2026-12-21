@@ -196,6 +196,113 @@ describe('Phase 5 settings tab routing', () => {
   });
 });
 
+describe('Phase 5.1 account popover regression', () => {
+  // A real browser click is a sequence, not a lone click event.
+  // The outside-dismissal handler listens on pointerdown, so the
+  // full sequence must be exercised to catch immediate dismissal.
+  function realisticClick(el) {
+    fireEvent.pointerDown(el, { pointerId: 1, button: 0 });
+    fireEvent.mouseDown(el, { button: 0 });
+    fireEvent.pointerUp(el, { pointerId: 1, button: 0 });
+    fireEvent.mouseUp(el, { button: 0 });
+    fireEvent.click(el, { button: 0 });
+  }
+
+  function mockFooterRect(trigger, left = 12) {
+    trigger.getBoundingClientRect = () => ({
+      left, top: 730, right: left + 236, bottom: 780,
+      width: 236, height: 50, x: left, y: 730, toJSON() {},
+    });
+  }
+
+  it('stacks above the authenticated shell it is portalled out of', () => {
+    // Root cause of the regression: .fullscreen-chat is fixed with
+    // z-index 9999 and the popover is portalled to document.body,
+    // outside that stacking context. At z-index 120 it mounted
+    // behind the entire application and never appeared.
+    const shell = readFileSync('src/index.css', 'utf8');
+    const css = readFileSync('src/styles/sidebar.css', 'utf8');
+    const shellZ = Number(shell.match(/\.fullscreen-chat \{[^}]*z-index: (\d+)/)[1]);
+    const popoverZ = Number(css.match(/\.account-popover \{[^}]*z-index: (\d+)/)[1]);
+    expect(shellZ).toBe(9999);
+    expect(popoverZ).toBeGreaterThan(shellZ);
+  });
+
+  it.each(['home', 'documents', 'settings', 'help'])(
+    'opens with a realistic click sequence on the %s route, both themes',
+    (view) => {
+      for (const theme of ['light', 'dark']) {
+        document.documentElement.dataset.theme = theme;
+        render(<Sidebar {...sidebarProps({ view })} />);
+        const trigger = screen.getByRole('button', { name: 'Account menu' });
+        mockFooterRect(trigger);
+        realisticClick(trigger);
+        const popover = screen.getByRole('dialog', { name: 'Account' });
+        expect(trigger.getAttribute('aria-expanded')).toBe('true');
+        expect(popover.parentElement).toBe(document.body);
+        // Positioned above the footer (bottom offset clears it by 7px).
+        expect(popover.style.bottom).toBe('77px');
+        expect(popover.style.left).toBe('12px');
+        expect(within(popover).getByText('Personal account')).toBeTruthy();
+        expect(within(popover).getByText('12,500')).toBeTruthy();
+        // Clicking the trigger again closes, without reopening.
+        realisticClick(trigger);
+        expect(screen.queryByRole('dialog', { name: 'Account' })).toBeNull();
+        expect(trigger.getAttribute('aria-expanded')).toBe('false');
+        cleanup();
+      }
+    }
+  );
+
+  it('does not immediately dismiss, and outside/Escape/keyboard work', () => {
+    render(<Sidebar {...sidebarProps()} />);
+    const trigger = screen.getByRole('button', { name: 'Account menu' });
+    mockFooterRect(trigger);
+    realisticClick(trigger);
+    expect(screen.getByRole('dialog', { name: 'Account' })).toBeTruthy();
+    // Pointer down inside the popover must not dismiss it.
+    fireEvent.pointerDown(screen.getByText('Document context'), { pointerId: 1, button: 0 });
+    expect(screen.getByRole('dialog', { name: 'Account' })).toBeTruthy();
+    // Outside realistic sequence closes.
+    realisticClick(document.body);
+    expect(screen.queryByRole('dialog', { name: 'Account' })).toBeNull();
+    // Keyboard: Enter and Space activate a native button via click.
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(trigger);
+    expect(screen.getByRole('dialog', { name: 'Account' })).toBeTruthy();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Account' })).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    fireEvent.keyDown(trigger, { key: ' ' });
+    fireEvent.keyUp(trigger, { key: ' ' });
+    fireEvent.click(trigger);
+    expect(screen.getByRole('dialog', { name: 'Account' })).toBeTruthy();
+  });
+
+  it('opens collapsed and actions work with realistic clicks', async () => {
+    const onOpenSettingsTab = vi.fn();
+    const onSignOut = vi.fn().mockResolvedValue(undefined);
+    render(<Sidebar {...sidebarProps({ open: false, onOpenSettingsTab, onSignOut })} />);
+    const trigger = screen.getByRole('button', { name: 'Account menu' });
+    mockFooterRect(trigger, 8);
+    realisticClick(trigger);
+    const popover = screen.getByRole('dialog', { name: 'Account' });
+    expect(popover.style.left).toBe('8px');
+    realisticClick(within(popover).getByRole('button', { name: /Manage account/ }));
+    expect(onOpenSettingsTab).toHaveBeenCalledWith('account');
+    expect(screen.queryByRole('dialog', { name: 'Account' })).toBeNull();
+
+    realisticClick(trigger);
+    realisticClick(screen.getByRole('button', { name: /Data & privacy/ }));
+    expect(onOpenSettingsTab).toHaveBeenCalledWith('privacy');
+
+    realisticClick(trigger);
+    realisticClick(screen.getByRole('button', { name: 'Sign out' }));
+    await waitFor(() => expect(onSignOut).toHaveBeenCalledTimes(1));
+  });
+});
+
 describe('Phase 5 palette and dimensions', () => {
   it('defines exact account tokens and popover dimensions', () => {
     const tokens = readFileSync('src/styles/design-system.css', 'utf8');
