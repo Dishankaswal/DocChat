@@ -20,7 +20,7 @@ function Sidebar({
   indexedIds,
   indexingId,
   uploadProgress,
-  userEmail,
+  userDisplayName,
   view,
   onNavigate,
   onNewChat,
@@ -257,9 +257,9 @@ function Sidebar({
           aria-label="Open settings"
         >
           <span className="sidebar-avatar" aria-hidden="true">
-            {(userEmail || 'D').slice(0, 1).toUpperCase()}
+            {(userDisplayName || 'D').slice(0, 1).toUpperCase()}
           </span>
-          <span className="user-email-sidebar">{userEmail}</span>
+          <span className="user-name-sidebar">{userDisplayName}</span>
         </button>
       </div>
     </div>

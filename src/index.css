@@ -1038,7 +1038,7 @@ body {
   gap: 0.5rem;
 }
 
-.user-email-sidebar {
+.user-name-sidebar {
   color: #ececec;
   font-size: 0.8rem;
   overflow: hidden;
@@ -1750,7 +1750,7 @@ html[data-theme='light'] .sidebar-chat-item.active,
 html[data-theme='light'] .sidebar-file-item.selected { background: #d3e0f5; }
 html[data-theme='light'] .sidebar-chat-title,
 html[data-theme='light'] .sidebar-file-name,
-html[data-theme='light'] .user-email-sidebar { color: #1a1a1a; }
+html[data-theme='light'] .user-name-sidebar { color: #1a1a1a; }
 html[data-theme='light'] .sidebar-chat-date,
 html[data-theme='light'] .sidebar-file-size { color: #595959; }
 html[data-theme='light'] .sidebar-file-tokens { color: #3b4fd8; }

@@ -38,7 +38,7 @@ function sidebarProps(overrides = {}) {
     indexedIds: ['f1'],
     indexingId: null,
     uploadProgress: '',
-    userEmail: 'dishank@example.com',
+    userDisplayName: 'Dishank Aswal',
     view: 'home',
     onNavigate: vi.fn(),
     onNewChat: vi.fn(),
@@ -103,7 +103,7 @@ describe('signed in app shell', () => {
     const onLogout = vi.fn();
     const { rerender } = render(
       <SettingsPanel
-        userEmail="dishank@example.com"
+        userDisplayName="Dishank Aswal"
         theme="dark"
         onToggleTheme={vi.fn()}
         onLogout={onLogout}
@@ -162,5 +162,24 @@ describe('signed in app shell', () => {
       />
     );
     expect(screen.getByLabelText('Ask a question about your documents').style.height).toBe('0px');
+  });
+});
+
+describe('user display name', () => {
+  it('prefers metadata names and falls back to a formatted email prefix', async () => {
+    const { userDisplayName } = await import('../src/utils/userDisplayName.js');
+    expect(userDisplayName({ email: 'x@example.com', user_metadata: { full_name: 'Dishank Aswal' } })).toBe('Dishank Aswal');
+    expect(userDisplayName({ email: 'x@example.com', user_metadata: { first_name: 'Dishank', last_name: 'Aswal' } })).toBe('Dishank Aswal');
+    expect(userDisplayName({ email: 'dishank.aswal2002@example.com' })).toBe('Dishank Aswal');
+  });
+
+  it('shows the name and initial in the sidebar and settings, not the email', () => {
+    const { rerender } = render(<Sidebar {...sidebarProps()} />);
+    expect(screen.getByText('Dishank Aswal')).toBeTruthy();
+    expect(screen.queryByText(/@example\.com/)).toBeNull();
+    expect(document.querySelector('.sidebar-avatar').textContent).toBe('D');
+    rerender(<SettingsPanel userDisplayName="Dishank Aswal" theme="light" onToggleTheme={vi.fn()} onLogout={vi.fn()} />);
+    expect(screen.getByText('Dishank Aswal')).toBeTruthy();
+    expect(screen.queryByText(/@example\.com/)).toBeNull();
   });
 });
