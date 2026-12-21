@@ -1,0 +1,126 @@
+// @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import Sidebar from '../src/components/chat/Sidebar.jsx';
+import {
+  DocumentsPanel,
+  HelpPanel,
+  SettingsPanel,
+} from '../src/components/chat/AppPanels.jsx';
+
+vi.mock('../src/supabaseClient.js', () => ({
+  default: { auth: {}, from: vi.fn(), rpc: vi.fn() },
+}));
+
+afterEach(() => cleanup());
+
+const file = {
+  id: 'f1',
+  file_name: 'lease.pdf',
+  file_size: 2048,
+  token_estimate: 120,
+  page_count: 4,
+  ingestion_status: 'ready',
+};
+
+function sidebarProps(overrides = {}) {
+  return {
+    open: true,
+    chats: [{ id: 'c1', title: 'Lease questions', updated_at: '2026-12-21' }],
+    currentChatId: 'c1',
+    files: [file],
+    selectedFiles: ['f1'],
+    selectedTokens: 120,
+    wouldExceedLimit: () => false,
+    indexedIds: ['f1'],
+    indexingId: null,
+    uploadProgress: '',
+    userEmail: 'dishank@example.com',
+    view: 'home',
+    onNavigate: vi.fn(),
+    onNewChat: vi.fn(),
+    onLoadChat: vi.fn(),
+    onDeleteChat: vi.fn(),
+    onToggleFile: vi.fn(),
+    onIndexFile: vi.fn(),
+    onDeleteFile: vi.fn(),
+    onUploadFile: vi.fn(),
+    onRetryFile: vi.fn(),
+    ...overrides,
+  };
+}
+
+describe('signed in app shell', () => {
+  it('shows app navigation, chats and documents without privacy or account actions', () => {
+    const props = sidebarProps();
+    render(<Sidebar {...props} />);
+
+    for (const label of ['Home', 'Documents', 'Help', 'Settings']) {
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(label) }));
+    }
+    expect(props.onNavigate.mock.calls.map(([view]) => view)).toEqual([
+      'home',
+      'documents',
+      'help',
+      'settings',
+    ]);
+    expect(screen.getByText('Lease questions')).toBeTruthy();
+    expect(screen.getByText('lease.pdf')).toBeTruthy();
+    expect(screen.queryByText(/Privacy & how your documents/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Logout' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete account' })).toBeNull();
+  });
+
+  it('keeps document actions functional in the Documents view', () => {
+    const onToggleFile = vi.fn();
+    const onOpenChat = vi.fn();
+    render(
+      <DocumentsPanel
+        files={[file]}
+        selectedFiles={[]}
+        indexedIds={[]}
+        indexingId={null}
+        uploadProgress=""
+        wouldExceedLimit={() => false}
+        onToggleFile={onToggleFile}
+        onIndexFile={vi.fn()}
+        onDeleteFile={vi.fn()}
+        onUploadFile={vi.fn()}
+        onRetryFile={vi.fn()}
+        onOpenChat={onOpenChat}
+      />
+    );
+    fireEvent.click(screen.getByLabelText('Select document lease.pdf'));
+    fireEvent.click(screen.getByRole('button', { name: 'Chat with selected documents' }));
+    expect(onToggleFile).toHaveBeenCalledWith('f1');
+    expect(onOpenChat).toHaveBeenCalled();
+  });
+
+  it('puts logout and delete account in Settings and explains use in Help', () => {
+    const onLogout = vi.fn();
+    const { rerender } = render(
+      <SettingsPanel
+        userEmail="dishank@example.com"
+        theme="dark"
+        onToggleTheme={vi.fn()}
+        onLogout={onLogout}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Logout' }));
+    expect(onLogout).toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Delete account' })).toBeTruthy();
+
+    rerender(<HelpPanel onOpenChat={vi.fn()} onOpenDocuments={vi.fn()} />);
+    expect(screen.getByRole('heading', { name: 'Help' })).toBeTruthy();
+    expect(screen.getByText(/Check the source/)).toBeTruthy();
+  });
+
+  it('uses a blurred ocean background with a hideable sidebar', () => {
+    const css = readFileSync('src/index.css', 'utf8');
+    expect(css).toContain("url('./assets/auth-ocean.webp')");
+    expect(css).toContain('filter: blur(18px)');
+    expect(css).toContain('.chat-sidebar.closed');
+    expect(css).toContain('backdrop-filter: blur(22px)');
+  });
+});
