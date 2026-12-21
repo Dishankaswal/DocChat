@@ -1,9 +1,40 @@
 /* Phase 2: My Documents. Semantic tokens only; palette lives in
    design-system.css. Flat workspace, no outer card. */
-.proposed-layout .documents-workspace { padding: 0; }
-.documents-page { min-height: 100%; background: var(--background); color: var(--foreground); }
-.documents-page-inner { max-width: 1200px; margin: 0 auto; padding: 32px; display: grid; gap: 24px; }
+/* The legacy documents workspace was a two-column grid
+   (minmax(0, 1.55fr) minmax(300px, 1fr)) for the old card + chat panel,
+   which confined this page to roughly 60% of the workspace. The table
+   page is a single column: reset the grid so it spans the full main
+   area, and keep this element as the one scroll container. */
+.proposed-layout .documents-workspace {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 0;
+  background: var(--background);
+}
+.documents-page { width: 100%; min-height: 100%; background: var(--background); color: var(--foreground); }
+.documents-page-inner {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 32px;
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+}
+.documents-page-inner > * { width: 100%; min-width: 0; }
+.documents-page-header { margin-bottom: 24px; }
+.documents-stats { margin-bottom: 24px; }
+.documents-toolbar { margin-bottom: 16px; }
+.documents-error, .documents-progress { margin-bottom: 16px; }
+.documents-table-wrap { margin-bottom: 16px; }
+.documents-selection-bar { margin-bottom: 24px; }
 .documents-page-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.documents-page-header .documents-primary-btn { flex: none; }
 .documents-page-header h1 { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; }
 .documents-page-header p { margin: 6px 0 0; font-size: 14px; color: var(--text-secondary); }
 .documents-primary-btn, .documents-chat-selected {
@@ -14,7 +45,7 @@
 }
 .documents-primary-btn:hover, .documents-chat-selected:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
 .documents-primary-btn svg, .documents-chat-selected svg { width: 17px; height: 17px; }
-.documents-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.documents-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .documents-stat {
   padding: 16px; display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 10px;
   border: 1px solid var(--border); border-radius: 8px; background: var(--background);
@@ -44,9 +75,9 @@
   border: 1px solid var(--border); border-radius: 7px; background: var(--background);
   color: var(--foreground); padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer;
 }
-.documents-progress { margin: -8px 0 0; color: var(--text-secondary); font-size: 14px; }
+.documents-progress { margin-top: 0; color: var(--text-secondary); font-size: 14px; }
 .documents-table-wrap { border: 1px solid var(--border); border-radius: 8px; overflow: visible; background: var(--background); }
-.documents-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.documents-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 14px; }
 .documents-table th {
   height: 40px; padding: 0 12px; text-align: left; font-size: 12.5px; font-weight: 500;
   color: var(--muted-foreground); border-bottom: 1px solid var(--border); background: var(--sidebar);
@@ -109,6 +140,11 @@
 .documents-selection-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--text-secondary); }
 .documents-chat-selected:disabled { background: var(--sidebar-accent); border-color: var(--border); color: var(--muted-foreground); cursor: default; }
 .documents-dropzone {
+  /* Legacy rule capped this at min(460px, 100%); span the content width. */
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  box-sizing: border-box;
   min-height: 120px; padding: 20px 16px; display: grid; justify-items: center; align-content: center; gap: 4px;
   border: 1px dashed var(--border); border-radius: 8px; background: var(--background);
   color: var(--text-secondary); text-align: center; cursor: pointer; transition: background-color 180ms ease, border-color 180ms ease;
@@ -139,7 +175,7 @@
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 @media (max-width: 1100px) { .documents-page-inner { padding: 24px; } }
 @media (max-width: 768px) {
-  .documents-page-inner { padding: 16px; gap: 18px; }
+  .documents-page-inner { padding: 16px; }
   .documents-page-header { flex-wrap: wrap; }
   .documents-stats { gap: 10px; }
   .documents-stat { padding: 12px; grid-template-columns: 1fr; row-gap: 2px; }

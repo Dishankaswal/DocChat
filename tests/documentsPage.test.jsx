@@ -100,4 +100,21 @@ describe('My Documents page', () => {
     expect(css).toContain('height: 60px');
     expect(css).toContain('@media (max-width: 768px)');
   });
+
+  it('spans the full workspace instead of the legacy two-column grid', () => {
+    const css = readFileSync('src/styles/documents.css', 'utf8');
+    // Legacy .documents-workspace grid confined the page to ~60% width.
+    expect(css).toMatch(/\.proposed-layout \.documents-workspace \{[^}]*display: block;/);
+    expect(css).toMatch(/\.proposed-layout \.documents-workspace \{[^}]*overflow-y: auto;/);
+    expect(css).toMatch(/\.documents-page-inner \{[^}]*width: 100%;[^}]*max-width: 1200px;[^}]*margin: 0 auto;/);
+    expect(css).toContain('.documents-page-inner > * { width: 100%; min-width: 0; }');
+    expect(css).toContain('grid-template-columns: repeat(3, minmax(0, 1fr))');
+    // Legacy dropzone was capped at min(460px, 100%).
+    expect(css).toMatch(/\.documents-dropzone \{[^}]*width: 100%;[^}]*max-width: none;[^}]*min-height: 120px;/);
+    // Approved section spacing.
+    expect(css).toContain('.documents-page-header { margin-bottom: 24px; }');
+    expect(css).toContain('.documents-toolbar { margin-bottom: 16px; }');
+    expect(css).toContain('.documents-selection-bar { margin-bottom: 24px; }');
+    expect(css).toContain('@media (max-width: 1100px) { .documents-page-inner { padding: 24px; } }');
+  });
 });
