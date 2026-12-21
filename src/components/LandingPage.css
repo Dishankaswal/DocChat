@@ -95,6 +95,8 @@
 .landing-footer{display:grid;grid-template-columns:2fr 1fr 1fr 1.4fr;gap:2.5rem;padding:3rem clamp(1.25rem,5vw,4rem);color:var(--muted);background:#fff;border-top:1px solid var(--line)}
 .landing-footer h3{color:var(--ink);font-size:.95rem;margin:0 0 1rem}
 .landing-footer nav,.landing-footer-actions{display:flex;flex-direction:column;align-items:flex-start;gap:.7rem}
+.landing-footer-actions{width:min(100%,230px)}
+.landing-footer-actions .landing-btn{box-sizing:border-box;width:100%;min-height:48px;margin:0;padding:.75rem 1.1rem;border-radius:12px;text-align:center}
 .landing-footer-brand strong{color:var(--ink);font-size:1.2rem}
 .landing-footer-brand p{line-height:1.6;max-width:320px}
 .landing-footer-brand span{font-size:.9rem}
