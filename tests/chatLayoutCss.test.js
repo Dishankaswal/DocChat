@@ -30,11 +30,21 @@ describe('chat layout legacy CSS regressions', () => {
       /\.fullscreen-chat\.docsgpt-layout \.chat-input-area \{[^}]*flex-direction: column;[^}]*align-items: center;/s
     );
     expect(css).toMatch(
-      /\.fullscreen-chat\.docsgpt-layout \.chat-input-area \.input-wrapper \{[^}]*width: min\(980px, 100%\);/s
+      /\.fullscreen-chat\.docsgpt-layout \.chat-input-area \.input-wrapper \{[^}]*width: min\(800px, 100%\);/s
     );
     expect(css).toMatch(
       /\.fullscreen-chat\.docsgpt-layout \.chat-input-area \.composer-hint \{[^}]*text-align: center;/s
     );
+  });
+
+  it('uses a zoomed-out compact scale', () => {
+    expect(css).toContain('.fullscreen-chat.docsgpt-layout { font-size: 14.5px; }');
+    expect(css).toContain('.docsgpt-layout .chat-sidebar { width: 300px; flex-basis: 300px; }');
+    expect(css).toMatch(
+      /\.docsgpt-layout \.chat-empty-state h1 \{ font-size: clamp\(1\.55rem, 2\.6vw, 2rem\);/
+    );
+    expect(css).toContain('.docsgpt-layout .sample-prompt-btn { max-width: 560px; padding: 9px 18px;');
+    expect(css).toContain('.docsgpt-layout .input-wrapper { min-height: 104px;');
   });
 
   it('keeps the sidebar account name readable', () => {

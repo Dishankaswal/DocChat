@@ -3292,3 +3292,75 @@ body { background: #f7f7f8; color: #1a1a1a; }
 .fullscreen-chat.docsgpt-layout .chat-input-area .composer-hint {
   width: min(980px, 100%); max-width: 980px; margin: 10px auto 0; text-align: center;
 }
+
+/* Zoomed-out scale: compact sidebar, type and spacing. */
+.fullscreen-chat.docsgpt-layout { font-size: 14.5px; }
+.docsgpt-layout .chat-sidebar { width: 300px; flex-basis: 300px; }
+.docsgpt-layout .chat-sidebar.closed { margin-left: -300px; }
+.docsgpt-layout .sidebar-header { padding: 16px 16px 4px; }
+.docsgpt-layout .sidebar-brand { font-size: 0.92rem; gap: 8px; }
+.docsgpt-layout .sidebar-brand small { font-size: 0.72rem; }
+.docsgpt-layout .sidebar-brand-icon { width: 30px; height: 30px; border-radius: 8px; }
+.docsgpt-layout .sidebar-collapse-btn { width: 30px; height: 30px; font-size: 1.15rem; }
+.docsgpt-layout .new-chat-btn { margin: 18px -6px 2px; width: calc(100% + 12px); padding: 8px 12px; font-size: 0.9rem; }
+.docsgpt-layout .sidebar-nav { margin: 0 -6px; }
+.docsgpt-layout .sidebar-nav button,
+.docsgpt-layout .sidebar-settings-row { padding: 8px 12px; font-size: 0.9rem; gap: 9px; }
+.docsgpt-layout .sidebar-nav-icon { width: 16px; height: 16px; flex-basis: 16px; }
+.docsgpt-layout .sidebar-nav-icon svg { width: 15px; height: 15px; }
+.docsgpt-layout .sidebar-content { padding: 22px 12px 10px; }
+.docsgpt-layout .sidebar-section h3 { font-size: 0.9rem; margin-bottom: 8px; }
+.docsgpt-layout .sidebar-search-toggle { width: 30px; height: 30px; font-size: 1rem; margin-bottom: 4px; }
+.docsgpt-layout .sidebar-chat-item { padding: 8px 12px; font-size: 0.88rem; }
+.docsgpt-layout .sidebar-chat-title { font-size: 0.88rem; }
+.docsgpt-layout .sidebar-chat-date { font-size: 0.7rem; }
+.docsgpt-layout .sidebar-footer { padding: 8px 12px 12px; }
+.docsgpt-layout .sidebar-account { padding: 6px 8px; gap: 9px; }
+.docsgpt-layout .sidebar-avatar { width: 30px; height: 30px; flex-basis: 30px; font-size: 0.74rem; }
+.docsgpt-layout .user-name-sidebar { font-size: 0.88rem; }
+.docsgpt-layout .sidebar-account-tokens { font-size: 0.7rem; }
+.docsgpt-layout .sidebar-help-row { margin-top: 6px; padding-top: 10px; }
+.docsgpt-layout .chat-topbar { height: 52px; flex-basis: 52px; padding: 0 18px; }
+.docsgpt-layout .topbar-avatar { width: 34px; height: 34px; flex-basis: 34px; font-size: 0.76rem; }
+.docsgpt-layout .chat-messages-area { padding: 0 18px; }
+.docsgpt-layout .messages-list,
+.docsgpt-layout .chat-empty-state { max-width: 800px; }
+.docsgpt-layout .chat-empty-state { padding: 28px 0 20px; }
+.docsgpt-layout .chat-empty-state h1 { font-size: clamp(1.55rem, 2.6vw, 2rem); margin-bottom: 10px; }
+.docsgpt-layout .empty-hint { font-size: 0.92rem; line-height: 1.5; max-width: 560px; }
+.docsgpt-layout .chat-upload-prompt { margin-top: 18px; padding: 10px 22px; font-size: 0.92rem; gap: 8px; }
+.docsgpt-layout .sample-prompts { gap: 8px; margin-top: 24px; }
+.docsgpt-layout .sample-prompt-btn { max-width: 560px; padding: 9px 18px; font-size: 0.88rem; }
+.docsgpt-layout .messages-list { gap: 24px; padding: 36px 0 26px; }
+.docsgpt-layout .chat-message { gap: 10px; }
+.docsgpt-layout .message-avatar { width: 28px; height: 28px; flex-basis: 28px; }
+.docsgpt-layout .chat-message .message-text { line-height: 1.6; font-size: 0.94rem; }
+.docsgpt-layout .chat-message.user .message-text,
+.fullscreen-chat.docsgpt-layout .chat-message.user .message-text { max-width: min(520px, 78%); padding: 10px 16px; border-radius: 20px; font-size: 0.94rem; }
+.docsgpt-layout .chat-message.assistant .message-text { max-width: 720px; font-size: 0.94rem; }
+.docsgpt-layout .message-actions { margin-top: 8px; }
+.docsgpt-layout .message-actions button { width: 30px; height: 30px; padding: 6px; }
+.docsgpt-layout .message-actions svg { width: 16px; height: 16px; }
+.docsgpt-layout .citation-chip { padding: 6px 11px; font-size: 0.8rem; }
+.docsgpt-layout .chat-input-area { padding: 6px 20px 10px; }
+.fullscreen-chat.docsgpt-layout .chat-input-area .input-wrapper { width: min(800px, 100%); max-width: 800px; }
+.fullscreen-chat.docsgpt-layout .chat-input-area .composer-hint { width: min(800px, 100%); max-width: 800px; margin-top: 7px; }
+.docsgpt-layout .input-wrapper { min-height: 104px; padding: 13px 14px 9px; border-radius: 22px; }
+.docsgpt-layout .input-wrapper textarea { min-height: 44px; max-height: 132px; font-size: 0.94rem; line-height: 1.45; }
+.docsgpt-layout .composer-toolbar { margin-top: 4px; }
+.docsgpt-layout .composer-tool-btn { padding: 7px 12px; font-size: 0.84rem; }
+.docsgpt-layout .input-wrapper .send-btn { width: 34px; height: 34px; flex-basis: 34px; font-size: 0.95rem; }
+.docsgpt-layout .composer-hint { font-size: 0.74rem; }
+.docsgpt-layout .documents-workspace,
+.docsgpt-layout .app-panel-scroll { padding: 20px 18px; }
+.docsgpt-layout .documents-card,
+.docsgpt-layout .app-panel { max-width: 780px; }
+@media (max-width: 1100px) {
+  .docsgpt-layout .chat-sidebar { width: 272px; flex-basis: 272px; }
+  .docsgpt-layout .chat-sidebar.closed { margin-left: -272px; }
+}
+@media (max-width: 768px) {
+  .docsgpt-layout .chat-sidebar { width: min(86vw, 320px); flex-basis: auto; }
+  .docsgpt-layout .chat-sidebar.closed { margin-left: 0; }
+  .docsgpt-layout .chat-input-area { padding-left: 12px; padding-right: 12px; }
+}
