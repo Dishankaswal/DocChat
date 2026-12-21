@@ -19,7 +19,9 @@ and Netlify Serverless Functions.
 
 https://my-docchat.netlify.app/
 
-Try it in under a minute:
+**No sign-in needed for a first look:** open the [guided demo](https://my-docchat.netlify.app/?demo=1) and ask questions about the built-in sample lease — cited answers run entirely in your browser.
+
+Try the full product in under a minute:
 
 1. Create an account and verify your email.
 2. Upload a PDF or text file from the sidebar.
@@ -37,13 +39,17 @@ Try it in under a minute:
 - 💬 Multi-turn conversational memory
 - 🔎 Semantic search over document sections (Gemini embeddings + pgvector)
 - 📌 Inline citations with expandable source sections and relevance scores
+- 💾 Citations persist with saved chats and restore on reload
+- 🎬 Guided demo with a sample document — no account required
+- 🧪 Offline RAG evaluation harness (`npm run eval:rag`) with Recall@k / MRR
+- ⌨️ Keyboard shortcuts (Ctrl/Cmd+K new chat, Ctrl/Cmd+/ focus, Ctrl/Cmd+Shift+L theme) and light/dark themes
 - 📚 Multi-document context selection with removable document chips
 - ✨ Sample prompts, copy answer and regenerate
 - ⚡ Streaming AI responses
 - 📊 Estimated document token usage tracking
 - 🕒 Persistent chat history
 - 🎨 Rich Markdown rendering
-- 🌙 Dark-themed chat interface
+- 🌙 Light/dark chat themes
 - 🛡️ Server-side Gemini API integration
 
 ## 🧩 Tech Stack
@@ -209,8 +215,10 @@ npm install
 Configure the Supabase database (`setup-database.sql`,
 `setup-chats-table.sql`) and environment variables. To enable
 semantic search, also run the pgvector migration — see
-[docs/RAG_SETUP.md](docs/RAG_SETUP.md). Chat works without it via
-local retrieval.
+[docs/RAG_SETUP.md](docs/RAG_SETUP.md). To persist citations with
+saved chats, run `supabase/migrations/20261221_chat_message_citations.sql`.
+Chat works without either migration via local retrieval and
+session-only sources.
 
 Run the frontend and serverless backend together:
 
@@ -225,6 +233,7 @@ Run quality checks (no real credentials needed):
 ```bash
 npm run lint
 npm test
+npm run eval:rag
 npm run build
 ```
 
@@ -292,7 +301,6 @@ DocChat is designed to run at $0 on free tiers:
 ## 💡 Future Improvements
 
 - Hybrid retrieval (vector + keyword) with reranking
-- Persist citations with saved chat messages
 - Durable per-user API rate limiting
 - Database security auditing
 - Custom SMTP email delivery
@@ -300,7 +308,7 @@ DocChat is designed to run at $0 on free tiers:
 - Resend verification email
 - DOCX document parsing
 - Large document processing optimization
-- Component/integration tests
+- End-to-end browser tests
 - Screenshot/GIF walkthrough in this README
 
 ## 👨‍💻 Author
