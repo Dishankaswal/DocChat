@@ -3,6 +3,7 @@ import { Chip } from '../ui';
 import { ACCEPTED_FILE_TYPES } from '../../utils/fileValidation';
 
 const MAX_TEXTAREA_HEIGHT = 160;
+const MIN_TEXTAREA_HEIGHT = 44;
 
 const Composer = forwardRef(function Composer(
   {
@@ -12,7 +13,9 @@ const Composer = forwardRef(function Composer(
   },
   textareaRef
 ) {
-  const [sourcesOpen, setSourcesOpen] = useState(false);
+  const [openPanel, setOpenPanel] = useState(null);
+  const sourcesOpen = openPanel === 'knowledge';
+  const documentsOpen = openPanel === 'documents';
   const [query, setQuery] = useState('');
   const wrapRef = useRef(null);
 
@@ -20,18 +23,18 @@ const Composer = forwardRef(function Composer(
     const textarea = textareaRef.current;
     if (!textarea) return;
     textarea.style.height = 'auto';
-    textarea.style.height = `${Math.min(Math.max(textarea.scrollHeight, 56), MAX_TEXTAREA_HEIGHT)}px`;
+    textarea.style.height = `${Math.min(Math.max(textarea.scrollHeight, MIN_TEXTAREA_HEIGHT), MAX_TEXTAREA_HEIGHT)}px`;
     textarea.style.overflowY = textarea.scrollHeight > MAX_TEXTAREA_HEIGHT ? 'auto' : 'hidden';
   }, [input, textareaRef]);
 
   useEffect(() => {
-    if (!sourcesOpen) return undefined;
-    const onDoc = (e) => { if (!wrapRef.current?.contains(e.target)) setSourcesOpen(false); };
-    const onKey = (e) => { if (e.key === 'Escape') setSourcesOpen(false); };
+    if (!openPanel) return undefined;
+    const onDoc = (e) => { if (!wrapRef.current?.contains(e.target)) setOpenPanel(null); };
+    const onKey = (e) => { if (e.key === 'Escape') setOpenPanel(null); };
     document.addEventListener('mousedown', onDoc);
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onKey); };
-  }, [sourcesOpen]);
+  }, [openPanel]);
 
   const visible = files.filter((f) => f.file_name.toLowerCase().includes(query.trim().toLowerCase()));
   const handleFile = (e) => {
@@ -61,28 +64,41 @@ const Composer = forwardRef(function Composer(
             }}
             placeholder="How can DocChat help you?"
             disabled={loading}
-            rows={2}
+            rows={1}
           />
           <div className="composer-toolbar">
             <div className="composer-tools-left">
+              <input
+                type="file" id="composer-attach-input" accept={ACCEPTED_FILE_TYPES}
+                style={{ display: 'none' }} onChange={handleFile}
+              />
+              <label htmlFor="composer-attach-input" className="composer-attach-btn" aria-label="Attach document" title="Attach document">
+                <span aria-hidden="true">+</span><span className="sr-only">Attach</span>
+              </label>
               <button
                 type="button"
                 className="composer-tool-btn sources-btn"
                 aria-haspopup="dialog"
                 aria-expanded={sourcesOpen}
-                onClick={() => setSourcesOpen(!sourcesOpen)}
+                aria-controls="composer-knowledge-panel"
+                onClick={() => setOpenPanel(sourcesOpen ? null : 'knowledge')}
               >
-                <span aria-hidden="true">▤</span> Knowledge
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h5v16H5zM12 4h5v16h-5zM19 5l3 1-4 15-3-1z" /></svg> Knowledge
                 {selectedFiles.length > 0 && <span className="sources-count">{selectedFiles.length}</span>}
-                <span aria-hidden="true">▾</span>
+                <span aria-hidden="true">⌄</span>
               </button>
-              <input
-                type="file" id="composer-attach-input" accept={ACCEPTED_FILE_TYPES}
-                style={{ display: 'none' }} onChange={handleFile}
-              />
-              <label htmlFor="composer-attach-input" className="composer-tool-btn attach-btn">
-                <span aria-hidden="true">＋</span> Attach
-              </label>
+              <button
+                type="button"
+                className="composer-tool-btn documents-btn"
+                aria-haspopup="dialog"
+                aria-expanded={documentsOpen}
+                aria-controls="composer-documents-panel"
+                aria-label="Select existing documents"
+                onClick={() => setOpenPanel(documentsOpen ? null : 'documents')}
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l4 4v14H8zM16 3v5h5M5 7v14h11" /></svg> Documents
+                {files.length > 0 && <span className="sources-count">{files.length}</span>}
+              </button>
             </div>
             {loading ? (
               <button type="button" aria-label="Stop generating" onClick={onStop} className="send-btn stop-btn">
@@ -98,10 +114,10 @@ const Composer = forwardRef(function Composer(
             )}
           </div>
           {sourcesOpen && (
-            <div className="sources-popover" role="dialog" aria-label="Choose knowledge sources">
+            <div id="composer-knowledge-panel" className="sources-popover" role="dialog" aria-label="Choose knowledge sources">
               <div className="sources-popover-head">
                 <strong>Knowledge</strong>
-                <button type="button" onClick={() => { setSourcesOpen(false); onOpenDocuments?.(); }}>
+                <button type="button" onClick={() => { setOpenPanel(null); onOpenDocuments?.(); }}>
                   Manage documents
                 </button>
               </div>
@@ -139,6 +155,31 @@ const Composer = forwardRef(function Composer(
               <label htmlFor="composer-attach-input" className="sources-upload">
                 <span aria-hidden="true">⇪</span> Upload a document
               </label>
+            </div>
+          )}
+          {documentsOpen && (
+            <div id="composer-documents-panel" className="sources-popover documents-popover" role="dialog" aria-label="Choose existing documents">
+              <div className="sources-popover-head">
+                <strong>Documents</strong>
+                <button type="button" onClick={() => { setOpenPanel(null); onOpenDocuments?.(); }}>Manage documents</button>
+              </div>
+              <div className="sources-search">
+                <span aria-hidden="true">⌕</span>
+                <input type="search" aria-label="Search existing documents" placeholder="Search documents" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
+              </div>
+              <div className="sources-list">
+                {files.length === 0 ? <p className="sources-empty">No documents yet. Use + to attach one.</p> : visible.length === 0 ? <p className="sources-empty">No documents match your search.</p> : visible.map((file) => {
+                  const isSelected = selectedFiles.includes(file.id);
+                  return (
+                    <label key={file.id} className={`sources-item${isSelected ? ' selected' : ''}`}>
+                      <input type="checkbox" aria-label={`Select existing document ${file.file_name}`} checked={isSelected} disabled={!isSelected && wouldExceedLimit(file.id)} onChange={() => onToggleFile?.(file.id)} />
+                      <span aria-hidden="true">▤</span>
+                      <span className="sources-item-name">{file.file_name}</span>
+                      {file.page_count ? <small>{file.page_count} pages</small> : null}
+                    </label>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>

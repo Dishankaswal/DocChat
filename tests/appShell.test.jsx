@@ -207,7 +207,7 @@ describe('signed in app shell', () => {
         onRetry={vi.fn()}
       />
     );
-    expect(screen.getByLabelText('Ask a question about your documents').style.height).toBe('56px');
+    expect(screen.getByLabelText('Ask a question about your documents').style.height).toBe('44px');
     expect(screen.getByRole('button', { name: /Knowledge/ })).toBeTruthy();
     expect(screen.getByText('Attach')).toBeTruthy();
     expect(screen.getByPlaceholderText('How can DocChat help you?')).toBeTruthy();
