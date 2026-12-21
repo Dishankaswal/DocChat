@@ -28,6 +28,7 @@ function App() {
     return auth === 'login' || auth === 'signup' || auth === 'forgot' ? auth : null;
   });
   const [showSplash, setShowSplash] = useState(false);
+  const [appReady, setAppReady] = useState(false);
   const initialSessionCheckedRef = useRef(false);
   const sessionRef = useRef(null);
   const authModeRef = useRef(authMode);
@@ -68,9 +69,13 @@ function App() {
         clearViewParams();
         setAuthMode(null);
         setDemo(false);
+        setAppReady(false);
         setShowSplash(true);
       }
-      if (event === 'SIGNED_OUT') setShowSplash(false);
+      if (event === 'SIGNED_OUT') {
+        setShowSplash(false);
+        setAppReady(false);
+      }
     });
 
     return () => subscription.unsubscribe();
@@ -123,9 +128,7 @@ function App() {
             }}
           />
         </div>
-      ) : showSplash && session ? (
-        <OceanSplash onDone={() => setShowSplash(false)} />
-      ) : demo ? (
+      ) : demo && !session ? (
         <Suspense fallback={<div className="loading-screen"><h1>Loading...</h1></div>}>
           <DemoMode onExit={backHome} />
         </Suspense>
@@ -190,7 +193,14 @@ function App() {
             userId={session.user.id}
             userEmail={session.user.email}
             onLogout={handleLogout}
+            onReady={() => setAppReady(true)}
           />
+          {showSplash && (
+            <OceanSplash
+              ready={appReady}
+              onDone={() => setShowSplash(false)}
+            />
+          )}
         </Suspense>
       )}
     </ErrorBoundary>
