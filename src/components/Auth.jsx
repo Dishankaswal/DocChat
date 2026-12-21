@@ -90,8 +90,8 @@ function PasswordField({
   );
 }
 
-function Auth() {
-  const [mode, setMode] = useState('login'); // login | signup | forgot
+function Auth({ initialMode = 'login' }) {
+  const [mode, setMode] = useState(initialMode === 'signup' ? 'signup' : 'login'); // login | signup | forgot
   const isLogin = mode !== 'signup';
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
