@@ -1,4 +1,4 @@
-import { forwardRef, useLayoutEffect } from 'react';
+import { forwardRef, useLayoutEffect, useState } from 'react';
 
 const MAX_TEXTAREA_HEIGHT = 128;
 
@@ -15,6 +15,7 @@ const Composer = forwardRef(function Composer(
       textarea.scrollHeight > MAX_TEXTAREA_HEIGHT ? 'auto' : 'hidden';
   }, [input, textareaRef]);
 
+  const [expanded, setExpanded] = useState(false);
   const handleInput = (e) => {
     onInput(e.target.value);
   };
@@ -33,7 +34,7 @@ const Composer = forwardRef(function Composer(
         </div>
       )}
       <div className="chat-input-area">
-        <div className="input-wrapper">
+        <div className={`input-wrapper${expanded ? ' expanded' : ''}`}>
           <textarea
             aria-label="Ask a question about your documents"
             ref={textareaRef}
@@ -49,6 +50,15 @@ const Composer = forwardRef(function Composer(
             disabled={loading}
             rows={1}
           />
+          <button
+            type="button"
+            className="composer-expand-btn"
+            aria-label={expanded ? 'Shrink message box' : 'Expand message box'}
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? '⤡' : '⤢'}
+          </button>
           {loading ? (
             <button
               type="button"

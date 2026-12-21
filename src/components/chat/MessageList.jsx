@@ -31,11 +31,16 @@ function MessageList({
         <h1>Ready when you are.</h1>
         <p className="empty-hint">
           {files.length === 0
-            ? 'Upload a PDF, image or text file from the sidebar to get started.'
+            ? 'Upload a PDF, image or text file to get started.'
             : selectedFiles.length === 0
-              ? 'Select documents from the sidebar, then ask a question. Answers cite the exact sections they came from.'
+              ? 'Select a document from Files, then ask a question. Answers cite the exact sections they came from.'
               : 'Ask anything about your selected documents. Answers cite the exact sections they came from.'}
         </p>
+        {selectedFiles.length === 0 && (
+          <label htmlFor="files-upload-input" className="chat-upload-prompt">
+            <span aria-hidden="true">⇪</span> Upload a document
+          </label>
+        )}
         <div className="sample-prompts">
           {SAMPLE_PROMPTS.map((prompt) => (
             <button

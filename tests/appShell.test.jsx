@@ -7,6 +7,7 @@ import Composer from '../src/components/chat/Composer.jsx';
 import Sidebar from '../src/components/chat/Sidebar.jsx';
 import {
   DocumentsPanel,
+  FilesColumn,
   HelpPanel,
   NewChatPanel,
   SettingsPanel,
@@ -69,7 +70,7 @@ describe('signed in app shell', () => {
       'settings',
     ]);
     expect(screen.getByText('Lease questions')).toBeTruthy();
-    expect(screen.getByText('lease.pdf')).toBeTruthy();
+    expect(screen.queryByText('lease.pdf')).toBeNull();
     expect(screen.queryByText(/Privacy & how your documents/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Logout' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete account' })).toBeNull();
@@ -119,13 +120,51 @@ describe('signed in app shell', () => {
     expect(screen.getByText(/Check the source/)).toBeTruthy();
   });
 
-  it('uses ocean sunset sidebar, dark centre chat and hideable sidebar', () => {
+  it('uses viewer layout: ocean shell, glass sidebar, files column, frosted chat', () => {
     const css = readFileSync('src/index.css', 'utf8');
-    expect(css).toContain("url('./assets/auth-ocean.webp') 30% center");
-    expect(css).toContain('.chat-main-area { flex: 1; min-width: 0; display: flex; flex-direction: column; background: #11151d; }');
+    expect(css).toContain('.fullscreen-chat.viewer-layout');
+    expect(css).toContain('width: 255px; flex: 0 0 255px;');
+    expect(css).toContain('margin-top: 38px;');
+    expect(css).toContain('.files-column {');
+    expect(css).toContain('width: 370px; flex: 0 0 370px;');
+    expect(css).toContain('rgba(122,152,178,0.62)');
     expect(css).toContain('.chat-sidebar.closed');
     expect(css).toContain('.document-viewer {');
     expect(css).toContain('.citation-chip {');
+  });
+
+  it('files column searches, lists and shows storage usage', () => {
+    const onOpenFile = vi.fn();
+    const props = {
+      files: [file, { ...file, id: 'f2', file_name: 'paper.pdf' }],
+      selectedFiles: ['f1'], selectedTokens: 120, indexedIds: ['f1'], indexingId: null,
+      uploadProgress: '', wouldExceedLimit: () => false, onToggleFile: vi.fn(),
+      onIndexFile: vi.fn(), onDeleteFile: vi.fn(), onUploadFile: vi.fn(),
+      onRetryFile: vi.fn(), onOpenFile,
+    };
+    render(<FilesColumn {...props} />);
+    expect(screen.getByRole('heading', { name: 'Files' })).toBeTruthy();
+    expect(screen.getByText('lease.pdf')).toBeTruthy();
+    expect(screen.getByText(/Storage used/)).toBeTruthy();
+    expect(screen.getByText(/2 files/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Search files'), { target: { value: 'paper' } });
+    expect(screen.queryByText('lease.pdf')).toBeNull();
+    expect(screen.getByText('paper.pdf')).toBeTruthy();
+    fireEvent.click(screen.getByText('paper.pdf'));
+    expect(onOpenFile).toHaveBeenCalledWith(expect.objectContaining({ id: 'f2' }));
+  });
+
+  it('files column empty state offers upload', () => {
+    render(
+      <FilesColumn
+        files={[]} selectedFiles={[]} selectedTokens={0} indexedIds={[]} indexingId={null}
+        uploadProgress="" wouldExceedLimit={() => false} onToggleFile={vi.fn()}
+        onIndexFile={vi.fn()} onDeleteFile={vi.fn()} onUploadFile={vi.fn()} onRetryFile={vi.fn()}
+      />
+    );
+    expect(screen.getByText('No files yet')).toBeTruthy();
+    expect(screen.getByText(/Upload a file/)).toBeTruthy();
+    expect(screen.getByText(/0 files/)).toBeTruthy();
   });
 
   it('keeps the composer compact with a balanced stop button', () => {

@@ -7,7 +7,7 @@ import Sidebar from './chat/Sidebar';
 import MessageList from './chat/MessageList';
 import Composer from './chat/Composer';
 import DocumentViewer from './chat/DocumentViewer';
-import { DocumentsPanel, HelpPanel, NewChatPanel, SettingsPanel } from './chat/AppPanels';
+import { DocumentsPanel, FilesColumn, HelpPanel, SettingsPanel } from './chat/AppPanels';
 
 function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
   const chat = useDocChat(userId);
@@ -66,32 +66,36 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
   };
 
   return (
-    <div className={`fullscreen-chat${view === 'documents' ? ' documents-mode' : ''}`}>
+    <div className={`fullscreen-chat viewer-layout${view === 'documents' ? ' documents-mode' : ''}`}>
       <Sidebar
         open={sidebarOpen}
         chats={chat.chats}
         currentChatId={chat.currentChatId}
-        files={chat.files}
-        selectedFiles={chat.selectedFiles}
         selectedTokens={chat.selectedTokens}
-        wouldExceedLimit={chat.wouldExceedLimit}
-        indexedIds={chat.indexedIds}
-        indexingId={chat.indexingId}
-        uploadProgress={chat.uploadProgress}
         userDisplayName={userDisplayName}
         view={view}
         onNavigate={(next) => { setView(next); if (window.innerWidth <= 768) setSidebarOpen(false); }}
         onNewChat={chat.newChat}
         onLoadChat={chat.loadChat}
         onDeleteChat={chat.deleteChat}
+      />
+
+      <div className={`chat-workspace ${viewer ? 'viewer-open' : ''}`}>
+      <FilesColumn
+        files={chat.files}
+        selectedFiles={chat.selectedFiles}
+        selectedTokens={chat.selectedTokens}
+        indexedIds={chat.indexedIds}
+        indexingId={chat.indexingId}
+        uploadProgress={chat.uploadProgress}
+        wouldExceedLimit={chat.wouldExceedLimit}
         onToggleFile={chat.toggleFileSelection}
         onIndexFile={chat.indexFile}
         onDeleteFile={chat.deleteFile}
         onUploadFile={chat.uploadFile}
         onRetryFile={chat.retryFile}
+        onOpenFile={(file) => setViewer({ file, citation: null })}
       />
-
-      <div className={`chat-workspace ${viewer ? 'viewer-open' : ''}`}>
       <div className="chat-main-area">
         <div className="chat-topbar">
           <button
@@ -174,12 +178,6 @@ function ChatInterface({ userId, onLogout, userDisplayName, onReady }) {
               onUploadFile={chat.uploadFile}
               onRetryFile={chat.retryFile}
               onOpenChat={() => setView('home')}
-            />
-            <NewChatPanel
-              hasDocuments={chat.files.length > 0}
-              loading={chat.loading}
-              onOpenChat={() => setView('home')}
-              onSendPrompt={(prompt) => { setView('home'); chat.sendMessage(prompt); }}
             />
           </div>
         ) : view === 'help' ? (
