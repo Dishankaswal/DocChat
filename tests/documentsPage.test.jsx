@@ -16,7 +16,7 @@ function props(overrides = {}) {
     wouldExceedLimit: () => false, onToggleFile: vi.fn(), onSelectFiles: vi.fn(),
     onIndexFile: vi.fn(), onDeleteFile: vi.fn(async () => true), onUploadFile: vi.fn(async () => {}),
     onRetryFile: vi.fn(), onRetryLoad: vi.fn(), onChatWithSelected: vi.fn(),
-    onPreviewFile: vi.fn(), onDownloadFile: vi.fn(), onAddToKnowledge: vi.fn(), ...overrides,
+    onPreviewFile: vi.fn(), onDownloadFile: vi.fn(), onSelectForChat: vi.fn(), ...overrides,
   };
 }
 afterEach(() => cleanup());

@@ -1,23 +1,61 @@
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Chip } from '../ui';
 import { ACCEPTED_FILE_TYPES } from '../../utils/fileValidation';
+import { documentKind, documentStatus } from './DocumentsPage';
 
 const MAX_TEXTAREA_HEIGHT = 160;
 const MIN_TEXTAREA_HEIGHT = 44;
+const MAX_VISIBLE_CHIPS = 3;
 
+const iconProps = {
+  viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75,
+  strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
+};
+const ICONS = {
+  plus: <svg {...iconProps}><path d="M12 5v14M5 12h14" /></svg>,
+  files: <svg {...iconProps}><path d="M15 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M15 3v5h5M9 13h6M9 17h6" /></svg>,
+  chevron: <svg {...iconProps}><path d="m6 9 6 6 6-6" /></svg>,
+  search: <svg {...iconProps}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>,
+  x: <svg {...iconProps}><path d="M6 6l12 12M18 6 6 18" /></svg>,
+  image: <svg {...iconProps}><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="8.5" cy="10" r="1.5" /><path d="m5 17 5-5 3 3 2-2 4 4" /></svg>,
+  sheet: <svg {...iconProps}><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M8 13h8M8 17h8M12 13v8" /></svg>,
+  code: <svg {...iconProps}><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="m10 13-2 2 2 2m4-4 2 2-2 2" /></svg>,
+  check: <svg {...iconProps}><circle cx="12" cy="12" r="9" /><path d="m8.5 12.5 2.5 2.5 5-5" /></svg>,
+  clock: <svg {...iconProps}><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>,
+  loader: <svg {...iconProps} className="spin"><path d="M12 3a9 9 0 1 0 9 9" /></svg>,
+  alert: <svg {...iconProps}><circle cx="12" cy="12" r="9" /><path d="M12 8v5m0 3h.01" /></svg>,
+  arrow: <svg {...iconProps} strokeWidth={2}><path d="M12 19V5m0 0-6 6m6-6 6 6" /></svg>,
+};
+const fileIcon = (file) => {
+  const kind = documentKind(file);
+  return { kind, icon: kind === 'image' ? ICONS.image : kind === 'sheet' ? ICONS.sheet : kind === 'code' ? ICONS.code : ICONS.files };
+};
+const STATUS = {
+  indexed: [ICONS.check, 'Indexed', 'Available for vector-based semantic retrieval.'],
+  'not-indexed': [ICONS.clock, 'Not indexed', 'Available through local document search. Vector indexing is optional.'],
+  processing: [ICONS.loader, 'Processing', 'Indexing is in progress.'],
+  failed: [ICONS.alert, 'Failed', 'Processing failed. Open My Documents to retry.'],
+};
+
+// One authoritative document selection: the same selectedFiles state
+// drives the chips, the count, this popover, My Documents and the
+// documentIds sent to the retrieval backend. Knowledge was a second
+// label over exactly this state, so it is consolidated here.
 const Composer = forwardRef(function Composer(
   {
     input, loading, failedQuestion, onInput, onSend, onStop, onRetry,
-    files = [], selectedFiles = [], wouldExceedLimit = () => false,
-    uploadProgress = '', onToggleFile, onUploadFile, onOpenDocuments, knowledgeOpenSignal = 0,
+    files = [], selectedFiles = [], indexedIds = [], indexingId = null,
+    wouldExceedLimit = () => false, uploadProgress = '',
+    filesLoading = false, filesError = '', onRetryLoad,
+    onToggleFile, onSelectFiles, onUploadFile, onOpenDocuments,
   },
   textareaRef
 ) {
-  const [openPanel, setOpenPanel] = useState(null);
-  const sourcesOpen = openPanel === 'knowledge';
-  const documentsOpen = openPanel === 'documents';
+  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const wrapRef = useRef(null);
+  const triggerRef = useRef(null);
+  const selectAllRef = useRef(null);
 
   useLayoutEffect(() => {
     const textarea = textareaRef.current;
@@ -27,20 +65,33 @@ const Composer = forwardRef(function Composer(
     textarea.style.overflowY = textarea.scrollHeight > MAX_TEXTAREA_HEIGHT ? 'auto' : 'hidden';
   }, [input, textareaRef]);
 
-  useEffect(() => {
-    if (knowledgeOpenSignal > 0) setOpenPanel('knowledge');
-  }, [knowledgeOpenSignal]);
+  const close = (refocus = false) => {
+    setOpen(false);
+    if (refocus) triggerRef.current?.focus();
+  };
 
   useEffect(() => {
-    if (!openPanel) return undefined;
-    const onDoc = (e) => { if (!wrapRef.current?.contains(e.target)) setOpenPanel(null); };
-    const onKey = (e) => { if (e.key === 'Escape') setOpenPanel(null); };
+    if (!open) return undefined;
+    const onDoc = (e) => { if (!wrapRef.current?.contains(e.target)) setOpen(false); };
+    const onKey = (e) => { if (e.key === 'Escape') close(true); };
     document.addEventListener('mousedown', onDoc);
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onKey); };
-  }, [openPanel]);
+  }, [open]);
 
+  const selected = files.filter((f) => selectedFiles.includes(f.id));
   const visible = files.filter((f) => f.file_name.toLowerCase().includes(query.trim().toLowerCase()));
+  const visibleSelected = visible.filter((f) => selectedFiles.includes(f.id)).length;
+  const allVisibleSelected = visible.length > 0 && visibleSelected === visible.length;
+  useEffect(() => {
+    if (selectAllRef.current) selectAllRef.current.indeterminate = visibleSelected > 0 && !allVisibleSelected;
+  }, [visibleSelected, allVisibleSelected, open]);
+
+  const toggleAllVisible = () => {
+    if (!onSelectFiles) { visible.forEach((f) => { if (selectedFiles.includes(f.id) === allVisibleSelected) onToggleFile?.(f.id); }); return; }
+    if (allVisibleSelected) onSelectFiles(selectedFiles.filter((id) => !visible.some((f) => f.id === id)));
+    else onSelectFiles([...new Set([...selectedFiles, ...visible.map((f) => f.id)])]);
+  };
   const handleFile = (e) => {
     const file = e.target.files[0];
     e.target.value = '';
@@ -58,6 +109,25 @@ const Composer = forwardRef(function Composer(
       )}
       <div className="chat-input-area">
         <div className="input-wrapper" ref={wrapRef}>
+          {selected.length > 0 && (
+            <div className="selected-doc-chips" aria-label="Selected documents">
+              {selected.slice(0, MAX_VISIBLE_CHIPS).map((file) => {
+                const { kind, icon } = fileIcon(file);
+                return (
+                  <span className="selected-doc-chip" key={file.id} title={file.file_name}>
+                    <span className={`doc-file-icon ${kind}`} aria-hidden="true">{icon}</span>
+                    <span className="selected-doc-chip-name">{file.file_name}</span>
+                    <button type="button" aria-label={`Remove ${file.file_name} from selection`} onClick={() => onToggleFile?.(file.id)}>{ICONS.x}</button>
+                  </span>
+                );
+              })}
+              {selected.length > MAX_VISIBLE_CHIPS && (
+                <button type="button" className="selected-doc-chip more" aria-label={`Show all ${selected.length} selected documents`} onClick={() => setOpen(true)}>
+                  +{selected.length - MAX_VISIBLE_CHIPS} more
+                </button>
+              )}
+            </div>
+          )}
           <textarea
             aria-label="Ask a question about your documents"
             ref={textareaRef}
@@ -77,31 +147,21 @@ const Composer = forwardRef(function Composer(
                 style={{ display: 'none' }} onChange={handleFile}
               />
               <label htmlFor="composer-attach-input" className="composer-attach-btn" aria-label="Attach document" title="Attach document">
-                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg><span className="sr-only">Attach</span>
+                {ICONS.plus}<span className="sr-only">Attach</span>
               </label>
               <button
                 type="button"
-                className="composer-tool-btn sources-btn"
-                aria-haspopup="dialog"
-                aria-expanded={sourcesOpen}
-                aria-controls="composer-knowledge-panel"
-                onClick={() => setOpenPanel(sourcesOpen ? null : 'knowledge')}
-              >
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h5v16H5zM12 4h5v16h-5zM19 5l3 1-4 15-3-1z" /></svg> Knowledge
-                {selectedFiles.length > 0 && <span className="sources-count">{selectedFiles.length}</span>}
-                <span aria-hidden="true">⌄</span>
-              </button>
-              <button
-                type="button"
+                ref={triggerRef}
                 className="composer-tool-btn documents-btn"
                 aria-haspopup="dialog"
-                aria-expanded={documentsOpen}
+                aria-expanded={open}
                 aria-controls="composer-documents-panel"
-                aria-label="Select existing documents"
-                onClick={() => setOpenPanel(documentsOpen ? null : 'documents')}
+                aria-label={`Documents, ${selected.length} of ${files.length} documents selected`}
+                onClick={() => setOpen(!open)}
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l4 4v14H8zM16 3v5h5M5 7v14h11" /></svg> Documents
-                <span className="sources-count" aria-label={`${files.length} documents`}>{files.length}</span>
+                {ICONS.files} Documents
+                <span className={`sources-count${selected.length ? ' active' : ''}`} aria-hidden="true">{selected.length}/{files.length}</span>
+                <span className="composer-chevron" aria-hidden="true">{ICONS.chevron}</span>
               </button>
             </div>
             {loading ? (
@@ -113,77 +173,88 @@ const Composer = forwardRef(function Composer(
                 type="button" aria-label="Send message" onClick={() => onSend()}
                 disabled={!input.trim()} className="send-btn"
               >
-                <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19V5m0 0-6 6m6-6 6 6" /></svg>
+                {ICONS.arrow}
               </button>
             )}
           </div>
-          {sourcesOpen && (
-            <div id="composer-knowledge-panel" className="sources-popover" role="dialog" aria-label="Choose knowledge sources">
+          {open && (
+            <div id="composer-documents-panel" className="sources-popover document-selector" role="dialog" aria-label="Select documents">
               <div className="sources-popover-head">
-                <strong>Knowledge</strong>
-                <button type="button" onClick={() => { setOpenPanel(null); onOpenDocuments?.(); }}>
-                  Manage documents
-                </button>
+                <span><strong>Select documents</strong><small>Choose documents for this conversation.</small></span>
+                <button type="button" onClick={() => { setOpen(false); onOpenDocuments?.(); }}>Manage documents</button>
               </div>
               <div className="sources-search">
-                <span aria-hidden="true">⌕</span>
+                <span aria-hidden="true">{ICONS.search}</span>
                 <input
-                  type="search" aria-label="Search documents" placeholder="Search documents"
+                  type="search" aria-label="Search documents" placeholder="Search documents..."
                   value={query} onChange={(e) => setQuery(e.target.value)} autoFocus
                 />
+                {query && <button type="button" aria-label="Clear search" onClick={() => setQuery('')}>{ICONS.x}</button>}
               </div>
               {uploadProgress && <p className="upload-progress" role="status">{uploadProgress}</p>}
-              <div className="sources-list">
-                {files.length === 0 ? (
-                  <p className="sources-empty">No documents yet. Attach one to get started.</p>
-                ) : visible.length === 0 ? (
-                  <p className="sources-empty">No documents match your search.</p>
-                ) : visible.map((file) => {
-                  const isSelected = selectedFiles.includes(file.id);
-                  return (
-                    <label key={file.id} className={`sources-item${isSelected ? ' selected' : ''}`}>
-                      <input
-                        type="checkbox"
-                        aria-label={`Select document ${file.file_name}`}
-                        checked={isSelected}
-                        disabled={!isSelected && wouldExceedLimit(file.id)}
-                        onChange={() => onToggleFile?.(file.id)}
-                      />
-                      <span aria-hidden="true">▤</span>
-                      <span className="sources-item-name">{file.file_name}</span>
-                      {file.page_count ? <small>{file.page_count} pages</small> : null}
+              {filesError ? (
+                <div className="sources-empty" role="alert">
+                  <p>{filesError}</p>
+                  {onRetryLoad && <button type="button" onClick={onRetryLoad}>Retry</button>}
+                </div>
+              ) : filesLoading && files.length === 0 ? (
+                <div className="sources-list" aria-label="Loading documents">
+                  {[0, 1, 2].map((i) => <span key={i} className="sources-skeleton" aria-hidden="true" />)}
+                </div>
+              ) : files.length === 0 ? (
+                <div className="sources-empty">
+                  <p><strong>No documents yet.</strong></p>
+                  <p>Upload a document to start asking questions.</p>
+                  <label htmlFor="composer-attach-input" className="sources-upload">Upload a document</label>
+                </div>
+              ) : (
+                <>
+                  <div className="sources-select-all">
+                    <label>
+                      <input ref={selectAllRef} type="checkbox" aria-label="Select all visible documents" checked={allVisibleSelected} disabled={!visible.length} onChange={toggleAllVisible} />
+                      Select all visible
                     </label>
-                  );
-                })}
-              </div>
-              <label htmlFor="composer-attach-input" className="sources-upload">
-                <span aria-hidden="true">⇪</span> Upload a document
-              </label>
-            </div>
-          )}
-          {documentsOpen && (
-            <div id="composer-documents-panel" className="sources-popover documents-popover" role="dialog" aria-label="Choose existing documents">
-              <div className="sources-popover-head">
-                <strong>Documents</strong>
-                <button type="button" onClick={() => { setOpenPanel(null); onOpenDocuments?.(); }}>Manage documents</button>
-              </div>
-              <div className="sources-search">
-                <span aria-hidden="true">⌕</span>
-                <input type="search" aria-label="Search existing documents" placeholder="Search documents" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
-              </div>
-              <div className="sources-list">
-                {files.length === 0 ? <p className="sources-empty">No documents yet. Use + to attach one.</p> : visible.length === 0 ? <p className="sources-empty">No documents match your search.</p> : visible.map((file) => {
-                  const isSelected = selectedFiles.includes(file.id);
-                  return (
-                    <label key={file.id} className={`sources-item${isSelected ? ' selected' : ''}`}>
-                      <input type="checkbox" aria-label={`Select existing document ${file.file_name}`} checked={isSelected} disabled={!isSelected && wouldExceedLimit(file.id)} onChange={() => onToggleFile?.(file.id)} />
-                      <span aria-hidden="true">▤</span>
-                      <span className="sources-item-name">{file.file_name}</span>
-                      {file.page_count ? <small>{file.page_count} pages</small> : null}
-                    </label>
-                  );
-                })}
-              </div>
+                    <span aria-live="polite">{selected.length} selected</span>
+                  </div>
+                  <div className="sources-list">
+                    {visible.length === 0 ? (
+                      <div className="sources-empty">
+                        <p><strong>No matching documents.</strong></p>
+                        <p>Try a different search.</p>
+                        <button type="button" onClick={() => setQuery('')}>Clear search</button>
+                      </div>
+                    ) : visible.map((file) => {
+                      const isSelected = selectedFiles.includes(file.id);
+                      const { kind, icon } = fileIcon(file);
+                      const status = documentStatus(file, indexedIds, indexingId);
+                      const [statusIcon, statusLabel, statusTitle] = STATUS[status];
+                      return (
+                        <label key={file.id} className={`sources-item${isSelected ? ' selected' : ''}`}>
+                          <input
+                            type="checkbox"
+                            aria-label={`Select document ${file.file_name}`}
+                            checked={isSelected}
+                            disabled={!isSelected && wouldExceedLimit(file.id)}
+                            onChange={() => onToggleFile?.(file.id)}
+                          />
+                          <span className={`doc-file-icon ${kind}`} aria-hidden="true">{icon}</span>
+                          <span className="sources-item-text">
+                            <span className="sources-item-name" title={file.file_name}>{file.file_name}</span>
+                            <small>
+                              {Number.isFinite(file.token_estimate) ? `${file.token_estimate.toLocaleString()} tokens · ` : ''}
+                              <span className={`doc-status ${status}`} title={statusTitle}>{statusIcon}{statusLabel}</span>
+                            </small>
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <div className="sources-footer">
+                    <span>{selected.length} of {files.length} selected</span>
+                    <button type="button" disabled={!selected.length} onClick={() => (onSelectFiles ? onSelectFiles([]) : selected.forEach((f) => onToggleFile?.(f.id)))}>Clear selection</button>
+                  </div>
+                </>
+              )}
             </div>
           )}
         </div>

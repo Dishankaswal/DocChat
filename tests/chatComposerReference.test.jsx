@@ -13,7 +13,7 @@ const files = [
 ];
 
 describe('reference chat composer', () => {
-  it('has plus attach, Knowledge, Documents and circular send/stop controls', () => {
+  it('has plus attach, unified Documents selector and circular send/stop controls', () => {
     const { rerender } = render(
       <Composer ref={createRef()} input="hello" loading={false} failedQuestion=""
         onInput={vi.fn()} onSend={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()}
@@ -21,8 +21,8 @@ describe('reference chat composer', () => {
         onToggleFile={vi.fn()} onUploadFile={vi.fn()} onOpenDocuments={vi.fn()} />
     );
     expect(screen.getByLabelText('Attach document')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Knowledge/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Select existing documents' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Knowledge/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Documents, 0 of 2 documents selected' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Send message' })).toBeTruthy();
     expect(screen.getByPlaceholderText('How can DocChat help you?')).toBeTruthy();
 
@@ -43,11 +43,11 @@ describe('reference chat composer', () => {
         files={files} selectedFiles={['f1']} wouldExceedLimit={() => false}
         onToggleFile={onToggleFile} onUploadFile={vi.fn()} onOpenDocuments={vi.fn()} />
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Select existing documents' }));
-    expect(screen.getByRole('dialog', { name: 'Choose existing documents' })).toBeTruthy();
-    expect(screen.getByText('Report.pdf')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Documents, 1 of 2 documents selected' }));
+    expect(screen.getByRole('dialog', { name: 'Select documents' })).toBeTruthy();
+    expect(screen.getAllByText('Report.pdf').length).toBeGreaterThan(0);
     expect(screen.getByText('Notes.txt')).toBeTruthy();
-    fireEvent.click(screen.getByLabelText('Select existing document Notes.txt'));
+    fireEvent.click(screen.getByLabelText('Select document Notes.txt'));
     expect(onToggleFile).toHaveBeenCalledWith('f2');
   });
 });

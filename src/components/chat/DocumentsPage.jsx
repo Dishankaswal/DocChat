@@ -52,7 +52,7 @@ export default function DocumentsPage({
   files = [], selectedFiles = [], indexedIds = [], indexingId, uploadProgress,
   loading = false, error = '', wouldExceedLimit = () => false,
   onToggleFile, onSelectFiles, onIndexFile, onDeleteFile, onUploadFile,
-  onRetryFile, onRetryLoad, onChatWithSelected, onPreviewFile, onDownloadFile, onAddToKnowledge,
+  onRetryFile, onRetryLoad, onChatWithSelected, onPreviewFile, onDownloadFile, onSelectForChat,
 }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -183,7 +183,7 @@ export default function DocumentsPage({
                           <div className="doc-menu" ref={menuPanelRef} style={menuPos} role="menu" aria-label={`Document actions for ${file.file_name}`}>
                             {onPreviewFile && <button role="menuitem" onClick={() => { setMenuId(null); onPreviewFile(file); }}><Icon name="eye" />Preview document</button>}
                             <button role="menuitem" onClick={() => { setMenuId(null); onChatWithSelected([file.id]); }}><Icon name="chat" />Chat with document</button>
-                            {onAddToKnowledge && !selected && <button role="menuitem" onClick={() => { setMenuId(null); onAddToKnowledge(file.id); }}><Icon name="library" />Add to Knowledge</button>}
+                            {onSelectForChat && !selected && <button role="menuitem" onClick={() => { setMenuId(null); onSelectForChat(file.id); }}><Icon name="library" />Select for chat</button>}
                             <hr />
                             {status === 'failed' && file.storage_path
                               ? <button role="menuitem" onClick={() => { setMenuId(null); onRetryFile(file); }}><Icon name="refresh" />Retry processing</button>

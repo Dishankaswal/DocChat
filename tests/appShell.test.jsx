@@ -69,7 +69,7 @@ describe('signed in app shell', () => {
       'settings',
     ]);
     expect(screen.getByText('Lease questions')).toBeTruthy();
-    expect(screen.queryByText('lease.pdf')).toBeNull();
+    expect(screen.queryByLabelText('Select document lease.pdf')).toBeNull(); // chip remains
     expect(screen.queryByText(/Privacy & how your documents/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Logout' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete account' })).toBeNull();
@@ -152,7 +152,7 @@ describe('signed in app shell', () => {
     expect(screen.getByText(/Storage used/)).toBeTruthy();
     expect(screen.getByText(/2 files/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Search files'), { target: { value: 'paper' } });
-    expect(screen.queryByText('lease.pdf')).toBeNull();
+    expect(screen.queryByLabelText('Select document lease.pdf')).toBeNull(); // chip remains
     expect(screen.getByText('paper.pdf')).toBeTruthy();
     fireEvent.click(screen.getByText('paper.pdf'));
     expect(onOpenFile).toHaveBeenCalledWith(expect.objectContaining({ id: 'f2' }));
@@ -207,7 +207,7 @@ describe('signed in app shell', () => {
       />
     );
     expect(screen.getByLabelText('Ask a question about your documents').style.height).toBe('44px');
-    expect(screen.getByRole('button', { name: /Knowledge/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Documents, 0 of 0/ })).toBeTruthy();
     expect(screen.getByText('Attach')).toBeTruthy();
     expect(screen.getByPlaceholderText('How can DocChat help you?')).toBeTruthy();
     expect(screen.getByText(/review critical information using the cited sources/)).toBeTruthy();
@@ -224,13 +224,13 @@ describe('signed in app shell', () => {
         onToggleFile={onToggleFile} onUploadFile={vi.fn()} onOpenDocuments={vi.fn()}
       />
     );
-    fireEvent.click(screen.getByRole('button', { name: /Knowledge/ }));
-    expect(screen.getByRole('dialog', { name: 'Choose knowledge sources' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Documents, 1 of 2/ }));
+    expect(screen.getByRole('dialog', { name: 'Select documents' })).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Search documents'), { target: { value: 'paper' } });
-    expect(screen.queryByText('lease.pdf')).toBeNull();
+    expect(screen.queryByLabelText('Select document lease.pdf')).toBeNull(); // chip remains
     fireEvent.click(screen.getByLabelText('Select document paper.pdf'));
     expect(onToggleFile).toHaveBeenCalledWith('f2');
-    expect(screen.getByText('Upload a document')).toBeTruthy();
+    expect(screen.getByText('Select all visible')).toBeTruthy();
   });
 
   it('sidebar searches chats and collapses', () => {
