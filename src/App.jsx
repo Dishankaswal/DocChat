@@ -65,7 +65,7 @@ function App() {
         </Suspense>
       ) : !session ? (
         <div className="auth-container">
-          <div>
+          <div className="auth-shell">
             <Auth />
             <button
               type="button"
