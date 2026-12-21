@@ -37,4 +37,28 @@ describe('auth layout overflow guards', () => {
     expect(ruleBody('.auth-card')).toContain('min-width: 0');
     expect(ruleBody('.password-field')).toContain('min-width: 0');
   });
+
+  it('keeps the card centred when the privacy notice expands', () => {
+    // The wrapper around the card must have a fixed capped width.
+    // A shrink-to-fit wrapper grows to the expanded privacy
+    // paragraphs' unwrapped width, leaving the capped card stuck
+    // to the left edge of the screen.
+    const shell = ruleBody('.auth-shell');
+    expect(shell).toContain('width: min(100%, 440px)');
+    expect(shell).toContain('min-width: 0');
+    expect(shell).toContain('margin: auto');
+
+    const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+    expect(app).toContain('className="auth-shell"');
+
+    // Tall expanded content must scroll, not be clipped, and the
+    // privacy text must wrap inside the card.
+    const container = ruleBody('.auth-container');
+    expect(container).toContain('overflow-x: clip');
+    expect(container).not.toContain('overflow: hidden');
+    expect(ruleBody('.privacy-notice')).toContain('max-width: 100%');
+    expect(ruleBody('.privacy-notice-body p')).toContain(
+      'overflow-wrap: anywhere',
+    );
+  });
 });
