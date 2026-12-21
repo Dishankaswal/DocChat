@@ -516,9 +516,9 @@
   z-index: 90;
   padding: 5px 8px;
   border-radius: 6px;
-  background: var(--dropdown);
-  border: 1px solid var(--border);
-  color: var(--foreground);
+  background: var(--tooltip-background);
+  border: 1px solid var(--tooltip-background);
+  color: var(--tooltip-foreground);
   font-size: 12px;
   white-space: nowrap;
   pointer-events: none;
@@ -830,3 +830,15 @@
   color: var(--foreground);
   text-shadow: none;
 }
+
+/* Standardised Lucide outline sidebar icons: legacy layers filled
+   some of these svgs. Sizes stay in the 16-18px range. */
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav-icon svg,
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-collapse-btn svg,
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account-chevron svg,
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-menu-check svg {
+  fill: none;
+  stroke: currentColor;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-collapse-btn svg { width: 17px; height: 17px; }
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account-chevron svg { width: 16px; height: 16px; }

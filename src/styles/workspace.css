@@ -276,9 +276,19 @@
 }
 
 .proposed-layout .toast {
-  max-width: min(420px, 50vw);
+  /* Important-operation notifications only. Top placement keeps them
+     clear of the composer and disclaimer. */
+  position: fixed;
+  top: 64px;
+  bottom: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  max-width: min(420px, calc(100vw - 32px));
   overflow: hidden;
-  color: var(--text-secondary);
+  background: var(--tooltip-background);
+  color: var(--tooltip-foreground);
+  border: 1px solid var(--tooltip-background);
   font-size: 13px;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1047,7 +1057,7 @@
   }
 
   .proposed-layout .toast {
-    display: none;
+    max-width: calc(100vw - 24px);
   }
 }
 
@@ -1530,4 +1540,58 @@
   background: var(--citation-bg);
   border-color: var(--border);
   color: var(--citation-accent);
+}
+
+/* Local copy confirmation: absolute tooltip, no layout shift. */
+.proposed-layout .copy-feedback-btn { position: relative; }
+.proposed-layout .copy-feedback-btn[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 6px);
+  z-index: 90;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--tooltip-background);
+  color: var(--tooltip-foreground);
+  font-size: 12px;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateX(-50%);
+}
+.proposed-layout .document-viewer-excerpt-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.proposed-layout .excerpt-copy-btn {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--icon);
+  cursor: pointer;
+}
+.proposed-layout .excerpt-copy-btn:hover {
+  background: var(--sidebar-hover);
+  color: var(--foreground);
+}
+.proposed-layout .excerpt-copy-btn.copied,
+.proposed-layout .excerpt-copy-btn.copied:hover { color: var(--success); }
+.proposed-layout .excerpt-copy-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.proposed-layout .excerpt-copy-btn svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
 }

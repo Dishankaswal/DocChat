@@ -89,6 +89,11 @@ export function useDocChat(userId) {
   const toastTimerRef = useRef(null);
   const copiedTimerRef = useRef(null);
 
+  useEffect(() => () => {
+    clearTimeout(toastTimerRef.current);
+    clearTimeout(copiedTimerRef.current);
+  }, []);
+
   const showToast = useCallback((text) => {
     setToast(text);
     clearTimeout(toastTimerRef.current);
@@ -410,7 +415,6 @@ export function useDocChat(userId) {
       try {
         await navigator.clipboard.writeText(content);
         setCopiedId(messageId);
-        showToast('Answer copied');
         clearTimeout(copiedTimerRef.current);
         copiedTimerRef.current = setTimeout(() => setCopiedId(null), 2000);
         return true;

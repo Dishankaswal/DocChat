@@ -56,7 +56,7 @@ describe('response action toolbars', () => {
 
     rerender(<MessageList {...props} copiedId="a1" messages={turns} />);
     const copiedButton = screen.getByRole('button', { name: 'Copied' });
-    expect(copiedButton.title).toBe('Copied');
+    expect(copiedButton.dataset.tooltip).toBe('Copied');
     expect(copiedButton.querySelector('[data-icon="check"]')).toBeTruthy();
     expect(copiedButton.closest('[data-message-id="a1"]')).toBeTruthy();
   });
