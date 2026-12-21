@@ -4,6 +4,7 @@ import Auth from './components/Auth';
 import LandingPage from './components/LandingPage';
 import PasswordRecovery from './components/PasswordRecovery';
 import ErrorBoundary from './components/ErrorBoundary';
+import { prepareInitialScroll, resetScrollForViewChange } from './utils/navigation';
 // Lazy-load the chat UI (incl. Markdown rendering) so the sign-in screen
 // stays small on slow connections and free-tier bandwidth.
 const ChatInterface = lazy(() => import('./components/ChatInterface'));
@@ -26,6 +27,7 @@ function App() {
   );
 
   useEffect(() => {
+    prepareInitialScroll();
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setLoading(false);
@@ -43,6 +45,20 @@ function App() {
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
+  };
+
+  const openAuth = (mode) => {
+    resetScrollForViewChange();
+    setAuthMode(mode);
+  };
+  const openDemo = () => {
+    resetScrollForViewChange();
+    setDemo(true);
+  };
+  const backHome = () => {
+    resetScrollForViewChange();
+    setAuthMode(null);
+    setDemo(false);
   };
 
   if (loading) {
@@ -66,25 +82,25 @@ function App() {
         </div>
       ) : demo ? (
         <Suspense fallback={<div className="loading-screen"><h1>Loading...</h1></div>}>
-          <DemoMode onExit={() => setDemo(false)} />
+          <DemoMode onExit={backHome} />
         </Suspense>
       ) : !session && !authMode ? (
         <LandingPage
-          onSignIn={() => setAuthMode('login')}
-          onGetStarted={() => setAuthMode('signup')}
-          onDemo={() => setDemo(true)}
+          onSignIn={() => openAuth('login')}
+          onGetStarted={() => openAuth('signup')}
+          onDemo={openDemo}
         />
       ) : !session ? (
         <div className="auth-container">
           <div className="auth-shell">
-            <button type="button" className="demo-entry-btn" onClick={() => setAuthMode(null)}>
+            <button type="button" className="demo-entry-btn" onClick={backHome}>
               ← Back to home
             </button>
             <Auth initialMode={authMode} />
             <button
               type="button"
               className="demo-entry-btn"
-              onClick={() => setDemo(true)}
+              onClick={openDemo}
             >
               Try the guided demo — no sign-in
             </button>
