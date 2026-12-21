@@ -134,6 +134,45 @@ export function validateRagRequest(body) {
   return 'Unsupported action';
 }
 
+export const MAX_DEMO_QUESTION_CHARS = 500;
+export const MAX_DEMO_HISTORY = 4;
+
+/**
+ * Validate the unauthenticated guided-demo action. The demo endpoint
+ * must never become a free general-purpose Gemini proxy, so the shape
+ * is deliberately narrow: one short question plus a few short history
+ * turns, no contents/files/model options. The server builds the whole
+ * prompt itself from the built-in sample lease.
+ */
+export function validateDemoRequest(body) {
+  if (!body || typeof body !== 'object') return 'Invalid request body';
+  if (body.contents !== undefined || body.documentId !== undefined) {
+    return 'Unsupported demo request';
+  }
+  if (typeof body.question !== 'string' || !body.question.trim()) {
+    return 'Question is required';
+  }
+  if (body.question.length > MAX_DEMO_QUESTION_CHARS) {
+    return 'Question is too long';
+  }
+  if (body.history !== undefined) {
+    if (!Array.isArray(body.history) || body.history.length > MAX_DEMO_HISTORY) {
+      return 'Invalid demo history';
+    }
+    for (const turn of body.history) {
+      if (
+        !turn ||
+        !['user', 'assistant'].includes(turn.role) ||
+        typeof turn.text !== 'string' ||
+        turn.text.length > MAX_DEMO_QUESTION_CHARS
+      ) {
+        return 'Invalid demo history';
+      }
+    }
+  }
+  return null;
+}
+
 /** True when Postgres/PostgREST says the RAG table or function is absent. */
 export function isRagNotConfigured(error) {
   if (!error) return false;
