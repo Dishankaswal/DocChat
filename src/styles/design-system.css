@@ -46,6 +46,8 @@
   --pdf-icon-fg: #DC2626;
   --image-icon-bg: #E8F0FE;
   --image-icon-fg: #2563EB;
+  --citation-bg: #E8F0FE;
+  --citation-accent: #2563EB;
   --link: #2563EB;
   --code-background: #F7F7F8;
   --code-keyword: #6D28D9;
@@ -79,6 +81,8 @@
   --pdf-icon-fg: #F87171;
   --image-icon-bg: #1D293B;
   --image-icon-fg: #93C5FD;
+  --citation-bg: #1D293B;
+  --citation-accent: #93C5FD;
   --link: #93C5FD;
   --code-background: #1C1C1C;
   --code-keyword: #C4B5FD;

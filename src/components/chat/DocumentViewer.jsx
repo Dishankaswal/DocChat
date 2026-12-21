@@ -33,6 +33,12 @@ function DocumentViewer({ file, citation, onClose }) {
     ? `${signedUrl}#page=${page}&zoom=${zoom}`
     : null;
   const excerpt = citation?.content?.trim();
+  const section = citation ? (citation.chunkIndex ?? citation.chunk_index) : null;
+  const isPaginated =
+    Boolean(file.storage_path) &&
+    (file.file_type === 'application/pdf' ||
+      /\.pdf$/i.test(file.file_name || '') ||
+      Number.isInteger(file.page_count));
 
   return (
     <aside className="document-viewer" aria-label={`Document viewer ${file.file_name}`}>
@@ -48,6 +54,7 @@ function DocumentViewer({ file, citation, onClose }) {
         </span>
       </div>
 
+      {isPaginated && (
       <div className="document-viewer-toolbar">
         <button type="button" aria-label="Previous page" disabled={page <= 1} onClick={() => clampPage(page - 1)}>‹</button>
         <label className="document-viewer-page">
@@ -69,10 +76,11 @@ function DocumentViewer({ file, citation, onClose }) {
         </select>
         <button type="button" aria-label="Zoom in" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => setZoom(ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + 1)])}>+</button>
       </div>
+      )}
 
       {excerpt && (
         <div className="document-viewer-excerpt">
-          <strong>Cited excerpt{citation?.pageNumber || citation?.page_number ? ` · page ${citedPage}` : ''}</strong>
+          <strong>Cited excerpt{citation?.pageNumber || citation?.page_number ? ` · page ${citedPage}` : section !== null && section !== undefined ? ` · section ${section + 1}` : ''}</strong>
           <mark>{excerpt}</mark>
         </div>
       )}
@@ -80,7 +88,11 @@ function DocumentViewer({ file, citation, onClose }) {
       <div className="document-viewer-body">
         {status === 'loading' && <p className="document-viewer-note" role="status">Loading document…</p>}
         {status === 'unavailable' && (
-          <p className="document-viewer-note">The original file is not stored for this document, so only the cited excerpt can be shown.</p>
+          <p className="document-viewer-note">
+            {excerpt
+              ? 'The original file is not stored for this document, so only the cited excerpt above can be shown.'
+              : 'This source is unavailable: neither the original file nor a cited excerpt is stored for it.'}
+          </p>
         )}
         {status === 'error' && (
           <p className="document-viewer-note" role="alert">Could not load the original file. Try closing and reopening the viewer.</p>

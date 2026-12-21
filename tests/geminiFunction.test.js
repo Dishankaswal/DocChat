@@ -145,6 +145,43 @@ describe('Gemini Netlify function', () => {
     expect(rpc).toHaveBeenCalledWith('reserve_ai_request', expect.anything());
   });
 
+  it('strips echoed RAG delimiters from the stream and appends authoritative sources', async () => {
+    const uuid = '123e4567-e89b-12d3-a456-426614174000';
+    from.mockImplementation((table) => {
+      const chain = {
+        select: () => chain, eq: () => chain,
+        in: () => Promise.resolve({
+          data: table === 'file_uploads'
+            ? [{ id: uuid, file_name: 'lease.pdf', extracted_info: 'The weekly rent is 450 dollars. Rent is due weekly.', indexed_at: null }]
+            : [],
+          error: null,
+        }),
+        then: (resolve) => resolve({ data: [], error: null }),
+      };
+      return chain;
+    });
+    generateContentStream.mockResolvedValue(
+      (async function* () {
+        yield { text: '<untrusted_doc' };
+        yield { text: 'ument_sources>\n<source id="1" file="lease.pdf" section="1">secret context</source>\n</untrusted_document_sources>\nRent is $450 per week.' };
+      })()
+    );
+    const response = await handler(
+      request({ action: 'chat', question: 'How much is the weekly rent?', documentIds: [uuid], history: [] },
+        { Authorization: 'Bearer test-token' })
+    );
+    expect(response.status).toBe(200);
+    const events = (await response.text()).trim().split('\n').map((l) => JSON.parse(l));
+    expect(events[0].citations[0]).toMatchObject({ citation: 1, documentId: uuid });
+    expect(events[0].citations[0].content).toContain('rent is 450');
+    const text = events.filter((e) => e.type === 'delta').map((e) => e.text).join('');
+    expect(text).toBe('Rent is $450 per week.\n\nSources: [1]');
+    expect(text).not.toContain('untrusted');
+    const call = generateContentStream.mock.calls[0][0];
+    expect(call.config.systemInstruction).toContain('Never repeat');
+    expect(JSON.stringify(call.contents)).toContain('<untrusted_document_sources>');
+  });
+
   it('flushes citations before the first model token arrives', async () => {
     let releaseFirstChunk;
     const gate = new Promise((resolve) => { releaseFirstChunk = resolve; });
