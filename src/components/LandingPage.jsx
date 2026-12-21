@@ -4,7 +4,7 @@ import './LandingPage.css';
 const FEATURES = [
   ['📌', 'Answers you can check', 'Every answer points back to the page and section it came from, so you can verify it in seconds.'],
   ['🔎', 'Search by meaning', 'Ask in your own words. Semantic search finds the relevant passages, even when wording differs.'],
-  ['🗂️', 'Many documents, one chat', 'Select several files and ask across all of them — leases, papers, reports and notes together.'],
+  ['🗂️', 'Many documents, one chat', 'Select several files and ask across all of them, including leases, papers, reports and notes together.'],
   ['🔐', 'Private by design', 'Your files live in a private bucket only your account can open, protected by row-level security.'],
   ['⚡', 'No sign-in demo', 'Try a guided sample document first. See cited answers working before you create an account.'],
   ['🌗', 'Made for everyday use', 'Light and dark themes, keyboard shortcuts, saved chats and citations that stay with your history.'],
@@ -111,7 +111,7 @@ function LandingPage({ onSignIn, onGetStarted, onDemo }) {
             <div className="landing-answer">
               <p>Your lease ends on <strong>31 January 2028</strong>. To end it early, either side must give <strong>28 days’ written notice</strong>. <sup>[1]</sup></p>
               <div className="landing-citation">
-                <strong>[1] Sample Lease — page 2, section 3</strong>
+                <strong>[1] Sample Lease, page 2, section 3</strong>
                 <span>“Either party may end this lease early by giving 28 days’ written notice…”</span>
                 <em>Relevance 94%</em>
               </div>
@@ -152,7 +152,7 @@ function LandingPage({ onSignIn, onGetStarted, onDemo }) {
           <div>
             <p className="landing-kicker">Guided demo</p>
             <h2>See it work on a sample lease</h2>
-            <p>Ask about rent, dates, pets or ending the lease. The demo answers from the sample document and shows its sources — no account required.</p>
+            <p>Ask about rent, dates, pets or ending the lease. The demo answers from the sample document and shows its sources. No account is required.</p>
             <button type="button" className="landing-btn landing-btn-primary landing-btn-large" onClick={onDemo}>Open the demo</button>
           </div>
           <div className="landing-demo-card" aria-hidden="true">
@@ -179,7 +179,7 @@ function LandingPage({ onSignIn, onGetStarted, onDemo }) {
           <p className="landing-kicker">Privacy</p>
           <h2>Privacy, in plain English</h2>
           <ul>
-            <li>Your documents and chats are stored privately — only your account can access them.</li>
+            <li>Your documents and chats are stored privately, and only your account can access them.</li>
             <li>Relevant document text is sent to Google Gemini to answer questions. This uses a free service, so please don’t upload sensitive documents.</li>
             <li>You can delete a document, or your whole account, at any time.</li>
           </ul>
