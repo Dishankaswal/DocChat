@@ -21,6 +21,47 @@ function messageKey(msg, index) {
   return msg.id || `${msg.role}-${index}`;
 }
 
+// Lucide outline icons (copy / check / refresh-cw), inlined to match
+// the rest of the workspace without adding a dependency.
+function ActionIcon({ name, children }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      data-icon={name}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {children}
+    </svg>
+  );
+}
+
+const CopyIcon = () => (
+  <ActionIcon name="copy">
+    <rect x="9" y="9" width="13" height="13" rx="2" />
+    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+  </ActionIcon>
+);
+
+const CheckIcon = () => (
+  <ActionIcon name="check">
+    <path d="M20 6 9 17l-5-5" />
+  </ActionIcon>
+);
+
+const RefreshIcon = () => (
+  <ActionIcon name="refresh-cw">
+    <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+    <path d="M21 3v5h-5" />
+    <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+    <path d="M8 16H3v5" />
+  </ActionIcon>
+);
+
 const MessageItem = memo(function MessageItem({
   msg,
   isLatest,
@@ -134,15 +175,12 @@ const MessageItem = memo(function MessageItem({
               <>
                 <button
                   type="button"
+                  className={copied ? 'copied' : undefined}
                   aria-label={copied ? 'Copied' : 'Copy answer'}
                   title={copied ? 'Copied' : 'Copy'}
                   onClick={() => onCopy(msg.content, msg.id)}
                 >
-                  {copied ? '✓' : (
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M8 7h11v13H8zM5 4h11v3H8v11H5z" />
-                    </svg>
-                  )}
+                  {copied ? <CheckIcon /> : <CopyIcon />}
                 </button>
                 {isLatest && (
                   <button
@@ -151,9 +189,7 @@ const MessageItem = memo(function MessageItem({
                     title="Regenerate"
                     onClick={onRegenerate}
                   >
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M12 5a7 7 0 1 1-6.3 4H3.5A9 9 0 1 0 12 3v3l4-4-4-4z" transform="translate(0 2)" />
-                    </svg>
+                    <RefreshIcon />
                   </button>
                 )}
               </>
@@ -186,6 +222,7 @@ function MessageList({
   const modeRef = useRef('following');
   const manualScrollRef = useRef(0);
   const reserveRef = useRef(0);
+  const reserveBaseRef = useRef(0);
   const [showLatest, setShowLatest] = useState(false);
 
   const latestUserIndex = useMemo(
@@ -291,6 +328,7 @@ function MessageList({
         // Opening another chat lands at its latest message, instantly.
         modeRef.current = 'following';
         reserveRef.current = 0;
+        reserveBaseRef.current = 0;
         if (spacerRef.current) spacerRef.current.style.minHeight = '24px';
         setShowLatest(false);
         scroller.scrollTop = scroller.scrollHeight;
@@ -303,18 +341,23 @@ function MessageList({
         setShowLatest(false);
         const anchor = list.querySelector('[data-message-anchor="latest-user"]');
         if (anchor && scroller.clientHeight) {
-          reserveRef.current = Math.max(
-            0,
-            scroller.clientHeight - anchor.offsetHeight - 160
-          );
-          if (spacerRef.current) {
-            spacerRef.current.style.minHeight = `${Math.max(24, reserveRef.current)}px`;
-          }
           const target =
             scroller.scrollTop +
             anchor.getBoundingClientRect().top -
             scroller.getBoundingClientRect().top -
             ANCHOR_OFFSET;
+          // Reserve exactly enough space below for the anchor target
+          // to be reachable. The previous estimate fell short, so the
+          // scroll stopped early and the previous answer's action row
+          // was left isolated at the top of the viewport.
+          const spacer = spacerRef.current;
+          const currentSpacer = spacer?.offsetHeight || 24;
+          const deficit = target + scroller.clientHeight - scroller.scrollHeight;
+          reserveRef.current = Math.max(24, currentSpacer + deficit);
+          reserveBaseRef.current = anchor.nextElementSibling?.offsetHeight || 0;
+          if (spacer) {
+            spacer.style.minHeight = `${reserveRef.current}px`;
+          }
           const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
           if (typeof scroller.scrollTo === 'function') {
             scroller.scrollTo({
@@ -335,7 +378,10 @@ function MessageList({
           `[data-message-id="${globalThis.CSS?.escape ? CSS.escape(last?.id || '') : last?.id || ''}"]`
         );
         if (spacerRef.current && reserveRef.current > 0 && assistantEl) {
-          const remaining = Math.max(24, reserveRef.current - assistantEl.offsetHeight);
+          // Hand back only the growth since submission, so total
+          // height stays constant and nothing jumps on completion.
+          const grown = Math.max(0, assistantEl.offsetHeight - reserveBaseRef.current);
+          const remaining = Math.max(24, reserveRef.current - grown);
           spacerRef.current.style.minHeight = `${remaining}px`;
         }
         const distance = distanceToBottom(scroller);

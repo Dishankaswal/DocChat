@@ -87,6 +87,7 @@ export function useDocChat(userId) {
   const generationRef = useRef(0);
   const savingRef = useRef(false);
   const toastTimerRef = useRef(null);
+  const copiedTimerRef = useRef(null);
 
   const showToast = useCallback((text) => {
     setToast(text);
@@ -410,9 +411,13 @@ export function useDocChat(userId) {
         await navigator.clipboard.writeText(content);
         setCopiedId(messageId);
         showToast('Answer copied');
-        setTimeout(() => setCopiedId(null), 2000);
+        clearTimeout(copiedTimerRef.current);
+        copiedTimerRef.current = setTimeout(() => setCopiedId(null), 2000);
+        return true;
       } catch {
         setCopiedId(null);
+        showToast('Could not copy the answer');
+        return false;
       }
     },
     [showToast]
