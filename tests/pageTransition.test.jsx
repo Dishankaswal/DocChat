@@ -294,3 +294,28 @@ describe('forgot password transitions', () => {
     expect(container.querySelector('.lp-fluid')).toBe(canvas);
   });
 });
+
+describe('reset password transitions', () => {
+  it('crossfades reset to forgot-password and sign-in, one canvas', async () => {
+    window.history.replaceState(null, '', '/reset-password');
+    const { container } = render(<App />);
+    expect(await screen.findByText('Reset link not valid')).toBeTruthy();
+    expect(container.querySelector('.si-page-reset')).toBeTruthy();
+    const canvas = container.querySelector('.public-shell > .lp-fluid');
+    expect(canvas).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Request a new link' }));
+    expect(await screen.findByText('Forgot your password?')).toBeTruthy();
+    expect(window.location.pathname).toBe('/forgot-password');
+    expect(container.querySelector('.si-page-forgot.page-enter')).toBeTruthy();
+    expect(container.querySelector('.page-leaving-wrap .si-page-reset.page-leaving')).toBeTruthy();
+    expect(container.querySelectorAll('.lp-fluid')).toHaveLength(1);
+    expect(container.querySelector('.lp-fluid')).toBe(canvas);
+    await waitFor(
+      () => expect(container.querySelector('.page-leaving')).toBeNull(),
+      { timeout: 2000 },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText('Welcome back')).toBeTruthy();
+    expect(container.querySelector('.lp-fluid')).toBe(canvas);
+  });
+});

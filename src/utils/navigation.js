@@ -72,7 +72,13 @@ export function applyLegacyRedirect() {
   const params = new URLSearchParams(search);
   const isRecovery =
     hash.includes('type=recovery') || params.get('type') === 'recovery';
-  if (isRecovery && pathname !== '/reset-password') {
+  // Expired or already-used email links return with error params and
+  // no session; land them on the reset page, which explains the
+  // problem and offers a new link, instead of the landing page.
+  const hashParams = new URLSearchParams(hash.replace(/^#/, ''));
+  const linkError = hashParams.get('error_code') || hashParams.get('error')
+    || params.get('error_code') || params.get('error');
+  if ((isRecovery || linkError) && pathname !== '/reset-password') {
     window.history.replaceState(null, '', `/reset-password${search}${hash}`);
     return true;
   }

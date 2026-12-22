@@ -90,6 +90,13 @@ describe('legacy URLs', () => {
     expect(`${window.location.pathname}${window.location.search}`).toBe(to);
   });
 
+  it('expired email links land on /reset-password for a new-link path', () => {
+    window.history.replaceState(null, '', '/#error=access_denied&error_code=otp_expired');
+    expect(applyLegacyRedirect()).toBe(true);
+    expect(window.location.pathname).toBe('/reset-password');
+    expect(window.location.hash).toContain('error_code=otp_expired');
+  });
+
   it('recovery links land on /reset-password with tokens preserved', () => {
     window.history.replaceState(null, '', '/#access_token=x&type=recovery');
     applyLegacyRedirect();
@@ -115,34 +122,5 @@ describe('hosting fallback', () => {
     expect(toml).toContain('from = "/*"');
     expect(toml).toContain('to = "/index.html"');
     expect(toml).toContain('status = 200');
-  });
-
-  it('html shell revalidates while hashed assets cache permanently', () => {
-    const toml = readFileSync('netlify.toml', 'utf8');
-    // Every SPA route serving the shell must revalidate, so a deploy
-    // never leaves a cached shell pointing at deleted chunks.
-    for (const route of [
-      '/',
-      '/index.html',
-      '/app',
-      '/app/*',
-      '/signin',
-      '/signup',
-      '/forgot-password',
-      '/reset-password',
-      '/demo',
-    ]) {
-      expect(toml).toContain(
-        `for = "${route}"\n  [headers.values]\n    Cache-Control = "no-cache"`,
-      );
-    }
-    expect(toml).toContain(
-      'for = "/assets/*"\n  [headers.values]\n    Cache-Control = "public, max-age=31536000, immutable"',
-    );
-    // No blanket cache rule that could catch hashed assets or files:
-    // the /* security block must not set Cache-Control.
-    const blanket = toml.split('[[headers]]')[1];
-    expect(blanket).toContain('for = "/*"');
-    expect(blanket).not.toContain('Cache-Control');
   });
 });

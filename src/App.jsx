@@ -1,9 +1,8 @@
 import { Suspense, lazy, useRef, useState, useEffect } from 'react';
 import supabase from './supabaseClient';
 import Auth from './components/Auth';
-import SignInPage, { ForgotPasswordPage, SignUpPage } from './components/SignInPage';
+import SignInPage, { ForgotPasswordPage, ResetPasswordPage, SignUpPage } from './components/SignInPage';
 import LandingPage from './components/LandingPage';
-import PasswordRecovery from './components/PasswordRecovery';
 import OceanSplash from './components/OceanSplash';
 import FluidBlue from './components/FluidBlue';
 import { THEME_CHANGE_EVENT, resolvedTheme } from './utils/theme';
@@ -24,7 +23,7 @@ import {
 const ChatInterface = lazy(() => import('./components/ChatInterface'));
 const DemoMode = lazy(() => import('./components/DemoMode'));
 
-// Shared shell for the landing, sign-in, sign-up and demo pages. One Fluid Blue
+// Shared shell for the landing, sign-in, sign-up, demo and reset pages. One Fluid Blue
 // canvas lives here, above the theme background and behind both
 // pages, so the signature trail keeps flowing across navigation
 // instead of remounting and vanishing. During a transition between
@@ -67,6 +66,8 @@ function snapshotPage(root, scrollY) {
   clone.classList.add('page-leaving');
   clone.removeAttribute('id');
   clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+  // Never carry typed values (passwords included) into a snapshot.
+  clone.querySelectorAll('input, textarea').forEach((el) => el.removeAttribute('value'));
   clone.querySelectorAll('iframe, canvas').forEach((el) => {
     const placeholder = document.createElement('span');
     placeholder.className = 'page-leaving-placeholder';
@@ -138,7 +139,8 @@ function App() {
       : r.name === 'auth' && r.authMode === 'login'
         ? 'signin'
         : r.name === 'auth' && r.authMode === 'signup' ? 'signup'
-          : r.name === 'auth' && r.authMode === 'forgot' ? 'forgot' : r.name === 'demo' ? 'demo' : 'other');
+          : r.name === 'auth' && r.authMode === 'forgot' ? 'forgot'
+            : r.name === 'reset' ? 'reset' : r.name === 'demo' ? 'demo' : 'other');
     const from = pageKey(routeRef.current);
     const to = pageKey(parsed);
     const animate = from !== 'other' && to !== 'other' && from !== to;
@@ -234,19 +236,25 @@ function App() {
 
   return (
     <ErrorBoundary>
-      {route.name === 'reset' ? (
-        <div className="auth-container">
-          <PasswordRecovery
-            onDone={() => navigate('/signin', { replace: true })}
-          />
-        </div>
-      ) : !session && (route.name === 'landing' || route.name === 'demo'
-        || (route.name === 'auth' && ['login', 'signup', 'forgot'].includes(route.authMode || 'login'))) ? (
+      {route.name === 'reset' || (!session && (route.name === 'landing' || route.name === 'demo'
+        || (route.name === 'auth' && ['login', 'signup', 'forgot'].includes(route.authMode || 'login')))) ? (
         // One shell element for all three pages: navigation swaps
         // only the child, so the shell, its Fluid Blue canvas and the
         // leaving snapshot are never remounted during the crossfade.
         <PublicShell theme={theme} leaving={leaving}>
-          {route.name === 'demo' ? (
+          {route.name === 'reset' ? (
+            <ResetPasswordPage
+              animateEnter={pageEnter.animate}
+              focusHeading={pageEnter.focusHeading}
+              onBackHome={backHome}
+              onDemo={openDemo}
+              onModeChange={(mode) => navigate(AUTH_PATHS[mode])}
+              hasSession={Boolean(session)}
+              onDone={() => navigate('/app', { replace: true })}
+              onSignIn={() => openAuth('login')}
+              onRequestNewLink={() => openAuth('forgot')}
+            />
+          ) : route.name === 'demo' ? (
             <Suspense fallback={<div className="loading-screen"><h1>Loading...</h1></div>}>
               <DemoMode
                 animateEnter={pageEnter.animate}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Auth from './Auth';
+import PasswordRecovery from './PasswordRecovery';
 import { useCursorRipple } from '../hooks/useCursorRipple';
 import { THEME_CHANGE_EVENT, resolvedTheme, setThemePreference } from '../utils/theme';
 import '../styles/signin.css';
@@ -69,14 +70,15 @@ function SamplePreview() {
   );
 }
 
-// Shared split-screen authentication page for sign-in, sign-up and
-// forgot-password:
+// Shared split-screen authentication page for sign-in, sign-up,
+// forgot-password and reset-password:
 // same header, left product panel, sample citation, signature
 // cursor and fluid canvas (in the App public shell) on both, so
 // moving between them, or back to the landing page, is seamless.
-function AuthPage({ mode = 'login', onBackHome, onDemo, onModeChange, animateEnter = false, focusHeading = false }) {
+function AuthPage({ mode = 'login', onBackHome, onDemo, onModeChange, animateEnter = false, focusHeading = false, onDone, onSignIn, onRequestNewLink, hasSession }) {
   const isSignUp = mode === 'signup';
   const isForgot = mode === 'forgot';
+  const isReset = mode === 'reset';
   const [theme, setTheme] = useState(() => resolvedTheme());
   const rootRef = useRef(null);
   const headingRef = useRef(null);
@@ -99,7 +101,7 @@ function AuthPage({ mode = 'login', onBackHome, onDemo, onModeChange, animateEnt
   };
 
   return (
-    <div className={`${isSignUp ? 'si-page si-page-signup' : isForgot ? 'si-page si-page-forgot' : 'si-page'}${animateEnter ? ' page-enter' : ''}`} ref={rootRef}>
+    <div className={`${isSignUp ? 'si-page si-page-signup' : isForgot ? 'si-page si-page-forgot' : isReset ? 'si-page si-page-reset' : 'si-page'}${animateEnter ? ' page-enter' : ''}`} ref={rootRef}>
       <header className="si-header">
         <div className="si-header-inner">
           <button type="button" className="si-brand" onClick={onBackHome} aria-label="DocChat home">
@@ -136,8 +138,16 @@ function AuthPage({ mode = 'login', onBackHome, onDemo, onModeChange, animateEnt
             <SamplePreview />
           </div>
         </section>
-        <section className="si-form-area" aria-label={isSignUp ? 'Create account' : isForgot ? 'Forgot password' : 'Sign in'}>
+        <section className="si-form-area" aria-label={isSignUp ? 'Create account' : isForgot ? 'Forgot password' : isReset ? 'Reset password' : 'Sign in'}>
           <div className="si-form-wrap">
+            {isReset ? (
+              <PasswordRecovery
+                onDone={onDone}
+                onSignIn={onSignIn}
+                onRequestNewLink={onRequestNewLink}
+                hasSession={hasSession}
+              />
+            ) : (
             <Auth
               key={mode}
               initialMode={mode}
@@ -146,6 +156,7 @@ function AuthPage({ mode = 'login', onBackHome, onDemo, onModeChange, animateEnt
               onDemo={onDemo}
               demoIcon={I.play}
             />
+            )}
           </div>
         </section>
       </main>
@@ -163,6 +174,10 @@ export function SignUpPage(props) {
 
 export function ForgotPasswordPage(props) {
   return <AuthPage mode="forgot" {...props} />;
+}
+
+export function ResetPasswordPage(props) {
+  return <AuthPage mode="reset" {...props} />;
 }
 
 export default SignInPage;

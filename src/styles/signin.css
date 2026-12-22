@@ -632,3 +632,36 @@ html:has(.si-page) { scrollbar-gutter: stable; }
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
+
+/* Reset-password validation hints and states. Hint lines and the
+   auth-error slot reserve their space up front, so messages appearing
+   never shake or reposition the form. */
+.si-page-reset .auth-subtitle { line-height: 1.6; }
+.si-page .reset-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 19px;
+  margin: 6px 0 0;
+  color: var(--si-muted);
+  font-size: 12px;
+  transition: color 200ms ease;
+}
+.si-page .reset-hint svg { width: 14px; height: 14px; flex: none; }
+.si-page .reset-hint.good { color: var(--success); }
+.si-page .reset-hint.bad { color: var(--destructive); }
+.si-page .reset-message-slot {
+  min-height: 20px;
+  color: var(--destructive);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.si-page .reset-success-icon {
+  background: var(--help-icon-bg);
+  color: var(--success);
+}
+.si-page .reset-error-icon {
+  background: var(--pdf-icon-bg);
+  color: var(--destructive);
+}
+.si-page-reset .auth-account-row { text-align: center; }
