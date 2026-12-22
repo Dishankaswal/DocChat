@@ -24,7 +24,7 @@ import {
 const ChatInterface = lazy(() => import('./components/ChatInterface'));
 const DemoMode = lazy(() => import('./components/DemoMode'));
 
-// Shared shell for the landing, sign-in and sign-up pages. One Fluid Blue
+// Shared shell for the landing, sign-in, sign-up and demo pages. One Fluid Blue
 // canvas lives here, above the theme background and behind both
 // pages, so the signature trail keeps flowing across navigation
 // instead of remounting and vanishing. During a transition between
@@ -137,7 +137,7 @@ function App() {
       ? 'landing'
       : r.name === 'auth' && r.authMode === 'login'
         ? 'signin'
-        : r.name === 'auth' && r.authMode === 'signup' ? 'signup' : 'other');
+        : r.name === 'auth' && r.authMode === 'signup' ? 'signup' : r.name === 'demo' ? 'demo' : 'other');
     const from = pageKey(routeRef.current);
     const to = pageKey(parsed);
     const animate = from !== 'other' && to !== 'other' && from !== to;
@@ -146,7 +146,7 @@ function App() {
     // still on screen at its current scroll position.
     let snapshot = null;
     if (animate && !reduced) {
-      const outgoing = document.querySelector('.public-shell > .lp, .public-shell > .si-page');
+      const outgoing = document.querySelector('.public-shell > .lp, .public-shell > .si-page, .public-shell > .gd-page');
       if (outgoing) snapshot = { html: snapshotPage(outgoing, window.scrollY), key: Date.now() };
     }
     setLeaving(snapshot);
@@ -239,17 +239,23 @@ function App() {
             onDone={() => navigate('/signin', { replace: true })}
           />
         </div>
-      ) : route.name === 'demo' && !session ? (
-        <Suspense fallback={<div className="loading-screen"><h1>Loading...</h1></div>}>
-          <DemoMode onExit={backHome} />
-        </Suspense>
-      ) : !session && (route.name === 'landing'
+      ) : !session && (route.name === 'landing' || route.name === 'demo'
         || (route.name === 'auth' && ['login', 'signup'].includes(route.authMode || 'login'))) ? (
         // One shell element for all three pages: navigation swaps
         // only the child, so the shell, its Fluid Blue canvas and the
         // leaving snapshot are never remounted during the crossfade.
         <PublicShell theme={theme} leaving={leaving}>
-          {route.name === 'landing' ? (
+          {route.name === 'demo' ? (
+            <Suspense fallback={<div className="loading-screen"><h1>Loading...</h1></div>}>
+              <DemoMode
+                animateEnter={pageEnter.animate}
+                focusHeading={pageEnter.focusHeading}
+                onHome={backHome}
+                onSignIn={() => openAuth('login')}
+                onGetStarted={() => openAuth('signup')}
+              />
+            </Suspense>
+          ) : route.name === 'landing' ? (
             <LandingPage
               animateEnter={pageEnter.animate}
               focusHeading={pageEnter.focusHeading}
