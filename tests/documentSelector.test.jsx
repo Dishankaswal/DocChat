@@ -2,7 +2,7 @@
 import { createRef } from 'react';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import Composer from '../src/components/chat/Composer.jsx';
 afterEach(() => cleanup());
 const files = [
@@ -92,5 +92,104 @@ describe('unified document selector', () => {
     expect(css).toContain('max-height: 300px');
     expect(css).toContain('background: var(--primary)');
     expect(css).toContain('@media (max-width: 640px)');
+  });
+});
+
+describe('documents dropdown dismissal', () => {
+  const panel = (container) => container.querySelector('#composer-documents-panel');
+  const openPanel = () => fireEvent.click(screen.getByRole('button', { name: /Documents, \d+ of 5/ }));
+
+  it('close icon plays exit animation before unmount and preserves selection', () => {
+    vi.useFakeTimers();
+    const onSelectFiles = vi.fn();
+    const { container } = renderComposer({ selectedFiles: ['f1', 'f2'], onSelectFiles });
+    openPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'Close document selector' }));
+    expect(panel(container)).toBeTruthy();
+    expect(panel(container).className).toContain('closing');
+    expect(screen.queryByRole('dialog', { name: 'Select documents' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /Documents, 2 of 5/ }));
+    act(() => { vi.advanceTimersByTime(179); });
+    expect(panel(container)).toBeTruthy();
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(panel(container)).toBeNull();
+    expect(onSelectFiles).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it('typing or clicking in the message input dismisses without blocking input', () => {
+    vi.useFakeTimers();
+    const onInput = vi.fn();
+    const { container } = renderComposer({ onInput });
+    openPanel();
+    const textarea = screen.getByLabelText('Ask a question about your documents');
+    fireEvent.change(textarea, { target: { value: 'hello' } });
+    expect(onInput).toHaveBeenCalledWith('hello');
+    expect(panel(container).className).toContain('closing');
+    act(() => { vi.advanceTimersByTime(180); });
+    expect(panel(container)).toBeNull();
+    openPanel();
+    fireEvent.mouseDown(textarea);
+    expect(panel(container).className).toContain('closing');
+    act(() => { vi.advanceTimersByTime(180); });
+    expect(panel(container)).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('outside click, trigger toggle and attach control dismiss; search and select stay open', () => {
+    vi.useFakeTimers();
+    const onToggleFile = vi.fn();
+    const { container } = renderComposer({ onToggleFile });
+    openPanel();
+    fireEvent.change(screen.getByLabelText('Search documents'), { target: { value: 'lion' } });
+    fireEvent.click(screen.getByLabelText('Select document lion.png'));
+    expect(onToggleFile).toHaveBeenCalledWith('f2');
+    expect(panel(container).className).not.toContain('closing');
+    fireEvent.mouseDown(document.body);
+    expect(panel(container).className).toContain('closing');
+    act(() => { vi.advanceTimersByTime(180); });
+    openPanel();
+    fireEvent.click(screen.getByRole('button', { name: /Documents, 0 of 5/ }));
+    expect(panel(container).className).toContain('closing');
+    act(() => { vi.advanceTimersByTime(180); });
+    openPanel();
+    fireEvent.click(screen.getByLabelText('Attach document'));
+    expect(panel(container).className).toContain('closing');
+    act(() => { vi.advanceTimersByTime(180); });
+    expect(panel(container)).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('reopening during the exit animation cancels unmount', () => {
+    vi.useFakeTimers();
+    const { container } = renderComposer();
+    openPanel();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(panel(container).className).toContain('closing');
+    openPanel();
+    expect(panel(container).className).not.toContain('closing');
+    act(() => { vi.advanceTimersByTime(500); });
+    expect(panel(container)).toBeTruthy();
+    vi.useRealTimers();
+  });
+
+  it('reduced motion dismisses immediately', () => {
+    const original = window.matchMedia;
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true });
+    const { container } = renderComposer();
+    openPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'Close document selector' }));
+    expect(panel(container)).toBeNull();
+    window.matchMedia = original;
+  });
+
+  it('transition CSS matches the approved timing and containment', () => {
+    const css = readFileSync('src/styles/workspace.css', 'utf8');
+    expect(css).toContain('animation: document-selector-in 180ms ease-out');
+    expect(css).toContain('animation: document-selector-out 180ms ease-in forwards');
+    expect(css).toContain('transform: translateY(6px)');
+    expect(css).toContain('max-width: calc(100vw - 32px)');
+    expect(css).toContain('.document-selector.closing');
+    expect(css).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.fullscreen-chat\.proposed-layout \.document-selector/);
   });
 });

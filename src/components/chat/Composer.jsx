@@ -52,10 +52,14 @@ const Composer = forwardRef(function Composer(
   textareaRef
 ) {
   const [open, setOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
   const [query, setQuery] = useState('');
   const wrapRef = useRef(null);
+  const panelRef = useRef(null);
   const triggerRef = useRef(null);
   const selectAllRef = useRef(null);
+  const closeTimerRef = useRef(null);
+  const openRef = useRef(false);
 
   useLayoutEffect(() => {
     const textarea = textareaRef.current;
@@ -65,14 +69,42 @@ const Composer = forwardRef(function Composer(
     textarea.style.overflowY = textarea.scrollHeight > MAX_TEXTAREA_HEIGHT ? 'auto' : 'hidden';
   }, [input, textareaRef]);
 
+  // Exit animation completes before unmount; reopening cancels it.
+  // Reduced motion dismisses immediately. Selections are never
+  // touched by dismissal.
   const close = (refocus = false) => {
-    setOpen(false);
     if (refocus) triggerRef.current?.focus();
+    if (!openRef.current) return;
+    openRef.current = false;
+    setOpen(false);
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    if (reduced) { setClosing(false); return; }
+    setClosing(true);
+    window.clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = window.setTimeout(() => setClosing(false), 180);
   };
+  const openPanel = () => {
+    window.clearTimeout(closeTimerRef.current);
+    setClosing(false);
+    openRef.current = true;
+    setOpen(true);
+  };
+  useEffect(() => {
+    if (open) panelRef.current?.querySelector('input[type="search"]')?.focus({ preventScroll: true });
+  }, [open]);
+  useEffect(() => () => window.clearTimeout(closeTimerRef.current), []);
 
   useEffect(() => {
     if (!open) return undefined;
-    const onDoc = (e) => { if (!wrapRef.current?.contains(e.target)) setOpen(false); };
+    // Any pointer down outside the panel dismisses it, including the
+    // message input and the attach control; the trigger toggles via
+    // its own click handler. Searching and selecting happen inside
+    // the panel, so they never dismiss it.
+    const onDoc = (e) => {
+      if (panelRef.current?.contains(e.target)) return;
+      if (triggerRef.current?.contains(e.target)) return;
+      close();
+    };
     const onKey = (e) => { if (e.key === 'Escape') close(true); };
     document.addEventListener('mousedown', onDoc);
     document.addEventListener('keydown', onKey);
@@ -122,7 +154,7 @@ const Composer = forwardRef(function Composer(
                 );
               })}
               {selected.length > MAX_VISIBLE_CHIPS && (
-                <button type="button" className="selected-doc-chip more" aria-label={`Show all ${selected.length} selected documents`} onClick={() => setOpen(true)}>
+                <button type="button" className="selected-doc-chip more" aria-label={`Show all ${selected.length} selected documents`} onClick={openPanel}>
                   +{selected.length - MAX_VISIBLE_CHIPS} more
                 </button>
               )}
@@ -133,7 +165,7 @@ const Composer = forwardRef(function Composer(
             aria-keyshortcuts="Meta+/ Control+/"
             ref={textareaRef}
             value={input}
-            onChange={(e) => onInput(e.target.value)}
+            onChange={(e) => { if (open) close(); onInput(e.target.value); }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSend(); }
             }}
@@ -147,7 +179,7 @@ const Composer = forwardRef(function Composer(
                 type="file" id="composer-attach-input" accept={ACCEPTED_FILE_TYPES}
                 style={{ display: 'none' }} onChange={handleFile}
               />
-              <label htmlFor="composer-attach-input" className="composer-attach-btn" aria-label="Attach document" title="Attach document">
+              <label htmlFor="composer-attach-input" className="composer-attach-btn" aria-label="Attach document" title="Attach document" onClick={() => { if (open) close(); }}>
                 {ICONS.plus}<span className="sr-only">Attach</span>
               </label>
               <button
@@ -158,7 +190,7 @@ const Composer = forwardRef(function Composer(
                 aria-expanded={open}
                 aria-controls="composer-documents-panel"
                 aria-label={`Documents, ${selected.length} of ${files.length} documents selected`}
-                onClick={() => setOpen(!open)}
+                onClick={() => (open ? close() : openPanel())}
               >
                 {ICONS.files} Documents
                 <span className={`sources-count${selected.length ? ' active' : ''}`} aria-hidden="true">{selected.length}/{files.length}</span>
@@ -178,11 +210,14 @@ const Composer = forwardRef(function Composer(
               </button>
             )}
           </div>
-          {open && (
-            <div id="composer-documents-panel" className="sources-popover document-selector" role="dialog" aria-label="Select documents">
+          {(open || closing) && (
+            <div id="composer-documents-panel" ref={panelRef} aria-hidden={closing || undefined} className={`sources-popover document-selector${closing ? ' closing' : ''}`} role="dialog" aria-label="Select documents">
               <div className="sources-popover-head">
                 <span><strong>Select documents</strong><small>Choose documents for this conversation.</small></span>
-                <button type="button" onClick={() => { setOpen(false); onOpenDocuments?.(); }}>Manage documents</button>
+                <span className="sources-popover-actions">
+                  <button type="button" onClick={() => { close(); onOpenDocuments?.(); }}>Manage documents</button>
+                  <button type="button" className="sources-popover-close" aria-label="Close document selector" title="Close" onClick={() => close(true)}>{ICONS.x}</button>
+                </span>
               </div>
               <div className="sources-search">
                 <span aria-hidden="true">{ICONS.search}</span>
