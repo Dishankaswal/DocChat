@@ -137,7 +137,7 @@ describe('standardised sidebar icons', () => {
     const { container } = render(<Sidebar {...sidebarProps(open)} />);
     for (const name of [
       'square-pen', 'search', 'folder-open', 'settings',
-      'circle-help', 'panel-left', 'chevrons-up-down',
+      'circle-help', 'chevrons-up-down',
     ]) {
       const icon = container.querySelector(`[data-icon="${name}"]`);
       expect(icon, name).toBeTruthy();
@@ -149,9 +149,9 @@ describe('standardised sidebar icons', () => {
     expect(
       container.querySelector('[data-icon="sun"], [data-icon="moon"]')
     ).toBeTruthy();
-    const documents = screen.getByRole('button', { name: 'My Documents' });
+    const documents = screen.getByRole('button', { name: 'My documents' });
     expect(documents.querySelector('[data-icon="folder-open"]')).toBeTruthy();
-    if (!open) expect(documents.dataset.tooltip).toBe('My Documents');
+    if (!open) expect(documents.dataset.tooltip).toBe('My documents');
   });
 
   it('keeps the composer document selector on a distinct FileText icon', () => {

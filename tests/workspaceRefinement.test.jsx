@@ -53,9 +53,9 @@ describe('workspace and sidebar refinement', () => {
     expect(container.querySelector('.sidebar-chat-item.active')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
     expect(props.onNewChat).toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Search Chats' }));
-    expect(screen.getByLabelText('Search chats')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Search chats'), { target: { value: 'lease' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Search chats' }));
+    expect(screen.getByLabelText('Search chat history')).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Search chat history'), { target: { value: 'lease' } });
     expect(screen.getByText('Lease overview')).toBeTruthy();
     expect(screen.queryByText('Important dates')).toBeNull();
   });
@@ -64,16 +64,14 @@ describe('workspace and sidebar refinement', () => {
     const props = sidebarProps({ open: false });
     const { container } = render(<Sidebar {...props} />);
     expect(container.querySelector('.minimalist-sidebar.collapsed')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Expand sidebar' }).dataset.tooltip)
-      .toBe('Expand sidebar');
+    // Toggle lives in the topbar, not the rail.
+    expect(screen.queryByRole('button', { name: 'Expand sidebar' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Settings' }).dataset.tooltip).toBe('Settings');
     expect(screen.getByRole('button', { name: 'Help' }).dataset.tooltip).toBe('Help');
     expect(screen.getByRole('button', { name: 'Switch to dark mode' }).dataset.tooltip)
       .toBe('Dark mode');
     expect(screen.getByRole('button', { name: 'Account menu' }).dataset.tooltip)
       .toBe('Dishank Aswal');
-    fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
-    expect(props.onExpand).toHaveBeenCalled();
   });
 
   it('empty state keeps exact copy, upload action and icon prompt cards', () => {
@@ -133,7 +131,21 @@ describe('workspace and sidebar refinement', () => {
         <div className="fullscreen-chat anything-layout proposed-layout documents-mode">
           <Sidebar {...sidebarProps()} />
           <div className="chat-topbar">
-            <button type="button" className="sidebar-toggle sidebar-mobile-toggle" aria-label="Open sidebar" />
+            <button type="button" className="sidebar-toggle sidebar-topbar-toggle" aria-label="Collapse sidebar" />
+          </div>
+          <div className="chat-input-area">
+            <div className="input-wrapper">
+              <span className="selected-doc-chip">lease.pdf</span>
+              <textarea aria-label="Message" />
+              <div className="composer-toolbar">
+                <div className="composer-tools-left">
+                  <label className="composer-attach-btn" aria-label="Attach document" />
+                  <button type="button" className="composer-tool-btn">Documents <span className="sources-count">0/5</span></button>
+                </div>
+                <button type="button" className="send-btn" aria-label="Send message" disabled />
+              </div>
+            </div>
+            <p className="composer-hint">DocChat can make mistakes.</p>
           </div>
           <MessageList
             messages={[]} loading={false} copiedIndex={null}
@@ -149,12 +161,32 @@ describe('workspace and sidebar refinement', () => {
       expect(cs('.sidebar-new-chat-btn').height).toBe('38px');
       expect(cs('.sidebar-chat-item').height).toBe('34px');
       expect(cs('.sidebar-chat-main').fontSize).toBe('12px');
-      expect(cs('.sidebar-collapse-btn').width).toBe('32px');
-      expect(['transparent', 'rgba(0, 0, 0, 0)']).toContain(cs('.sidebar-collapse-btn').backgroundColor);
-      // Duplicate topbar toggle stays hidden on desktop, even in
-      // documents mode; the sidebar button is the only toggle.
-      expect(cs('.sidebar-mobile-toggle').display).toBe('none');
-      expect(container.querySelectorAll('.sidebar-collapse-btn')).toHaveLength(1);
+      // Single toggle in the topbar, subtle neutral icon button.
+      expect(cs('.sidebar-topbar-toggle').width).toBe('32px');
+      expect(cs('.sidebar-topbar-toggle').height).toBe('32px');
+      expect(cs('.sidebar-topbar-toggle').borderRadius).toBe('7px');
+      expect(['transparent', 'rgba(0, 0, 0, 0)']).toContain(cs('.sidebar-topbar-toggle').backgroundColor);
+      expect(container.querySelectorAll('.sidebar-collapse-btn')).toHaveLength(0);
+      // Composer geometry and controls match the reference.
+      expect(cs('.input-wrapper').maxWidth).toBe('642px');
+      expect(cs('.input-wrapper').borderRadius).toBe('14px');
+      expect(cs('.input-wrapper').paddingTop).toBe('12px');
+      expect(cs('.input-wrapper textarea').minHeight).toBe('42px');
+      expect(cs('.input-wrapper textarea').fontSize).toBe('13px');
+      expect(cs('.composer-attach-btn').width).toBe('32px');
+      expect(cs('.composer-attach-btn').borderRadius).toBe('50%');
+      expect(cs('.composer-tool-btn').height).toBe('32px');
+      expect(cs('.composer-tool-btn').fontSize).toBe('12px');
+      expect(cs('.sources-count').fontSize).toBe('11px');
+      expect(cs('.send-btn').width).toBe('33px');
+      expect(cs('.send-btn').height).toBe('33px');
+      expect(cs('.selected-doc-chip').borderRadius).toBe('6px');
+      expect(cs('.selected-doc-chip').fontSize).toBe('11px');
+      expect(cs('.composer-hint').fontSize).toBe('10px');
+      // Reference palette scoped to the workspace shell.
+      expect(readFileSync('src/styles/workspace.css', 'utf8')).toContain('--background: #ffffff;');
+      expect(readFileSync('src/styles/workspace.css', 'utf8')).toContain('--background: #111113;');
+      expect(readFileSync('src/styles/workspace.css', 'utf8')).toContain('--sidebar: #f7f7f8;');
       expect(cs('.chat-topbar').height).toBe('56px');
       expect(cs('.chat-empty-state').maxWidth).toBe('500px');
       expect(cs('.welcome-icon').width).toBe('50px');

@@ -60,7 +60,7 @@ describe('signed in app shell', () => {
     const props = sidebarProps();
     render(<Sidebar {...props} />);
 
-    for (const label of ['Documents', 'Help', 'Settings']) {
+    for (const label of ['My documents', 'Help', 'Settings']) {
       fireEvent.click(screen.getByRole('button', { name: new RegExp(label) }));
     }
     expect(props.onNavigate.mock.calls.map(([view]) => view)).toEqual([
@@ -209,7 +209,7 @@ describe('signed in app shell', () => {
         onRetry={vi.fn()}
       />
     );
-    expect(screen.getByLabelText('Ask a question about your documents').style.height).toBe('44px');
+    expect(screen.getByLabelText('Ask a question about your documents').style.height).toBe('42px');
     expect(screen.getByRole('button', { name: /Documents, 0 of 0/ })).toBeTruthy();
     expect(screen.getByText('Attach')).toBeTruthy();
     expect(screen.getByPlaceholderText('How can DocChat help you?')).toBeTruthy();
@@ -246,13 +246,13 @@ describe('signed in app shell', () => {
       ],
     })} />);
     expect(screen.getByText('Personal workspace')).toBeTruthy();
-    expect(screen.getByText('My Documents')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Search Chats' }));
-    fireEvent.change(screen.getByLabelText('Search chats'), { target: { value: 'paper' } });
+    expect(screen.getByText('My documents')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Search chats' }));
+    fireEvent.change(screen.getByLabelText('Search chat history'), { target: { value: 'paper' } });
     expect(screen.queryByText('Lease questions')).toBeNull();
     expect(screen.getByText('Paper summary')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
-    expect(onCollapse).toHaveBeenCalled();
+    // Collapse toggle lives in the workspace topbar, not the sidebar.
+    expect(screen.queryByRole('button', { name: 'Collapse sidebar' })).toBeNull();
   });
 });
 

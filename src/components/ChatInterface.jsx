@@ -325,17 +325,15 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
       >
       <div className="chat-main-area">
         <div className="chat-topbar" ref={topbarRef}>
-          {!sidebarOpen && (
-            <button
-              type="button"
-              className="sidebar-toggle sidebar-mobile-toggle"
-              aria-label="Open sidebar"
-              aria-expanded={sidebarOpen}
-              onClick={() => setSidebarOpen(true)}
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 6h16M4 12h16M4 18h16" /></svg>
-            </button>
-          )}
+          <button
+            type="button"
+            className="sidebar-toggle sidebar-topbar-toggle"
+            aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+            aria-expanded={sidebarOpen}
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+          >
+            <svg data-icon="panel-left" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></svg>
+          </button>
           {renamingHeader && currentChat ? (
             <form
               className="header-rename-form"

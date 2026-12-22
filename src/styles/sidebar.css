@@ -1397,3 +1397,60 @@
     flex-basis: auto;
   }
 }
+
+/* Approved workspace reproduction: sidebar section rhythm and
+   profile row match the reference; toggle lives in the topbar. */
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-brand-row {
+  justify-content: flex-start;
+  margin-bottom: 15px;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-brand-row {
+  justify-content: center;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-brand { gap: 8px; }
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-brand-name {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-workspace-subtitle {
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-header { gap: 0; }
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav { gap: 4px; }
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-new-chat-btn {
+  box-shadow: 0 2px 4px rgb(37 99 235 / 0.09);
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-content { margin-top: 15px; }
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-section { margin: 0 0 4px; }
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-chat-item { padding: 0 4px 0 9px; }
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-chat-main { padding: 8px 0; }
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-footer {
+  gap: 4px;
+  padding-top: 0;
+  border-top: 0;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-footer-divider {
+  margin: 8px 0 0;
+  background: var(--border);
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account {
+  gap: 8px;
+  padding: 12px 2px 0;
+  border-radius: 7px;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-avatar {
+  background: var(--accent-tint);
+  color: var(--link);
+  font-weight: 650;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account-text { line-height: 1.4; }
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account-chevron svg {
+  width: 13px;
+  height: 13px;
+  color: var(--muted-foreground);
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-account {
+  padding: 12px 0 0;
+}

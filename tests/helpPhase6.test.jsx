@@ -170,7 +170,7 @@ describe('functional keyboard shortcuts', () => {
     const box = await screen.findByPlaceholderText('How can DocChat help you?');
     await screen.findByText('When does it end?');
     fireEvent.change(box, { target: { value: 'my draft' } });
-    fireEvent.click(screen.getByRole('button', { name: 'My Documents' }));
+    fireEvent.click(screen.getByRole('button', { name: 'My documents' }));
     await waitFor(() => expect(window.location.pathname).toBe('/app/documents'));
     shortcut('/');
     await waitFor(() => expect(window.location.pathname).toBe('/app/chat/c1'));

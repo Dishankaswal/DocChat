@@ -275,16 +275,6 @@ function Sidebar({
                 <span className="sidebar-workspace-subtitle">Personal workspace</span>
               </span>
             </div>
-            <button
-              type="button"
-              className="sidebar-collapse-btn"
-              aria-label={open ? 'Collapse sidebar' : 'Expand sidebar'}
-              aria-expanded={open}
-              data-tooltip={open ? undefined : 'Expand sidebar'}
-              onClick={open ? onCollapse : onExpand}
-            >
-              {ICONS.panel}
-            </button>
           </div>
 
           <button
@@ -297,12 +287,12 @@ function Sidebar({
             onClick={() => { setActiveNav(null); onNewChat(); }}
           >
             <span className="sidebar-nav-icon" aria-hidden="true">{ICONS.newChat}</span>
-            <span className="sidebar-label">New Chat</span>
+            <span className="sidebar-label">New chat</span>
           </button>
 
           <nav className="sidebar-nav" aria-label="Primary">
-            {navButton('search', 'Search Chats', ICONS.search, () => handleSearchNav(), activeNav === 'search')}
-            {navButton('documents', 'My Documents', ICONS.documents,
+            {navButton('search', 'Search chats', ICONS.search, () => handleSearchNav(), activeNav === 'search')}
+            {navButton('documents', 'My documents', ICONS.documents,
               () => navigate('documents', 'documents'),
               view === 'documents')}
           </nav>
@@ -313,7 +303,7 @@ function Sidebar({
               <input
                 ref={searchRef}
                 type="search"
-                aria-label="Search chats"
+                aria-label="Search chat history"
                 placeholder="Search chats"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}

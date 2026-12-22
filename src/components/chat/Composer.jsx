@@ -4,7 +4,7 @@ import { ACCEPTED_FILE_TYPES } from '../../utils/fileValidation';
 import { documentKind, documentStatus } from './DocumentsPage';
 
 const MAX_TEXTAREA_HEIGHT = 160;
-const MIN_TEXTAREA_HEIGHT = 44;
+const MIN_TEXTAREA_HEIGHT = 42;
 const MAX_VISIBLE_CHIPS = 3;
 
 const iconProps = {
