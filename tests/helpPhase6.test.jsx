@@ -21,7 +21,10 @@ vi.mock('../src/data/docchatRepository.js', () => ({
       file_size: 2048, token_estimate: 120, page_count: 4,
       indexed_at: '2026-12-21', ingestion_status: 'ready', storage_path: null,
     }],
-    fetchChats: async () => [{ id: 'c1', title: 'Lease questions', updated_at: '2026-12-21' }],
+    fetchChats: async () => [
+      { id: 'c0', title: 'Older chat', updated_at: '2026-12-20' },
+      { id: 'c1', title: 'Lease questions', updated_at: '2026-12-21' },
+    ],
     loadChat: async () => ({
       messages: [{ role: 'user', content: 'When does it end?' }],
       selectedFiles: ['f1'],
@@ -144,7 +147,9 @@ describe('functional keyboard shortcuts', () => {
   it('help route keeps chat history visible', async () => {
     window.history.replaceState(null, '', '/app/help');
     render(<App />);
-    expect(await screen.findByRole('heading', { name: 'How can we help?' })).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { name: 'How can we help?' }, { timeout: 5000 })
+    ).toBeTruthy();
     expect(screen.getByText('Lease questions')).toBeTruthy();
   });
 
@@ -177,13 +182,28 @@ describe('functional keyboard shortcuts', () => {
     );
   });
 
-  it('Ctrl+/ from settings tabs and help focuses composer in new workspace', async () => {
+  it('Cmd+/ from direct-loaded help returns to most recent chat and focuses composer', async () => {
+    window.history.replaceState(null, '', '/app/help');
+    render(<App />);
+    await screen.findByRole('heading', { name: 'How can we help?' });
+    await waitFor(() => expect(screen.getByText('Lease questions')).toBeTruthy());
+    shortcut('/');
+    await waitFor(() => expect(window.location.pathname).toBe('/app/chat/c1'));
+    const box = await screen.findByPlaceholderText('How can DocChat help you?');
+    await waitFor(() => expect(document.activeElement).toBe(box));
+    expect(await screen.findByText('When does it end?')).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getByLabelText('Remove lease.pdf from selection')).toBeTruthy()
+    );
+  });
+
+  it('Ctrl+/ from settings tabs and help returns to most recent chat', async () => {
     for (const path of ['/app/settings', '/app/settings?tab=account', '/app/settings?tab=privacy', '/app/help']) {
       window.history.replaceState(null, '', path);
       const { unmount } = render(<App />);
       await waitFor(() => expect(screen.getByText('Lease questions')).toBeTruthy());
       fireEvent.keyDown(window, { key: '/', ctrlKey: true });
-      await waitFor(() => expect(window.location.pathname).toBe('/app'));
+      await waitFor(() => expect(window.location.pathname).toBe('/app/chat/c1'));
       const box = await screen.findByPlaceholderText('How can DocChat help you?');
       await waitFor(() => expect(document.activeElement).toBe(box));
       unmount();

@@ -96,11 +96,20 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
   const focusComposer = useCallback(() => {
     if (view !== 'home') {
       const lastId = lastChatIdRef.current;
-      const target =
-        lastId && chat.chats.some((c) => c.id === lastId)
-          ? chatPath(lastId)
-          : '/app';
-      onNavigate?.(target);
+      // Prefer the chat active earlier this session. On a direct
+      // load of Documents/Settings/Help there is none yet, so fall
+      // back to the most recent accessible chat. fetchChats orders
+      // by updated_at descending; sort a copy defensively anyway so
+      // local reordering cannot change the target.
+      const sessionChat =
+        lastId && chat.chats.some((c) => c.id === lastId) ? lastId : null;
+      const mostRecentChat = [...chat.chats].sort((a, b) => {
+        const aTime = Date.parse(a.updated_at || a.created_at || '') || 0;
+        const bTime = Date.parse(b.updated_at || b.created_at || '') || 0;
+        return bTime - aTime;
+      })[0]?.id;
+      const targetId = sessionChat || mostRecentChat;
+      onNavigate?.(targetId ? chatPath(targetId) : '/app');
     }
     setFocusRequest((n) => n + 1);
   }, [view, chat.chats, onNavigate]);
