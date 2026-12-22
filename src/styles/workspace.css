@@ -1918,3 +1918,116 @@
     min-width: 0;
   }
 }
+
+/*
+ * Workspace refinement (approved prototype): empty state and
+ * suggested prompt cards. Semantic tokens only; hover keeps text
+ * fully readable in both themes. Composer, document selector, AI
+ * formatting and the citation panel are intentionally untouched.
+ */
+.proposed-layout .chat-empty-state {
+  max-width: 560px;
+  gap: 0;
+  animation: workspace-empty-in 240ms ease-out;
+}
+@keyframes workspace-empty-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.proposed-layout .welcome-icon {
+  width: 50px;
+  height: 50px;
+  margin-bottom: 12px;
+  border: 1px solid var(--accent-tint-border);
+  border-radius: 13px;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+.proposed-layout .welcome-icon svg { width: 23px; height: 23px; }
+.proposed-layout .chat-empty-state h1 {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+.proposed-layout .empty-hint {
+  max-width: 440px;
+  margin-top: 10px;
+  font-size: 14px;
+}
+.proposed-layout .chat-upload-prompt {
+  height: 40px;
+  margin-top: 18px;
+  padding: 0 15px;
+  gap: 7px;
+  border-radius: 8px;
+  font-weight: 600;
+  box-shadow: 0 6px 22px color-mix(in srgb, var(--foreground) 4%, transparent);
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+.proposed-layout .chat-upload-prompt svg { color: var(--accent-text); }
+.proposed-layout .chat-upload-prompt:hover {
+  background: var(--accent-tint);
+  border-color: var(--accent-tint-border);
+  color: var(--foreground);
+}
+.proposed-layout .sample-prompts {
+  width: min(440px, 100%);
+  margin-top: 20px;
+  gap: 8px;
+}
+.proposed-layout .suggestion-card {
+  min-height: 48px;
+  padding: 10px 12px;
+  justify-content: flex-start;
+  gap: 11px;
+  border-radius: 10px;
+  font-weight: 500;
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+.proposed-layout .suggestion-card .suggestion-icon {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: var(--accent-tint);
+  color: var(--accent-text);
+}
+.proposed-layout .suggestion-card .suggestion-icon svg {
+  width: 16px;
+  height: 16px;
+  flex-basis: 16px;
+  color: var(--accent-text);
+}
+.proposed-layout .suggestion-card .suggestion-label {
+  flex: 1;
+  min-width: 0;
+}
+.proposed-layout .suggestion-card .suggestion-arrow {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  color: var(--muted-foreground);
+}
+.proposed-layout .suggestion-card:hover:not(:disabled) {
+  background: var(--accent-tint);
+  border-color: var(--accent-tint-border);
+  color: var(--foreground);
+}
+.proposed-layout .suggestion-card:focus-visible,
+.proposed-layout .chat-upload-prompt:focus-visible {
+  outline: 2px solid var(--focus-indicator);
+  outline-offset: 2px;
+}
+/* Reading width and panel adaptation stay stable as the sidebar
+   and citation panel open and close; no horizontal overflow. */
+.proposed-layout .chat-workspace,
+.proposed-layout .chat-main-area { min-width: 0; }
+.proposed-layout .messages-list { max-width: 800px; }
+@media (prefers-reduced-motion: reduce) {
+  .proposed-layout .chat-empty-state { animation: none; }
+  .proposed-layout .suggestion-card,
+  .proposed-layout .chat-upload-prompt { transition: none; }
+}

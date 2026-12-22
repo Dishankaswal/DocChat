@@ -47,6 +47,8 @@
   --dialog-surface: #FFFFFF;
   --secondary-surface: #F0F0F2;
   --accent-text: #2563EB;
+  --accent-tint: #EFF6FF;
+  --accent-tint-border: #BFDBFE;
   --success: #15803D;
   --pdf-icon-bg: #FDECEC;
   --pdf-icon-fg: #DC2626;
@@ -125,6 +127,8 @@
   --dialog-surface: #151515;
   --secondary-surface: #202020;
   --accent-text: #93C5FD;
+  --accent-tint: #1E293B;
+  --accent-tint-border: #334155;
   --success: #4ADE80;
   --pdf-icon-bg: #332222;
   --pdf-icon-fg: #F87171;

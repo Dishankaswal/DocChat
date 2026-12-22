@@ -15,6 +15,15 @@ export const SAMPLE_PROMPTS = [
   'Extract key information',
 ];
 
+const PROMPT_ICONS = [
+  // align-left
+  <><path d="M15 12H3" /><path d="M17 18H3" /><path d="M21 6H3" /></>,
+  // calendar-days
+  <><path d="M8 2v4" /><path d="M16 2v4" /><rect width="18" height="18" x="3" y="4" rx="2" /><path d="M3 10h18" /><path d="M8 14h.01" /><path d="M12 14h.01" /><path d="M16 14h.01" /></>,
+  // list-checks
+  <><path d="m3 17 2 2 4-4" /><path d="m3 7 2 2 4-4" /><path d="M13 6h8" /><path d="M13 12h8" /><path d="M13 18h8" /></>,
+];
+
 const ANCHOR_OFFSET = 24;
 const BOTTOM_THRESHOLD = 160;
 
@@ -578,7 +587,7 @@ function MessageList({
           Upload a document
         </label>
         <div className="sample-prompts" aria-label="Suggested prompts">
-          {SAMPLE_PROMPTS.map((prompt) => (
+          {SAMPLE_PROMPTS.map((prompt, index) => (
             <button
               key={prompt}
               type="button"
@@ -586,8 +595,13 @@ function MessageList({
               onClick={() => onSendPrompt(prompt)}
               disabled={loading}
             >
-              <span>{prompt}</span>
-              <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <span className="suggestion-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  {PROMPT_ICONS[index]}
+                </svg>
+              </span>
+              <span className="suggestion-label">{prompt}</span>
+              <svg className="suggestion-arrow" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M7 17 17 7M9 7h8v8" />
               </svg>
             </button>
