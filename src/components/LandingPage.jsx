@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import './LandingPage.css';
+import FluidBlue from './FluidBlue.jsx';
 import { THEME_CHANGE_EVENT, resolvedTheme, setThemePreference } from '../utils/theme';
 
 // Lucide outline icons (ISC), inlined like the rest of the app.
@@ -371,6 +372,7 @@ function LandingPage({ onSignIn, onGetStarted, onDemo }) {
 
   return (
     <div className="lp" ref={rootRef} onClick={handleAnchorClick}>
+      <FluidBlue theme={theme} />
       <a className="lp-skip" href="#landing-main">Skip to content</a>
       <header className="lp-nav">
         <div className="lp-nav-inner">

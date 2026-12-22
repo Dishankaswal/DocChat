@@ -5,6 +5,8 @@ import { readFileSync } from 'node:fs';
 import LandingPage from '../src/components/LandingPage.jsx';
 
 const landingCss = readFileSync('src/components/LandingPage.css', 'utf8');
+const fluidSource = readFileSync('src/components/FluidBlue.jsx', 'utf8');
+const landingSource = readFileSync('src/components/LandingPage.jsx', 'utf8');
 const tokens = readFileSync('src/styles/design-system.css', 'utf8');
 const indexHtml = readFileSync('index.html', 'utf8');
 
@@ -158,7 +160,7 @@ describe('landing page phase 7', () => {
   it('palette tokens, responsive rules and cursor guards are in place', () => {
     for (const token of ['--landing-background: #FFFFFF', '--landing-background: #0F0F0F',
       '--landing-footer: #F5F5F5', '--landing-footer: #1C1C1C',
-      '--landing-wordmark: #BEBEBE', '--landing-wordmark: #484848',
+      '--landing-wordmark: #A3A3A3', '--landing-wordmark: #5C5C5C',
       '--landing-accent: #2563EB']) {
       expect(tokens).toContain(token);
     }
@@ -173,7 +175,7 @@ describe('landing page phase 7', () => {
       expect(landingCss).toContain(rule);
     }
     expect(landingCss).toContain("fill='%232563EB'");
-    expect(landingCss).not.toMatch(/linear-gradient|backdrop-filter/);
+    expect(landingCss).not.toMatch(/linear-gradient/);
     expect(indexHtml).toContain('og:title');
     expect(indexHtml).toContain('Backed by sources');
   });
@@ -218,5 +220,56 @@ describe('landing page phase 7', () => {
     }
     expect(landingCss).toContain('.lp .lp-btn-primary:hover { background: var(--lp-accent-hover); }');
     expect(landingCss).toContain('.lp :focus-visible');
+  });
+
+  it('phase 7.1 alignment system is consolidated', () => {
+    for (const rule of [
+      'width: min(1200px, 100% - 64px)',
+      'height: 68px',
+      'scroll-margin-top: 68px',
+      'min-height: 44px',
+      'gap: 24px',
+      'border-radius: 12px',
+      'min-height: 540px',
+      'grid-template-columns: repeat(4, 1fr)',
+      'min-height: 58px',
+      'width: calc(100% - 48px)',
+      'width: calc(100% - 36px)',
+    ]) {
+      expect(landingCss).toContain(rule);
+    }
+    expect(screen.queryByText(/clarity\.Designed/)).toBeNull();
+  });
+
+  it('fluid blue layer is isolated, guarded and behind content', () => {
+    const { container } = renderLanding();
+    const canvas = container.querySelector('canvas.lp-fluid');
+    expect(canvas).toBeTruthy();
+    expect(canvas.getAttribute('aria-hidden')).toBe('true');
+    expect(landingCss).toContain('.lp-fluid { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }');
+    expect(landingCss).toContain('.lp > main, .lp > footer { position: relative; z-index: 1; }');
+    for (const guard of [
+      "(hover: hover) and (pointer: fine)",
+      '(prefers-reduced-motion: reduce)',
+      '(forced-colors: active)',
+      'requestAnimationFrame',
+      'cancelAnimationFrame',
+      'visibilitychange',
+      'pointerleave',
+      'MAX_BLOBS',
+    ]) {
+      expect(fluidSource).toContain(guard);
+    }
+    expect(fluidSource).not.toMatch(/useState/);
+    expect(landingCss).toContain('@media (hover: none), (pointer: coarse)');
+  });
+
+  it('approved cursor and click ripple code are preserved', () => {
+    expect(landingCss).toContain('5 3, auto');
+    expect(landingCss).toContain('5 3, pointer');
+    expect(landingCss).toContain('.lp-ripple { position: fixed; z-index: 9999; width: 30px; height: 30px;');
+    expect(landingCss).toContain('animation: lp-ripple 200ms ease-out forwards');
+    expect(landingSource).toContain("ripple.className = 'lp-ripple'");
+    expect(landingSource).toContain('window.setTimeout(() => ripple.remove(), 240)');
   });
 });
