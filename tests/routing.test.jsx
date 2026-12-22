@@ -89,7 +89,7 @@ describe('app routing', () => {
     authState.session = session;
     window.history.replaceState(null, '', '/app');
     render(<App />);
-    fireEvent.click(await screen.findByRole('button', { name: 'My Documents' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'My documents' }));
     expect(window.location.pathname).toBe('/app/documents');
     window.history.back();
     await waitFor(() => expect(window.location.pathname).toBe('/app'));

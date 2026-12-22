@@ -76,9 +76,9 @@ describe('proposed workspace sidebar', () => {
     const order = [
       'DocChat',
       'Personal workspace',
-      'New Chat',
-      'Search Chats',
-      'My Documents',
+      'New chat',
+      'Search chats',
+      'My documents',
       'Today',
       'Yesterday',
       'Previous 7 Days',
@@ -97,7 +97,7 @@ describe('proposed workspace sidebar', () => {
     }, 0);
 
     expect(screen.queryByRole('button', { name: 'Knowledge' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'My Documents' }));
+    fireEvent.click(screen.getByRole('button', { name: 'My documents' }));
     expect(props.onNavigate).toHaveBeenCalledWith('documents');
   });
 
@@ -121,7 +121,7 @@ describe('proposed workspace sidebar', () => {
     const { container, rerender } = render(<Sidebar {...sidebarProps({ open: false })} />);
     expect(container.querySelector('.minimalist-sidebar').className).toContain('collapsed');
     expect(screen.getByRole('button', { name: 'New chat' }).dataset.tooltip).toMatch(/^New chat \((⌘|Ctrl)\+K\)$/);
-    expect(screen.getByRole('button', { name: 'Search Chats' }).dataset.tooltip).toBe('Search Chats');
+    expect(screen.getByRole('button', { name: 'Search chats' }).dataset.tooltip).toBe('Search chats');
 
     rerender(<Sidebar {...sidebarProps()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Switch to dark mode' }));

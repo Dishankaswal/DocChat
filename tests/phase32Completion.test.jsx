@@ -75,7 +75,7 @@ describe('persistent sidebar conversation history', () => {
     expect(await screen.findByText(/Lease answer/)).toBeTruthy();
     expect(sidebar().getByRole('button', { name: 'Lease questions' })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'My Documents' }));
+    fireEvent.click(screen.getByRole('button', { name: 'My documents' }));
     await waitFor(() => expect(window.location.pathname).toBe('/app/documents'));
     // All previous conversations remain visible on My Documents.
     expect(await sidebar().findByRole('button', { name: 'Lease questions' })).toBeTruthy();
@@ -97,7 +97,7 @@ describe('persistent sidebar conversation history', () => {
     unmount();
     window.history.replaceState(null, '', '/app/documents');
     render(<App />);
-    expect(await screen.findByRole('button', { name: 'My Documents' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'My documents' })).toBeTruthy();
     expect(await sidebar().findByRole('button', { name: 'Lease questions' })).toBeTruthy();
     expect(sidebar().getByRole('button', { name: 'Tax notes' })).toBeTruthy();
 
@@ -113,15 +113,15 @@ describe('persistent sidebar conversation history', () => {
   it('collapse state stays consistent across routes and search input does not linger', async () => {
     window.history.replaceState(null, '', '/app');
     render(<App />);
-    expect(await screen.findByRole('button', { name: 'My Documents' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'My documents' })).toBeTruthy();
     expect(await sidebar().findByRole('button', { name: 'Lease questions' })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Search Chats' }));
-    expect(screen.getByLabelText('Search chats')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'My Documents' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Search chats' }));
+    expect(screen.getByLabelText('Search chat history')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'My documents' }));
     await waitFor(() => expect(window.location.pathname).toBe('/app/documents'));
-    expect(screen.queryByLabelText('Search chats')).toBeNull();
-    expect(screen.getAllByRole('button', { name: 'Search Chats' })).toHaveLength(1);
+    expect(screen.queryByLabelText('Search chat history')).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Search chats' })).toHaveLength(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
     expect(document.querySelector('[data-slot="sidebar"]').dataset.state).toBe('collapsed');
