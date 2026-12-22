@@ -32,23 +32,27 @@ const DemoMode = lazy(() => import('./components/DemoMode'));
 // fading out above the incoming page, which fades in beneath it:
 // a true overlapping crossfade over a constant theme background,
 // so there is no white blink in either theme.
+//
+// The snapshot is rendered declaratively in the same commit as the
+// incoming page. Inserting it from an effect (the previous approach)
+// painted at least one frame with the incoming page at opacity 0 and
+// nothing above it, which read as a sequential white blink, and any
+// shell remount could drop the imperatively inserted node entirely.
 function PublicShell({ theme, leaving, children }) {
-  const overlayRef = useRef(null);
-  useEffect(() => {
-    const overlay = overlayRef.current;
-    if (!overlay || !leaving?.node) return undefined;
-    overlay.replaceChildren(leaving.node);
-    const timer = window.setTimeout(() => overlay.replaceChildren(), 420);
-    return () => {
-      window.clearTimeout(timer);
-      overlay.replaceChildren();
-    };
-  }, [leaving]);
   return (
     <div className="public-shell">
       <FluidBlue theme={theme} />
       {children}
-      <div className="page-leaving-wrap" ref={overlayRef} aria-hidden="true" />
+      {leaving ? (
+        <div
+          className="page-leaving-wrap"
+          aria-hidden="true"
+          // Snapshot markup is a clone of our own rendered page with
+          // ids, iframes, canvases and focusable elements stripped in
+          // snapshotPage below; it never contains user input values.
+          dangerouslySetInnerHTML={{ __html: leaving.html }}
+        />
+      ) : null}
     </div>
   );
 }
@@ -72,7 +76,7 @@ function snapshotPage(root, scrollY) {
     .forEach((el) => el.setAttribute('tabindex', '-1'));
   clone.setAttribute('aria-hidden', 'true');
   clone.style.marginTop = `${-scrollY}px`;
-  return clone;
+  return clone.outerHTML;
 }
 
 function App() {
@@ -94,6 +98,12 @@ function App() {
     return () => window.removeEventListener(THEME_CHANGE_EVENT, onThemeChange);
   }, []);
   const keyboardNavRef = useRef(false);
+  // Remove the outgoing snapshot once the crossfade has finished.
+  useEffect(() => {
+    if (!leaving) return undefined;
+    const timer = window.setTimeout(() => setLeaving(null), 420);
+    return () => window.clearTimeout(timer);
+  }, [leaving]);
   const [appReady, setAppReady] = useState(false);
   const initialSessionCheckedRef = useRef(false);
   const sessionRef = useRef(null);
@@ -135,7 +145,7 @@ function App() {
     let snapshot = null;
     if (animate && !reduced) {
       const outgoing = document.querySelector('.public-shell > .lp, .public-shell > .si-page');
-      if (outgoing) snapshot = { node: snapshotPage(outgoing, window.scrollY), key: Date.now() };
+      if (outgoing) snapshot = { html: snapshotPage(outgoing, window.scrollY), key: Date.now() };
     }
     setLeaving(snapshot);
     setPageEnter({ animate: animate && !reduced, focusHeading: animate && keyboardNavRef.current });
@@ -231,25 +241,28 @@ function App() {
         <Suspense fallback={<div className="loading-screen"><h1>Loading...</h1></div>}>
           <DemoMode onExit={backHome} />
         </Suspense>
-      ) : !session && route.name === 'landing' ? (
+      ) : !session && (route.name === 'landing' || (route.authMode || 'login') === 'login') ? (
+        // One shell element for both pages: landing <-> sign-in swaps
+        // only the child, so the shell, its Fluid Blue canvas and the
+        // leaving snapshot are never remounted during the crossfade.
         <PublicShell theme={theme} leaving={leaving}>
-        <LandingPage
-          animateEnter={pageEnter.animate}
-          focusHeading={pageEnter.focusHeading}
-          onSignIn={() => openAuth('login')}
-          onGetStarted={() => openAuth('signup')}
-          onDemo={openDemo}
-        />
-        </PublicShell>
-      ) : !session && (route.authMode || 'login') === 'login' ? (
-        <PublicShell theme={theme} leaving={leaving}>
-        <SignInPage
-          animateEnter={pageEnter.animate}
-          focusHeading={pageEnter.focusHeading}
-          onBackHome={backHome}
-          onDemo={openDemo}
-          onModeChange={(mode) => navigate(AUTH_PATHS[mode])}
-        />
+          {route.name === 'landing' ? (
+            <LandingPage
+              animateEnter={pageEnter.animate}
+              focusHeading={pageEnter.focusHeading}
+              onSignIn={() => openAuth('login')}
+              onGetStarted={() => openAuth('signup')}
+              onDemo={openDemo}
+            />
+          ) : (
+            <SignInPage
+              animateEnter={pageEnter.animate}
+              focusHeading={pageEnter.focusHeading}
+              onBackHome={backHome}
+              onDemo={openDemo}
+              onModeChange={(mode) => navigate(AUTH_PATHS[mode])}
+            />
+          )}
         </PublicShell>
       ) : !session ? (
         <div className="auth-container">
