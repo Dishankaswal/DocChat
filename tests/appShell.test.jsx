@@ -132,8 +132,8 @@ describe('signed in app shell', () => {
     expect(css).toContain('background: var(--user-bubble)');
     expect(css).not.toContain('linear-gradient');
     expect(sidebarCss).toContain('width: var(--ds-sidebar-width)');
-    expect(tokens).toContain('--ds-sidebar-width: 260px');
-    expect(tokens).toContain('--ds-sidebar-collapsed-width: 56px');
+    expect(tokens).toContain('--ds-sidebar-width: 218px');
+    expect(tokens).toContain('--ds-sidebar-collapsed-width: 58px');
     expect(tokens).toContain('--background: #FFFFFF');
     expect(tokens).toContain('--background: #0D0D0D');
     expect(tokens).toContain('--composer: #F7F7F8');
