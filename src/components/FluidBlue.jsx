@@ -9,6 +9,10 @@ import { useEffect, useRef } from 'react';
 const SCALE = 0.5; // internal resolution, upscaled by CSS for softness
 const MAX_BLOBS = 90;
 const COLOURS = ['37, 99, 235', '59, 130, 246', '96, 165, 250', '56, 189, 248'];
+// Peak opacities at the top of the approved subtle range; the mid
+// gradient stop keeps the trail readable without obscuring content.
+const PEAK_OPACITY = { light: 0.18, dark: 0.25 };
+const MID_GRADIENT_RATIO = 0.6;
 
 function fluidEnabled() {
   if (typeof window === 'undefined' || !window.matchMedia) return false;
@@ -47,7 +51,7 @@ export default function FluidBlue({ theme }) {
     const draw = (now) => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const dark = themeRef.current === 'dark';
-      const peak = dark ? 0.2 : 0.13;
+      const peak = dark ? PEAK_OPACITY.dark : PEAK_OPACITY.light;
       for (let i = blobs.length - 1; i >= 0; i -= 1) {
         const blob = blobs[i];
         const age = now - blob.born;
@@ -65,7 +69,7 @@ export default function FluidBlue({ theme }) {
         const radius = blob.radius * (1 + t * 0.9);
         const gradient = ctx.createRadialGradient(blob.x, blob.y, 0, blob.x, blob.y, radius);
         gradient.addColorStop(0, `rgba(${blob.colour}, ${(peak * fade).toFixed(3)})`);
-        gradient.addColorStop(0.55, `rgba(${blob.colour}, ${(peak * fade * 0.45).toFixed(3)})`);
+        gradient.addColorStop(0.55, `rgba(${blob.colour}, ${(peak * fade * MID_GRADIENT_RATIO).toFixed(3)})`);
         gradient.addColorStop(1, `rgba(${blob.colour}, 0)`);
         ctx.fillStyle = gradient;
         ctx.beginPath();
