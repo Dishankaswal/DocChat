@@ -160,7 +160,8 @@ describe('landing page phase 7', () => {
   it('palette tokens, responsive rules and cursor guards are in place', () => {
     for (const token of ['--landing-background: #FFFFFF', '--landing-background: #0F0F0F',
       '--landing-footer: #F5F5F5', '--landing-footer: #1C1C1C',
-      '--landing-wordmark: #A3A3A3', '--landing-wordmark: #5C5C5C',
+      '--landing-wordmark: #949494', '--landing-wordmark: #6E6E6E',
+      '--landing-border: #404040', '--landing-border-strong: #525252',
       '--landing-accent: #2563EB']) {
       expect(tokens).toContain(token);
     }
@@ -191,6 +192,7 @@ describe('landing page phase 7', () => {
     style.textContent = (tokens + landingCss)
       .replaceAll('var(--lp-accent)', '#2563EB')
       .replaceAll('var(--lp-card)', '#FFFFFF')
+      .replaceAll('var(--lp-border-strong)', '#D4D4D4')
       .replaceAll('var(--lp-border)', '#E4E4E7')
       .replaceAll('var(--lp-text)', '#171717');
     document.head.appendChild(style);
@@ -230,7 +232,7 @@ describe('landing page phase 7', () => {
       'min-height: 44px',
       'gap: 24px',
       'border-radius: 12px',
-      'min-height: 540px',
+      'min-height: 440px',
       'grid-template-columns: repeat(4, 1fr)',
       'min-height: 58px',
       'width: calc(100% - 48px)',
@@ -239,6 +241,70 @@ describe('landing page phase 7', () => {
       expect(landingCss).toContain(rule);
     }
     expect(screen.queryByText(/clarity\.Designed/)).toBeNull();
+  });
+
+
+  it('final alignment spacing survives the margin reset cascade', () => {
+    // Regression: `.lp p` reset (0,1,1) outranked single-class spacing
+    // rules, wiping hero/capability/demo margins and the privacy note
+    // auto margins that centre it under the cards.
+    expect(landingCss).toContain(':where(.lp) h1, :where(.lp) h2, :where(.lp) h3, :where(.lp) p, :where(.lp) ul, :where(.lp) ol { margin: 0; }');
+    expect(landingCss).not.toMatch(/^\.lp h1,/m);
+    const style = document.createElement('style');
+    style.textContent = landingCss;
+    document.head.appendChild(style);
+    try {
+      const { container } = renderLanding();
+      const cs = (sel) => getComputedStyle(container.querySelector(sel));
+      expect(cs('.lp-hero-desc').marginTop).toBe('24px');
+      expect(cs('.lp-cta-row').marginTop).toBe('32px');
+      expect(cs('.lp-cta-row').gap).toBe('12px');
+      expect(cs('.lp-hero-note').marginTop).toBe('16px');
+      expect(cs('.lp-capabilities').marginTop).toBe('24px');
+      expect(cs('.lp-capabilities').justifyContent).toBe('center');
+      expect(cs('.lp-capabilities').flexWrap).toBe('wrap');
+      expect(cs('.lp-demo-full').marginTop).toBe('20px');
+      expect(cs('.lp-demo-full').textAlign).toBe('center');
+      const note = cs('.lp-data-note');
+      expect(note.marginTop).toBe('28px');
+      expect(note.marginLeft).toBe('auto');
+      expect(note.marginRight).toBe('auto');
+      expect(note.maxWidth).toBe('820px');
+      expect(note.textAlign).toBe('center');
+      expect(screen.getByText(/stored privately for your account/)).toBeTruthy();
+      expect(screen.getByRole('heading', { name: 'Built for clarity. Designed for trust.' })).toBeTruthy();
+    } finally {
+      style.remove();
+    }
+  });
+
+  it('landing text and controls meet WCAG AA contrast in both themes', () => {
+    const luminance = (hex) => {
+      const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+        .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+    };
+    const ratio = (a, b) => {
+      const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    const token = (name, occurrence) => [...tokens.matchAll(new RegExp(`${name}: (#[0-9A-Fa-f]{6})`, 'g'))][occurrence][1];
+    // Light tokens are declared first, dark second.
+    for (const [fg, bg] of [
+      ['--landing-foreground', '--landing-background'],
+      ['--landing-muted', '--landing-background'],
+      ['--landing-muted', '--landing-section'],
+      ['--landing-accent-text', '--landing-background'],
+      ['--landing-accent-text', '--landing-tint'],
+    ]) {
+      expect(ratio(token(fg, 0), token(bg, 0))).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(token(fg, 1), token(bg, 1))).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(ratio('#FFFFFF', token('--landing-accent', 0))).toBeGreaterThanOrEqual(4.5);
+    // Dark card and secondary-button borders are clearly distinguishable.
+    expect(ratio(token('--landing-border', 1), token('--landing-card', 1))).toBeGreaterThan(1.6);
+    expect(ratio(token('--landing-border-strong', 1), token('--landing-card', 1))).toBeGreaterThan(2.2);
+    expect(landingCss).toContain('border-color: var(--lp-border-strong)');
   });
 
   it('fluid blue layer is isolated, guarded and behind content', () => {

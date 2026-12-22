@@ -10,6 +10,7 @@
   --lp-text: var(--landing-foreground);
   --lp-muted: var(--landing-muted);
   --lp-border: var(--landing-border);
+  --lp-border-strong: var(--landing-border-strong);
   --lp-accent: var(--landing-accent);
   --lp-accent-hover: var(--landing-accent-hover);
   --lp-accent-text: var(--landing-accent-text);
@@ -23,7 +24,10 @@
   min-height: 100vh;
 }
 .lp *, .lp *::before, .lp *::after { box-sizing: border-box; }
-.lp h1, .lp h2, .lp h3, .lp p, .lp ul, .lp ol { margin: 0; }
+/* :where keeps the reset at element specificity so single-class
+   spacing rules (.lp-hero-desc, .lp-capabilities, .lp-data-note)
+   keep their margins instead of being wiped by the reset. */
+:where(.lp) h1, :where(.lp) h2, :where(.lp) h3, :where(.lp) p, :where(.lp) ul, :where(.lp) ol { margin: 0; }
 .lp a { color: inherit; text-decoration: none; }
 /* :where keeps this reset at element specificity so button variant
    classes (.lp-btn-primary etc.) always win the cascade. */
@@ -53,7 +57,7 @@
 .lp-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; gap: 8px; padding: 0 18px; border-radius: 8px; font-size: 15px; font-weight: 550; cursor: pointer; border: 1px solid transparent; transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease; white-space: nowrap; }
 .lp .lp-btn-primary { background: var(--lp-accent); color: #FFFFFF; }
 .lp .lp-btn-primary:hover { background: var(--lp-accent-hover); }
-.lp .lp-btn-secondary { background: var(--lp-card); color: var(--lp-text); border-color: var(--lp-border); }
+.lp .lp-btn-secondary { background: var(--lp-card); color: var(--lp-text); border-color: var(--lp-border-strong); }
 .lp .lp-btn-secondary:hover { background: var(--lp-section); }
 .lp .lp-btn-ghost { color: var(--lp-text); }
 .lp .lp-btn-ghost:hover { background: var(--lp-section); }
@@ -114,7 +118,7 @@
 .lp-preview-source-page { background: var(--lp-card); border: 1px solid var(--lp-border); border-radius: 10px; padding: 18px; line-height: 1.65; display: flex; flex-direction: column; gap: 12px; }
 .lp-preview-source-page mark { background: var(--lp-tint); color: var(--lp-text); border-radius: 4px; padding: 0 3px; }
 .lp-preview-source-faint { color: var(--lp-muted); font-size: 13px; }
-.lp-capabilities { margin-top: 32px; list-style: none; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 16px 48px; color: var(--lp-muted); font-size: 15px; font-weight: 550; }
+.lp-capabilities { margin-top: 24px; list-style: none; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 16px 48px; color: var(--lp-muted); font-size: 15px; font-weight: 550; }
 .lp-capabilities li { display: flex; align-items: center; gap: 10px; }
 .lp-capabilities svg { width: 19px; height: 19px; color: var(--lp-accent-text); }
 .lp-section { padding: clamp(56px, 7vw, 96px) 0; scroll-margin-top: 68px; }
@@ -134,13 +138,13 @@
 .lp-steps { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
 .lp-step { background: var(--landing-card-translucent); border: 1px solid var(--lp-border); border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px; height: 100%; }
 .lp-step-number { font-size: 13px; font-weight: 700; letter-spacing: 0.08em; color: var(--lp-accent-text); }
-.lp-demo { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px; align-items: stretch; min-height: 540px; }
+.lp-demo { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 24px; align-items: stretch; min-height: 440px; }
 .lp-demo-questions { display: flex; flex-direction: column; gap: 10px; }
 .lp-demo-question { text-align: left; border: 1px solid var(--lp-border); background: var(--lp-card); border-radius: 12px; padding: 16px; font-size: 15px; font-weight: 550; cursor: pointer; min-height: 52px; transition: border-color 150ms ease, background-color 150ms ease; }
 .lp-demo-question:hover { background: var(--lp-section); }
 .lp-demo-question.is-selected { border-color: var(--lp-accent); background: var(--lp-tint); }
 .lp-demo-note { font-size: 13px; line-height: 1.55; color: var(--lp-muted); padding: 4px 2px; }
-.lp-demo-panel { display: grid; grid-template-columns: minmax(0, 1fr) 320px; min-height: 540px; border: 1px solid var(--lp-border); border-radius: 16px; overflow: hidden; background: var(--lp-card); }
+.lp-demo-panel { display: grid; grid-template-columns: minmax(0, 1fr) 320px; min-height: 440px; border: 1px solid var(--lp-border); border-radius: 16px; overflow: hidden; background: var(--lp-card); }
 .lp-demo-chat { padding: 28px; display: flex; flex-direction: column; gap: 16px; align-items: flex-start; min-width: 0; }
 .lp-demo-chat .lp-preview-user { align-self: flex-end; }
 .lp-demo-actions { display: flex; align-items: center; gap: 8px; }
@@ -151,10 +155,10 @@
 .lp-demo-source { border-left: 1px solid var(--lp-border); background: var(--lp-section); padding: 20px; display: flex; flex-direction: column; gap: 10px; min-width: 0; animation: lp-source-in 200ms ease; }
 .lp-demo-source .lp-icon-button { width: 32px; height: 32px; flex: none; }
 @keyframes lp-source-in { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
-.lp-demo-full { margin-top: 24px; text-align: center; color: var(--lp-muted); font-size: 15px; }
+.lp-demo-full { margin-top: 20px; text-align: center; color: var(--lp-muted); font-size: 15px; }
 .lp-data-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
 .lp-data-card { background: var(--landing-card-translucent); border: 1px solid var(--lp-border); border-radius: 12px; padding: 24px; display: flex; gap: 16px; align-items: flex-start; height: 100%; }
-.lp-data-note { max-width: 760px; margin: 32px auto 0; text-align: center; font-size: 14px; line-height: 1.65; color: var(--lp-muted); }
+.lp-data-note { max-width: 820px; margin: 28px auto 0; text-align: center; font-size: 14px; line-height: 1.65; color: var(--lp-muted); }
 .lp-faq { border-top: 1px solid var(--lp-border); }
 .lp-faq-item { border-bottom: 1px solid var(--lp-border); }
 .lp-faq-button { width: 100%; min-height: 58px; display: flex; align-items: center; justify-content: space-between; gap: 16px; text-align: left; padding: 16px 4px; font-size: 16px; font-weight: 550; cursor: pointer; }
@@ -204,7 +208,7 @@
 @media (max-width: 1024px) {
   .lp-container, .lp-container-narrow, .lp-nav-inner { width: calc(100% - 48px); }
   .lp-demo { min-height: 0; }
-  .lp-demo-panel { min-height: 480px; }
+  .lp-demo-panel { min-height: 420px; }
 }
 @media (max-width: 900px) {
   .lp-feature-grid, .lp-data-grid { grid-template-columns: repeat(2, 1fr); }
