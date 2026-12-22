@@ -70,10 +70,15 @@ function SamplePreview() {
   );
 }
 
-function SignInPage({ onBackHome, onDemo, onModeChange }) {
+function SignInPage({ onBackHome, onDemo, onModeChange, animateEnter = false, focusHeading = false }) {
   const [theme, setTheme] = useState(() => resolvedTheme());
   const rootRef = useRef(null);
+  const headingRef = useRef(null);
   useCursorRipple(rootRef, 'lp-ripple si-ripple');
+
+  useEffect(() => {
+    if (focusHeading) headingRef.current?.focus({ preventScroll: true });
+  }, [focusHeading]);
 
   useEffect(() => {
     const onThemeChange = () => setTheme(resolvedTheme());
@@ -88,7 +93,7 @@ function SignInPage({ onBackHome, onDemo, onModeChange }) {
   };
 
   return (
-    <div className="si-page" ref={rootRef}>
+    <div className={animateEnter ? 'si-page page-enter' : 'si-page'} ref={rootRef}>
       <FluidBlue theme={theme} />
       <header className="si-header">
         <button type="button" className="si-brand" onClick={onBackHome} aria-label="DocChat home">
@@ -113,7 +118,7 @@ function SignInPage({ onBackHome, onDemo, onModeChange }) {
       <main className="si-main">
         <section className="si-intro" aria-label="About DocChat">
           <div className="si-intro-inner">
-            <h1 className="si-hero">
+            <h1 className="si-hero page-enter-heading" ref={headingRef} tabIndex={-1}>
               <span>Your documents.</span>
               <span>Your answers.</span>
               <span className="si-hero-accent">Backed by sources.</span>

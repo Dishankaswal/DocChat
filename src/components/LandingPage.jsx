@@ -316,10 +316,15 @@ function Faq() {
   );
 }
 
-function LandingPage({ onSignIn, onGetStarted, onDemo }) {
+function LandingPage({ onSignIn, onGetStarted, onDemo, animateEnter = false, focusHeading = false }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [theme, setTheme] = useState(() => resolvedTheme());
   const rootRef = useRef(null);
+  const headingRef = useRef(null);
+
+  useEffect(() => {
+    if (focusHeading) headingRef.current?.focus({ preventScroll: true });
+  }, [focusHeading]);
 
   useEffect(() => {
     const onThemeChange = () => setTheme(resolvedTheme());
@@ -354,7 +359,7 @@ function LandingPage({ onSignIn, onGetStarted, onDemo }) {
   const year = new Date().getFullYear();
 
   return (
-    <div className="lp" ref={rootRef} onClick={handleAnchorClick}>
+    <div className={animateEnter ? 'lp page-enter' : 'lp'} ref={rootRef} onClick={handleAnchorClick}>
       <FluidBlue theme={theme} />
       <a className="lp-skip" href="#landing-main">Skip to content</a>
       <header className="lp-nav">
@@ -407,7 +412,7 @@ function LandingPage({ onSignIn, onGetStarted, onDemo }) {
         <section className="lp-hero" id="top">
           <div className="lp-container lp-hero-inner">
             <p className="lp-hero-label">Your document intelligence workspace</p>
-            <h1>
+            <h1 ref={headingRef} tabIndex={-1} className="page-enter-heading">
               <span>Your documents.</span>
               <span>Your answers.</span>
               <span className="lp-hero-accent">Backed by sources.</span>
