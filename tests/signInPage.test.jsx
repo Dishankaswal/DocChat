@@ -107,7 +107,9 @@ describe('sign-in page', () => {
     );
     expect(container.querySelector('.auth-turnstile-slot')).toBeTruthy();
     expect(ruleBody('.si-page .auth-turnstile-slot')).toContain('min-height: 65px');
-    expect(container.querySelector('.lp-fluid')).toBeTruthy();
+    // Fluid canvas is lifted to the shared public shell in App so it
+    // persists across landing <-> sign-in; the page itself has none.
+    expect(container.querySelector('.lp-fluid')).toBeNull();
     expect(css).toContain('cursor: url');
     expect(css).toContain('.si-ripple');
     // Native text cursor in fields and Turnstile, guards preserved.

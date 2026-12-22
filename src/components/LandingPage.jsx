@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import './LandingPage.css';
-import FluidBlue from './FluidBlue.jsx';
 import { useCursorRipple } from '../hooks/useCursorRipple';
 import { THEME_CHANGE_EVENT, resolvedTheme, setThemePreference } from '../utils/theme';
 
@@ -360,7 +359,6 @@ function LandingPage({ onSignIn, onGetStarted, onDemo, animateEnter = false, foc
 
   return (
     <div className={animateEnter ? 'lp page-enter' : 'lp'} ref={rootRef} onClick={handleAnchorClick}>
-      <FluidBlue theme={theme} />
       <a className="lp-skip" href="#landing-main">Skip to content</a>
       <header className="lp-nav">
         <div className="lp-nav-inner">
