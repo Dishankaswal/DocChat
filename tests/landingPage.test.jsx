@@ -177,4 +177,46 @@ describe('landing page phase 7', () => {
     expect(indexHtml).toContain('og:title');
     expect(indexHtml).toContain('Backed by sources');
   });
+
+  it('CTA buttons keep their fill and border in the computed cascade', () => {
+    // Regression: the .lp button reset (0,1,1) outranked .lp-btn-primary
+    // (0,1,0), so CTAs rendered as plain text in both themes.
+    expect(landingCss).toContain(':where(.lp) button');
+    expect(landingCss).not.toMatch(/^\.lp button \{/m);
+    const style = document.createElement('style');
+    // jsdom does not resolve var() in computed styles, so substitute the
+    // token values first; the cascade/specificity under test is unchanged.
+    style.textContent = (tokens + landingCss)
+      .replaceAll('var(--lp-accent)', '#2563EB')
+      .replaceAll('var(--lp-card)', '#FFFFFF')
+      .replaceAll('var(--lp-border)', '#E4E4E7')
+      .replaceAll('var(--lp-text)', '#171717');
+    document.head.appendChild(style);
+    try {
+      for (const theme of ['light', 'dark']) {
+        document.documentElement.dataset.theme = theme;
+        const { container } = renderLanding();
+        const primary = screen.getAllByRole('button', { name: 'Get started free' })[0];
+        const secondary = screen.getAllByRole('button', { name: 'Try the demo' })[0];
+        const navCta = container.querySelector('.lp-nav-cta');
+        for (const btn of [primary, navCta]) {
+          const cs = getComputedStyle(btn);
+          expect(cs.backgroundColor).not.toBe('transparent');
+          expect(cs.backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
+          expect(cs.color).toBe('rgb(255, 255, 255)');
+          expect(cs.borderTopWidth).toBe('1px');
+          expect(cs.borderTopStyle).toBe('solid');
+        }
+        const scs = getComputedStyle(secondary);
+        expect(scs.backgroundColor).not.toBe('transparent');
+        expect(scs.borderTopWidth).toBe('1px');
+        expect(scs.borderTopStyle).toBe('solid');
+        cleanup();
+      }
+    } finally {
+      style.remove();
+    }
+    expect(landingCss).toContain('.lp .lp-btn-primary:hover { background: var(--lp-accent-hover); }');
+    expect(landingCss).toContain('.lp :focus-visible');
+  });
 });
