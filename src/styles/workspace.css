@@ -654,6 +654,14 @@
   color: var(--muted-foreground);
 }
 
+/* Focus is shown on the rounded composer container, not as a rectangle
+   around the inner text field. */
+.proposed-layout .input-wrapper textarea:focus,
+.proposed-layout .input-wrapper textarea:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
 .proposed-layout .composer-toolbar {
   margin-top: 2px;
   display: flex;
