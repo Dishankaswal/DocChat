@@ -8,10 +8,10 @@ import Sidebar from '../src/components/chat/Sidebar.jsx';
 import {
   DocumentsPanel,
   FilesColumn,
-  HelpPanel,
   NewChatPanel,
 } from '../src/components/chat/AppPanels.jsx';
 import SettingsPage from '../src/components/chat/SettingsPage.jsx';
+import HelpCentre from '../src/components/chat/HelpCentre.jsx';
 
 vi.mock('../src/supabaseClient.js', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },
@@ -117,9 +117,9 @@ describe('signed in app shell', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Data & privacy/ }));
     expect(screen.getByRole('button', { name: 'Delete account' })).toBeTruthy();
 
-    rerender(<HelpPanel onOpenChat={vi.fn()} onOpenDocuments={vi.fn()} />);
-    expect(screen.getByRole('heading', { name: 'Help' })).toBeTruthy();
-    expect(screen.getByText(/Check the source/)).toBeTruthy();
+    rerender(<HelpCentre />);
+    expect(screen.getByRole('heading', { name: 'How can we help?' })).toBeTruthy();
+    expect(screen.getByText(/Citations & sources/)).toBeTruthy();
   });
 
   it('uses the proposed flat workspace with exact theme tokens', () => {

@@ -9,6 +9,7 @@ import './styles/sidebar.css';
 import './styles/workspace.css';
 import './styles/documents.css';
 import './styles/settings.css';
+import './styles/help.css';
 
 initTheme();
 

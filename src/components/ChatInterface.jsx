@@ -6,7 +6,8 @@ import Sidebar from './chat/Sidebar';
 import MessageList from './chat/MessageList';
 import Composer from './chat/Composer';
 import DocumentViewer from './chat/DocumentViewer';
-import { HelpPanel } from './chat/AppPanels';
+import HelpCentre from './chat/HelpCentre';
+import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import SettingsPage from './chat/SettingsPage';
 import DocumentsPage from './chat/DocumentsPage';
 import { appViewPath, chatPath } from '../utils/navigation';
@@ -70,23 +71,40 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
   const viewerCitationNo = route?.params?.get('citation') || null;
   const textareaRef = useRef(null);
 
-  // Keyboard shortcuts: Cmd/Ctrl+K new chat, Cmd/Ctrl+/ focus input.
+  // Keyboard shortcuts (Cmd/Ctrl+K new chat, Cmd/Ctrl+/ focus the
+  // composer) live at shell level so they work from every route.
+  // Focus is requested through state and applied in an effect once
+  // the composer has mounted, never via DOM queries or timeouts.
   const { newChat } = chat;
-  const goNewChat = useCallback(() => { newChat(); onNavigate?.('/app'); }, [newChat, onNavigate]);
+  const [focusRequest, setFocusRequest] = useState(0);
+  const lastChatIdRef = useRef(null);
   useEffect(() => {
-    const onKey = (e) => {
-      if (!(e.metaKey || e.ctrlKey)) return;
-      if (e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        goNewChat();
-      } else if (e.key === '/') {
-        e.preventDefault();
-        textareaRef.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [goNewChat]);
+    if (view === 'home' && chat.currentChatId) {
+      lastChatIdRef.current = chat.currentChatId;
+    }
+  }, [view, chat.currentChatId]);
+  useEffect(() => {
+    if (view === 'home' && focusRequest > 0) {
+      textareaRef.current?.focus();
+    }
+  }, [view, focusRequest]);
+  const goNewChat = useCallback(() => {
+    newChat();
+    onNavigate?.('/app');
+    setFocusRequest((n) => n + 1);
+  }, [newChat, onNavigate]);
+  const focusComposer = useCallback(() => {
+    if (view !== 'home') {
+      const lastId = lastChatIdRef.current;
+      const target =
+        lastId && chat.chats.some((c) => c.id === lastId)
+          ? chatPath(lastId)
+          : '/app';
+      onNavigate?.(target);
+    }
+    setFocusRequest((n) => n + 1);
+  }, [view, chat.chats, onNavigate]);
+  useKeyboardShortcuts({ onNewChat: goNewChat, onFocusComposer: focusComposer });
 
   useEffect(() => {
     if (!chat.initialLoading) onReady?.();
@@ -380,11 +398,8 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
             />
           </div>
         ) : view === 'help' ? (
-          <div className="chat-messages-area app-panel-scroll">
-            <HelpPanel
-              onOpenChat={() => goView('home')}
-              onOpenDocuments={() => goView('documents')}
-            />
+          <div className="help-scroll">
+            <HelpCentre />
           </div>
         ) : view === 'settings' ? (
           <div className="settings-scroll">

@@ -1,0 +1,458 @@
+/* Help Centre. Semantic tokens only; layout follows the approved
+   Settings / My Documents typography scale. */
+.proposed-layout .help-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.help-centre {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 40px 36px 32px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--foreground);
+}
+
+.help-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  margin-bottom: 32px;
+}
+
+.help-hero-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--help-icon-bg);
+  color: var(--accent-text);
+  margin-bottom: 16px;
+}
+
+.help-hero-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.help-hero h1 {
+  font-size: 29px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0 0 6px;
+  color: var(--foreground);
+}
+
+.help-hero p {
+  margin: 0 0 20px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.help-search {
+  position: relative;
+  width: 100%;
+  max-width: 464px;
+}
+
+.help-search-icon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+
+.help-search-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.help-search input {
+  width: 100%;
+  box-sizing: border-box;
+  height: 40px;
+  padding: 0 36px 0 36px;
+  border: 1px solid var(--help-border);
+  border-radius: 8px;
+  background: var(--help-input);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 14px;
+  outline: none;
+}
+
+.help-search input::placeholder {
+  color: var(--muted-foreground);
+}
+
+.help-search input:focus-visible {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 25%, transparent);
+}
+
+.help-search-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.help-search-clear:hover {
+  background: var(--help-hover);
+  color: var(--foreground);
+}
+
+.help-search-clear svg {
+  width: 14px;
+  height: 14px;
+}
+
+.help-section {
+  margin-bottom: 32px;
+}
+
+.help-section h2 {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0 0 14px;
+  color: var(--foreground);
+  outline: none;
+}
+
+.help-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.help-section-head h2 {
+  margin-bottom: 0;
+}
+
+.help-back {
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.help-back:hover {
+  background: var(--help-hover);
+}
+
+.help-status {
+  margin: 6px 0 8px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+
+.help-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.help-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+  padding: 18px;
+  border: 1px solid var(--help-border);
+  border-radius: 10px;
+  background: var(--help-card);
+  color: var(--foreground);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.help-card:hover {
+  background: var(--help-hover);
+}
+
+.help-card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--help-icon-bg);
+  color: var(--accent-text);
+  margin-bottom: 8px;
+}
+
+.help-card-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.help-card-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.help-card-desc {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.help-card-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--accent-text);
+}
+
+.help-card-action svg {
+  width: 14px;
+  height: 14px;
+}
+
+.help-accordion {
+  border-top: 1px solid var(--help-border);
+}
+
+.help-item {
+  border-bottom: 1px solid var(--help-border);
+}
+
+.help-item-heading {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.help-item-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  min-height: 47px;
+  padding: 12px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.help-item-btn:hover {
+  color: var(--accent-text);
+}
+
+.help-chevron {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--muted-foreground);
+  transition: transform 180ms ease;
+}
+
+.help-chevron svg {
+  width: 16px;
+  height: 16px;
+}
+
+.help-item.open .help-chevron {
+  transform: rotate(180deg);
+}
+
+.help-panel-wrap {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition: grid-template-rows 180ms ease, visibility 0s linear 180ms;
+}
+
+.help-item.open .help-panel-wrap {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition: grid-template-rows 180ms ease;
+}
+
+.help-panel-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+.help-panel-inner p {
+  margin: 0;
+  padding: 0 32px 16px 4px;
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.help-empty {
+  text-align: center;
+  padding: 36px 16px;
+  border: 1px solid var(--help-border);
+  border-radius: 10px;
+  background: var(--help-card);
+}
+
+.help-empty-title {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.help-empty p {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.help-clear-btn {
+  border: 1px solid var(--help-border);
+  border-radius: 8px;
+  background: var(--help-card);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  padding: 7px 14px;
+  cursor: pointer;
+}
+
+.help-clear-btn:hover {
+  background: var(--help-hover);
+}
+
+.help-shortcuts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--help-border);
+  border-radius: 10px;
+  background: var(--help-card);
+  overflow: hidden;
+}
+
+.help-shortcuts li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+}
+
+.help-shortcuts li + li {
+  border-top: 1px solid var(--help-border);
+}
+
+.help-shortcut-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.help-shortcut-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.help-shortcut-desc {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.help-shortcut-keys {
+  display: inline-flex;
+  gap: 5px;
+  flex: 0 0 auto;
+}
+
+.help-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 8px;
+  box-sizing: border-box;
+  border: 1px solid var(--kbd-border);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--kbd-surface);
+  color: var(--foreground);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.help-footer {
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted-foreground);
+  padding-top: 4px;
+}
+
+.help-centre button:focus-visible,
+.help-centre input:focus-visible {
+  outline: 2px solid var(--focus-indicator);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .help-centre {
+    padding: 28px 18px 24px;
+  }
+
+  .help-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .help-shortcuts li {
+    padding: 12px 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .help-card,
+  .help-chevron,
+  .help-panel-wrap,
+  .help-item.open .help-panel-wrap {
+    transition: none;
+  }
+}

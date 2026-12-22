@@ -120,7 +120,7 @@ describe('proposed workspace sidebar', () => {
   it('supports collapsed tooltips and Light, Dark and System themes', () => {
     const { container, rerender } = render(<Sidebar {...sidebarProps({ open: false })} />);
     expect(container.querySelector('.minimalist-sidebar').className).toContain('collapsed');
-    expect(screen.getByRole('button', { name: 'New chat' }).dataset.tooltip).toBe('New chat');
+    expect(screen.getByRole('button', { name: 'New chat' }).dataset.tooltip).toMatch(/^New chat \((⌘|Ctrl)\+K\)$/);
     expect(screen.getByRole('button', { name: 'Search Chats' }).dataset.tooltip).toBe('Search Chats');
 
     rerender(<Sidebar {...sidebarProps()} />);

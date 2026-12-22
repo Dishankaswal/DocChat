@@ -130,6 +130,7 @@ const Composer = forwardRef(function Composer(
           )}
           <textarea
             aria-label="Ask a question about your documents"
+            aria-keyshortcuts="Meta+/ Control+/"
             ref={textareaRef}
             value={input}
             onChange={(e) => onInput(e.target.value)}

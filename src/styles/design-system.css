@@ -73,6 +73,13 @@
   --progress-track: #E4E4E7;
   --warning-text: #92400E;
   --focus-indicator: #2563EB;
+  --help-card: #FFFFFF;
+  --help-input: #F7F7F8;
+  --help-border: #E4E4E7;
+  --help-hover: #EFEFF1;
+  --help-icon-bg: #EFF6FF;
+  --kbd-surface: #FAFAFA;
+  --kbd-border: #E4E4E7;
   color-scheme: light;
 }
 
@@ -127,6 +134,13 @@
   --progress-track: #383838;
   --warning-text: #FBBF24;
   --focus-indicator: #60A5FA;
+  --help-card: #151515;
+  --help-input: #151515;
+  --help-border: #303030;
+  --help-hover: #252525;
+  --help-icon-bg: #202A3A;
+  --kbd-surface: #202020;
+  --kbd-border: #363636;
   color-scheme: dark;
 }
 

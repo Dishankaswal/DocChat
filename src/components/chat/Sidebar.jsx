@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom';
 import { GEMINI_TOKEN_LIMIT } from '../../hooks/useDocChat';
 import { THEME_CHANGE_EVENT, resolvedTheme, setThemePreference } from '../../utils/theme';
 import { documentContextSummary, formatTokenCount } from '../../utils/documentContext';
+import { isMacPlatform, shortcutModifierLabel } from '../../hooks/useKeyboardShortcuts';
 
 const iconProps = {
   viewBox: '0 0 24 24',
@@ -289,7 +290,9 @@ function Sidebar({
             type="button"
             className="sidebar-new-chat-btn"
             aria-label="New chat"
-            data-tooltip={open ? undefined : 'New chat'}
+            aria-keyshortcuts="Meta+K Control+K"
+            title={`New chat (${shortcutModifierLabel(isMacPlatform())}+K)`}
+            data-tooltip={open ? undefined : `New chat (${shortcutModifierLabel(isMacPlatform())}+K)`}
             onClick={() => { setActiveNav(null); onNewChat(); }}
           >
             <span className="sidebar-nav-icon" aria-hidden="true">{ICONS.newChat}</span>
