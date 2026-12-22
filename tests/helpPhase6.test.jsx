@@ -57,7 +57,7 @@ describe('help centre content and search', () => {
     expect(screen.getByRole('heading', { name: 'How can we help?' })).toBeTruthy();
     expect(screen.getByText('Learn how to get the most out of DocChat.')).toBeTruthy();
     for (const title of ['Upload documents', 'Chat with documents', 'Citations & sources', 'Account & preferences']) {
-      expect(screen.getByRole('button', { name: new RegExp(title.replace('&', '&')) })).toBeTruthy();
+      expect(screen.getByRole('button', { name: new RegExp(title) })).toBeTruthy();
     }
     expect(screen.getByRole('heading', { name: 'Frequently asked questions' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Keyboard shortcuts' })).toBeTruthy();
