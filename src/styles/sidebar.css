@@ -1604,3 +1604,72 @@
 @media (prefers-reduced-motion: reduce) {
   .fullscreen-chat.proposed-layout .sidebar-resize-handle::after { transition: none; }
 }
+
+/* Dynamic sidebar typography: --sidebar-type-scale is 1 at the
+   236px default width and rises linearly to 1.1 at 360px (set
+   inline from the live width, so dragging scales text smoothly
+   with no jumps). Only expanded-sidebar navigation labels, chat
+   history and their icons/spacing scale; typography outside the
+   sidebar and the collapsed rail are unchanged. Row heights stay
+   at the approved values, so nothing clips or shifts. */
+.fullscreen-chat.proposed-layout .minimalist-sidebar:not(.collapsed) .sidebar-nav-item,
+.fullscreen-chat.proposed-layout .minimalist-sidebar:not(.collapsed) .sidebar-new-chat-btn {
+  gap: calc(10px * var(--sidebar-type-scale, 1));
+  padding-inline: calc(10px * var(--sidebar-type-scale, 1));
+  font-size: calc(13px * var(--sidebar-type-scale, 1));
+  line-height: calc(19.5px * var(--sidebar-type-scale, 1));
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar:not(.collapsed) .sidebar-nav-item .sidebar-label,
+.fullscreen-chat.proposed-layout .minimalist-sidebar:not(.collapsed) .sidebar-new-chat-btn .sidebar-label {
+  font-size: calc(13px * var(--sidebar-type-scale, 1));
+  line-height: calc(19.5px * var(--sidebar-type-scale, 1));
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar:not(.collapsed) .sidebar-nav-icon {
+  width: calc(16px * var(--sidebar-type-scale, 1));
+  height: calc(16px * var(--sidebar-type-scale, 1));
+  flex-basis: calc(16px * var(--sidebar-type-scale, 1));
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar:not(.collapsed) .sidebar-nav-icon svg {
+  width: calc(16px * var(--sidebar-type-scale, 1));
+  height: calc(16px * var(--sidebar-type-scale, 1));
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar:not(.collapsed) .sidebar-chat-search {
+  gap: calc(8px * var(--sidebar-type-scale, 1));
+  padding-inline: calc(10px * var(--sidebar-type-scale, 1));
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar:not(.collapsed) .sidebar-chat-search input {
+  font-size: calc(13px * var(--sidebar-type-scale, 1));
+  line-height: calc(19.5px * var(--sidebar-type-scale, 1));
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar:not(.collapsed) .sidebar-section h3 {
+  font-size: calc(11px * var(--sidebar-type-scale, 1));
+  line-height: calc(16.5px * var(--sidebar-type-scale, 1));
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar:not(.collapsed) .sidebar-chat-item {
+  font-size: calc(12px * var(--sidebar-type-scale, 1));
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar:not(.collapsed) .sidebar-chat-main {
+  gap: calc(8px * var(--sidebar-type-scale, 1));
+  font-size: calc(12px * var(--sidebar-type-scale, 1));
+  line-height: calc(15.6px * var(--sidebar-type-scale, 1));
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar:not(.collapsed) .sidebar-chat-title {
+  font-size: calc(12px * var(--sidebar-type-scale, 1));
+  line-height: calc(15.6px * var(--sidebar-type-scale, 1));
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar:not(.collapsed) .sidebar-chat-icon {
+  width: calc(14px * var(--sidebar-type-scale, 1));
+  height: calc(14px * var(--sidebar-type-scale, 1));
+  flex-basis: calc(14px * var(--sidebar-type-scale, 1));
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar:not(.collapsed) .sidebar-chat-icon svg {
+  width: calc(14px * var(--sidebar-type-scale, 1));
+  height: calc(14px * var(--sidebar-type-scale, 1));
+}
+@media (max-width: 768px) {
+  /* Mobile overlay keeps its narrow width, so typography must
+     not scale with the stored desktop width there. */
+  .fullscreen-chat.proposed-layout .minimalist-sidebar {
+    --sidebar-type-scale: 1 !important;
+  }
+}

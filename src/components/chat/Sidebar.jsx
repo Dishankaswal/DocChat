@@ -45,6 +45,17 @@ const ICONS = {
 
 export const CHAT_GROUPS = ['Today', 'Yesterday', 'Previous 7 Days', 'Previous 30 Days', 'Older'];
 
+// Sidebar typography grows smoothly with the expanded width:
+// current sizes at the 236px default, up to 10% larger at the
+// 360px maximum, clamped outside that range so narrower widths
+// (218px minimum) keep the approved typography.
+export function sidebarTypeScale(width) {
+  const value = Number(width);
+  if (!Number.isFinite(value)) return 1;
+  const progress = Math.max(0, Math.min(1, (value - 236) / (360 - 236)));
+  return Number((1 + 0.1 * progress).toFixed(4));
+}
+
 export function chatGroupLabel(updatedAt, now = new Date()) {
   const date = new Date(updatedAt);
   if (Number.isNaN(date.getTime())) return 'Older';
@@ -270,7 +281,11 @@ function Sidebar({
         data-state={open ? 'expanded' : 'collapsed'}
         className={`chat-sidebar minimalist-sidebar ${open ? 'open' : 'closed collapsed'}${dragging ? ' sidebar-dragging' : ''}`}
         aria-label="Sidebar"
-        style={{ '--sidebar-expanded-width': `${width}px` }}
+        style={{
+          '--sidebar-expanded-width': `${width}px`,
+          // Collapsed rail keeps the approved typography and icons.
+          '--sidebar-type-scale': open ? sidebarTypeScale(width) : 1,
+        }}
       >
         {open && (
           <div

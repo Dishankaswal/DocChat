@@ -25,6 +25,7 @@ vi.mock('../src/hooks/useDocChat.js', () => ({
 import ChatInterface, {
   clampSidebarWidth, sidebarMaxWidth,
 } from '../src/components/ChatInterface.jsx';
+import { sidebarTypeScale } from '../src/components/chat/Sidebar.jsx';
 
 function renderShell() {
   return render(
@@ -106,6 +107,69 @@ describe('resizable sidebar', () => {
     const svg = expand.querySelector('svg');
     expect(svg.getAttribute('stroke-width')).toBe('1.75');
     expect(svg.innerHTML).toContain('m14 9 3 3-3 3');
+  });
+
+  it('type scale is 1 at 236, 1.1 at 360, linear and clamped', () => {
+    expect(sidebarTypeScale(218)).toBe(1);
+    expect(sidebarTypeScale(236)).toBe(1);
+    expect(sidebarTypeScale(298)).toBe(1.05);
+    expect(sidebarTypeScale(360)).toBe(1.1);
+    expect(sidebarTypeScale(999)).toBe(1.1);
+    expect(sidebarTypeScale('nope')).toBe(1);
+    // Monotonic with no jumps across the range.
+    let previous = 1;
+    for (let width = 237; width <= 360; width += 1) {
+      const scale = sidebarTypeScale(width);
+      expect(scale).toBeGreaterThanOrEqual(previous);
+      expect(scale - previous).toBeLessThan(0.001);
+      previous = scale;
+    }
+  });
+
+  it('typography scale follows drag, persists, restores on narrow and collapse', () => {
+    const { container } = renderShell();
+    const aside = container.querySelector('.minimalist-sidebar');
+    const scale = () => aside.style.getPropertyValue('--sidebar-type-scale');
+    expect(scale()).toBe('1');
+    const handle = screen.getByRole('separator', { name: 'Resize sidebar' });
+    act(() => handle.dispatchEvent(new window.MouseEvent('pointerdown', { clientX: 236, bubbles: true })));
+    act(() => window.dispatchEvent(new window.MouseEvent('pointermove', { clientX: 298 })));
+    expect(scale()).toBe('1.05');
+    act(() => window.dispatchEvent(new window.MouseEvent('pointermove', { clientX: 999 })));
+    expect(scale()).toBe('1.1');
+    act(() => window.dispatchEvent(new window.MouseEvent('pointerup')));
+    expect(localStorage.getItem('docchat-sidebar-width')).toBe('360');
+    // Narrowing restores the original typography.
+    fireEvent.keyDown(handle, { key: 'Home' });
+    expect(scale()).toBe('1');
+    fireEvent.keyDown(handle, { key: 'End' });
+    expect(scale()).toBe('1.1');
+    // Collapsed rail is unchanged; expanding restores the scale.
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+    expect(aside.style.getPropertyValue('--sidebar-type-scale')).toBe('1');
+    fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
+    expect(aside.style.getPropertyValue('--sidebar-type-scale')).toBe('1.1');
+  });
+
+  it('css: scaled nav/history type, line height, icons and spacing, sidebar only', () => {
+    const css = readFileSync('src/styles/sidebar.css', 'utf8');
+    expect(css).toContain('font-size: calc(13px * var(--sidebar-type-scale, 1))');
+    expect(css).toContain('font-size: calc(12px * var(--sidebar-type-scale, 1))');
+    expect(css).toContain('line-height: calc(19.5px * var(--sidebar-type-scale, 1))');
+    expect(css).toContain('line-height: calc(15.6px * var(--sidebar-type-scale, 1))');
+    expect(css).toContain('width: calc(16px * var(--sidebar-type-scale, 1))');
+    expect(css).toContain('width: calc(14px * var(--sidebar-type-scale, 1))');
+    expect(css).toContain('gap: calc(10px * var(--sidebar-type-scale, 1))');
+    expect(css).toContain('gap: calc(8px * var(--sidebar-type-scale, 1))');
+    // Every scaled rule is scoped to the expanded sidebar.
+    const scaled = css.split('\n').filter((line) => line.includes('--sidebar-type-scale, 1)'));
+    expect(scaled.length).toBeGreaterThan(10);
+    const block = css.slice(css.indexOf('Dynamic sidebar typography'));
+    for (const selector of block.match(/^\.fullscreen[^{]+(?=\{)/gm) || []) {
+      expect(selector).toContain('.minimalist-sidebar');
+    }
+    expect(block).toContain(':not(.collapsed)');
+    expect(block).toContain('--sidebar-type-scale: 1 !important');
   });
 
   it('css: handle cursor/highlight, no transition or selection while dragging, rail 58', () => {
