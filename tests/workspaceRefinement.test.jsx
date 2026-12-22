@@ -157,10 +157,11 @@ describe('workspace and sidebar refinement', () => {
       const cs = (sel) => window.getComputedStyle(container.querySelector(sel));
       expect(cs('.minimalist-sidebar').width).toBe('var(--sidebar-expanded-width, 236px)');
       expect(cs('.sidebar-nav-item').height).toBe('36px');
-      expect(cs('.sidebar-nav-item').fontSize).toBe('13px');
+      // 13px at the 236px default, scaling to +10% at 360px.
+      expect(cs('.sidebar-nav-item').fontSize).toBe('calc(13px * var(--sidebar-type-scale, 1))');
       expect(cs('.sidebar-new-chat-btn').height).toBe('38px');
       expect(cs('.sidebar-chat-item').height).toBe('34px');
-      expect(cs('.sidebar-chat-main').fontSize).toBe('12px');
+      expect(cs('.sidebar-chat-main').fontSize).toBe('calc(12px * var(--sidebar-type-scale, 1))');
       // Single toggle in the topbar, subtle neutral icon button.
       expect(cs('.sidebar-topbar-toggle').width).toBe('32px');
       expect(cs('.sidebar-topbar-toggle').height).toBe('32px');
@@ -202,7 +203,7 @@ describe('workspace and sidebar refinement', () => {
       expect(cs('.sidebar-brand-icon').width).toBe('31px');
       expect(cs('.sidebar-new-chat-btn').height).toBe('38px');
       expect(cs('.sidebar-chat-item').height).toBe('34px');
-      expect(cs('.sidebar-chat-icon').width).toBe('14px');
+      expect(cs('.sidebar-chat-icon').width).toBe('calc(14px * var(--sidebar-type-scale, 1))');
       expect(cs('.sidebar-chat-icon').opacity).toBe('1');
       expect(cs('.sidebar-chat-icon').visibility).toBe('visible');
       expect(cs('.suggestion-icon').width).toBe('28px');
