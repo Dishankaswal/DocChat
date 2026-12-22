@@ -261,11 +261,21 @@ describe('landing page phase 7', () => {
       expect(fluidSource).toContain(guard);
     }
     expect(fluidSource).not.toMatch(/useState/);
-    // Tuned to the top of the approved subtle range so the trail is
-    // clearly visible in both themes without obscuring content.
-    expect(fluidSource).toContain('const PEAK_OPACITY = { light: 0.18, dark: 0.25 };');
-    expect(fluidSource).toContain('const MID_GRADIENT_RATIO = 0.6;');
+    // Tuned after live review found the trail barely perceptible:
+    // higher peaks, a gentler sub-linear fade (about 0.6 of peak at
+    // mid-life, not 0.25), denser spawning, larger radius, longer
+    // life, and additive blending in dark mode only.
+    expect(fluidSource).toContain('const PEAK_OPACITY = { light: 0.22, dark: 0.32 };');
+    expect(fluidSource).toContain('const MID_GRADIENT_RATIO = 0.75;');
     expect(fluidSource).toContain('peak * fade * MID_GRADIENT_RATIO');
+    expect(fluidSource).toContain('Math.pow(1 - t, 0.75)');
+    expect(fluidSource).not.toContain('(1 - t) * (1 - t)');
+    expect(fluidSource).toContain("dark ? 'lighter' : 'source-over'");
+    expect(fluidSource).toContain('const SPAWN_SPACING_PX = 12;');
+    expect(fluidSource).toContain('const MAX_STEPS_PER_MOVE = 10;');
+    expect(fluidSource).toContain('const BASE_LIFE_MS = 1000;');
+    expect(fluidSource).toContain('const BASE_RADIUS_PX = 35;');
+    expect(fluidSource).toContain('const MAX_BLOBS = 160;');
     expect(landingCss).toContain('@media (hover: none), (pointer: coarse)');
   });
 

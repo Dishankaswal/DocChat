@@ -7,12 +7,19 @@ import { useEffect, useRef } from 'react';
 // The approved blue cursor and click ripple are untouched; this
 // layer only adds the background trail.
 const SCALE = 0.5; // internal resolution, upscaled by CSS for softness
-const MAX_BLOBS = 90;
+const MAX_BLOBS = 160;
 const COLOURS = ['37, 99, 235', '59, 130, 246', '96, 165, 250', '56, 189, 248'];
-// Peak opacities at the top of the approved subtle range; the mid
-// gradient stop keeps the trail readable without obscuring content.
-const PEAK_OPACITY = { light: 0.18, dark: 0.25 };
-const MID_GRADIENT_RATIO = 0.6;
+// Tuned live: at the earlier subtle peaks the trail was barely
+// perceptible, mostly because the quadratic fade had already cut
+// opacity to a quarter by mid-life. Peaks sit a little above the
+// original starting range, paired with a gentler fade curve, denser
+// spawning and a larger radius, while staying behind content.
+const PEAK_OPACITY = { light: 0.22, dark: 0.32 };
+const MID_GRADIENT_RATIO = 0.75;
+const SPAWN_SPACING_PX = 12; // interpolate a blob every 12px of travel
+const MAX_STEPS_PER_MOVE = 10;
+const BASE_LIFE_MS = 1000; // plus up to 400ms when moving fast
+const BASE_RADIUS_PX = 35; // 70 to 120 CSS px diameter
 
 function fluidEnabled() {
   if (typeof window === 'undefined' || !window.matchMedia) return false;
@@ -52,6 +59,10 @@ export default function FluidBlue({ theme }) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const dark = themeRef.current === 'dark';
       const peak = dark ? PEAK_OPACITY.dark : PEAK_OPACITY.light;
+      // Additive blending in dark mode lets overlapping blobs build
+      // a visible ink core on the near-black background; light mode
+      // keeps normal alpha compositing so it stays a soft tint.
+      ctx.globalCompositeOperation = dark ? 'lighter' : 'source-over';
       for (let i = blobs.length - 1; i >= 0; i -= 1) {
         const blob = blobs[i];
         const age = now - blob.born;
@@ -60,13 +71,16 @@ export default function FluidBlue({ theme }) {
           continue;
         }
         const t = age / blob.life;
-        // Ease in quickly, dissolve slowly; drift and spread.
-        const fade = Math.min(1, t * 6) * (1 - t) * (1 - t);
+        // Ease in quickly, then dissolve gently: a sub-linear decay
+        // keeps most of the opacity through mid-life (about 0.6 at
+        // halfway) instead of the old quadratic curve (0.25), which
+        // made the trail vanish almost as soon as it appeared.
+        const fade = Math.min(1, t * 8) * Math.pow(1 - t, 0.75);
         blob.x += blob.vx;
         blob.y += blob.vy;
         blob.vx *= 0.96;
         blob.vy *= 0.96;
-        const radius = blob.radius * (1 + t * 0.9);
+        const radius = blob.radius * (1 + t * 0.6);
         const gradient = ctx.createRadialGradient(blob.x, blob.y, 0, blob.x, blob.y, radius);
         gradient.addColorStop(0, `rgba(${blob.colour}, ${(peak * fade).toFixed(3)})`);
         gradient.addColorStop(0.55, `rgba(${blob.colour}, ${(peak * fade * MID_GRADIENT_RATIO).toFixed(3)})`);
@@ -76,6 +90,7 @@ export default function FluidBlue({ theme }) {
         ctx.arc(blob.x, blob.y, radius, 0, Math.PI * 2);
         ctx.fill();
       }
+      ctx.globalCompositeOperation = 'source-over';
       if (blobs.length > 0 && !document.hidden) {
         raf = window.requestAnimationFrame(draw);
       } else {
@@ -98,9 +113,10 @@ export default function FluidBlue({ theme }) {
         y: y * SCALE,
         vx: vx * SCALE * 0.06,
         vy: vy * SCALE * 0.06,
-        // 50 to 100 CSS px diameter, slightly larger when moving fast.
-        radius: (26 + Math.min(24, speed * 0.05)) * SCALE,
-        life: 750 + Math.min(400, speed * 0.6),
+        // 70 to 120 CSS px diameter, slightly larger when moving fast.
+        radius: (BASE_RADIUS_PX + Math.min(25, speed * 0.06)) * SCALE,
+        // 1000 to 1400ms, longer when moving fast.
+        life: BASE_LIFE_MS + Math.min(400, speed * 0.8),
         born: performance.now(),
         colour: COLOURS[colourIndex],
       });
@@ -114,10 +130,14 @@ export default function FluidBlue({ theme }) {
         const dx = x - last.x;
         const dy = y - last.y;
         const distance = Math.hypot(dx, dy);
-        if (distance < 6) return;
+        if (distance < 4) return;
         const speed = distance;
-        // Interpolate so fast movement is a continuous trail, not dots.
-        const steps = Math.min(6, Math.max(1, Math.floor(distance / 26)));
+        // Interpolate densely so fast movement is a continuous ink
+        // trail, not sparse dots.
+        const steps = Math.min(
+          MAX_STEPS_PER_MOVE,
+          Math.max(1, Math.floor(distance / SPAWN_SPACING_PX)),
+        );
         for (let s = 1; s <= steps; s += 1) {
           spawn(last.x + (dx * s) / steps, last.y + (dy * s) / steps, dx, dy, speed);
         }
