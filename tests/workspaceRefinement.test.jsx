@@ -118,4 +118,57 @@ describe('workspace and sidebar refinement', () => {
     expect(shell).toContain("localStorage.setItem('docchat-sidebar-open'");
     expect(shell).toContain('window.innerWidth <= 768');
   });
+
+  it('visual fidelity: exact dimensions, typography and single neutral toggle', () => {
+    const style = document.createElement('style');
+    style.textContent = [
+      readFileSync('src/styles/design-system.css', 'utf8'),
+      readFileSync('src/index.css', 'utf8'),
+      readFileSync('src/styles/sidebar.css', 'utf8'),
+      readFileSync('src/styles/workspace.css', 'utf8'),
+    ].join('\n');
+    document.head.appendChild(style);
+    try {
+      const { container } = render(
+        <div className="fullscreen-chat anything-layout proposed-layout documents-mode">
+          <Sidebar {...sidebarProps()} />
+          <div className="chat-topbar">
+            <button type="button" className="sidebar-toggle sidebar-mobile-toggle" aria-label="Open sidebar" />
+          </div>
+          <MessageList
+            messages={[]} loading={false} copiedIndex={null}
+            onSendPrompt={vi.fn()} onCopy={vi.fn()} onRegenerate={vi.fn()}
+            onOpenCitation={vi.fn()}
+          />
+        </div>
+      );
+      const cs = (sel) => window.getComputedStyle(container.querySelector(sel));
+      expect(cs('.minimalist-sidebar').width).toBe('218px');
+      expect(cs('.sidebar-nav-item').height).toBe('36px');
+      expect(cs('.sidebar-nav-item').fontSize).toBe('13px');
+      expect(cs('.sidebar-new-chat-btn').height).toBe('38px');
+      expect(cs('.sidebar-chat-item').height).toBe('34px');
+      expect(cs('.sidebar-chat-main').fontSize).toBe('12px');
+      expect(cs('.sidebar-collapse-btn').width).toBe('32px');
+      expect(['transparent', 'rgba(0, 0, 0, 0)']).toContain(cs('.sidebar-collapse-btn').backgroundColor);
+      // Duplicate topbar toggle stays hidden on desktop, even in
+      // documents mode; the sidebar button is the only toggle.
+      expect(cs('.sidebar-mobile-toggle').display).toBe('none');
+      expect(container.querySelectorAll('.sidebar-collapse-btn')).toHaveLength(1);
+      expect(cs('.chat-topbar').height).toBe('56px');
+      expect(cs('.chat-empty-state').maxWidth).toBe('500px');
+      expect(cs('.welcome-icon').width).toBe('50px');
+      expect(cs('.welcome-icon').height).toBe('50px');
+      expect(cs('.chat-empty-state h1').fontSize).toBe('28px');
+      expect(cs('.sample-prompts').maxWidth).toBe('415px');
+      expect(cs('.suggestion-card').borderRadius).toBe('10px');
+      expect(cs('.suggestion-card').minHeight).toBe('45px');
+    } finally {
+      style.remove();
+    }
+    // Collapsed rail width token.
+    const tokens = readFileSync('src/styles/design-system.css', 'utf8');
+    expect(tokens).toContain('--ds-sidebar-width: 218px');
+    expect(tokens).toContain('--ds-sidebar-collapsed-width: 58px');
+  });
 });

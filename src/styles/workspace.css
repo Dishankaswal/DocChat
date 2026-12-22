@@ -2031,3 +2031,76 @@
   .proposed-layout .suggestion-card,
   .proposed-layout .chat-upload-prompt { transition: none; }
 }
+
+/* Visual fidelity correction: topbar and empty state match the
+   approved reference proportions in both themes. */
+.proposed-layout .chat-topbar {
+  height: 56px;
+  flex-basis: 56px;
+  gap: 10px;
+  padding: 0 20px;
+}
+.proposed-layout .chat-topbar-title {
+  font-size: 13px;
+  letter-spacing: -0.2px;
+}
+.proposed-layout .chat-empty-state {
+  max-width: 500px;
+}
+.proposed-layout .welcome-icon {
+  width: 50px;
+  height: 50px;
+  margin-bottom: 12px;
+  border-radius: 13px;
+}
+.proposed-layout .chat-empty-state h1 {
+  margin-top: 5px;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -1.05px;
+}
+.proposed-layout .empty-hint {
+  max-width: 440px;
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.proposed-layout .chat-upload-prompt {
+  height: auto;
+  margin-top: 15px;
+  padding: 10px 15px;
+  font-size: 13px;
+}
+.proposed-layout .sample-prompts {
+  width: min(415px, 100%);
+  max-width: 415px;
+  margin-top: 20px;
+  gap: 8px;
+}
+.proposed-layout .suggestion-card {
+  min-height: 45px;
+  padding: 10px 12px;
+  gap: 11px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.proposed-layout .suggestion-card .suggestion-label {
+  font-size: 13px;
+  font-weight: 500;
+}
+@media (prefers-reduced-motion: reduce) {
+  .proposed-layout .chat-empty-state { animation: none; }
+}
+/* Single sidebar toggle on desktop: the topbar button is
+   mobile-only, including in documents mode. */
+.fullscreen-chat.proposed-layout .chat-topbar .sidebar-mobile-toggle,
+.fullscreen-chat.proposed-layout.documents-mode .chat-topbar .sidebar-mobile-toggle {
+  display: none !important;
+}
+@media (max-width: 768px) {
+  .fullscreen-chat.proposed-layout .chat-topbar .sidebar-mobile-toggle,
+  .fullscreen-chat.proposed-layout.documents-mode .chat-topbar .sidebar-mobile-toggle {
+    display: grid !important;
+  }
+}

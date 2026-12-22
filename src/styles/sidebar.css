@@ -1221,3 +1221,179 @@
     padding-inline: 9px;
   }
 }
+
+/*
+ * Visual fidelity correction against the approved workspace
+ * reference: exact sidebar widths come from the design tokens
+ * (218px expanded, 58px collapsed); typography, row heights,
+ * padding and icon sizes below match the reference proportions.
+ * One sidebar toggle only: the rail/brand button. The topbar
+ * button is a mobile-only control with neutral styling, so it
+ * never duplicates the desktop toggle or shows legacy black.
+ */
+.fullscreen-chat.proposed-layout .minimalist-sidebar {
+  width: 218px;
+  flex-basis: 218px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed {
+  width: 58px;
+  flex-basis: 58px;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-brand-row {
+  min-height: 34px;
+  margin-bottom: 11px;
+  padding: 0 2px;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-collapse-btn {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted-foreground);
+  box-shadow: none;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-collapse-btn:hover {
+  background: var(--sidebar-hover);
+  color: var(--foreground);
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-collapse-btn svg {
+  width: 16px;
+  height: 16px;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav-item {
+  height: 36px;
+  gap: 10px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-new-chat-btn {
+  height: 38px;
+  gap: 10px;
+  padding: 0 10px;
+  border-radius: 7px;
+  font-size: 13px;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav-icon svg {
+  width: 16px;
+  height: 16px;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav-item .sidebar-label,
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-new-chat-btn .sidebar-label {
+  font-size: 13px;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-chat-search {
+  height: 36px;
+  padding: 0 10px;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-chat-search input {
+  font-size: 13px;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-content {
+  margin-top: 15px;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-chats { gap: 4px; }
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-chat-item {
+  height: 34px;
+  padding: 0 4px 0 9px;
+  border-radius: 7px;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-chat-main {
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-chat-title {
+  font-size: 12px;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account {
+  min-height: 0;
+  height: auto;
+  padding: 8px 9px;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-avatar {
+  width: 30px;
+  height: 30px;
+  flex-basis: 30px;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account .user-name-sidebar {
+  font-size: 12px;
+  line-height: 1.4;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account-tokens {
+  font-size: 10px;
+  line-height: 1.4;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed {
+  padding: 14px 10px;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-brand-row {
+  margin-bottom: 11px;
+  padding: 0;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-nav-item {
+  width: 37px;
+  height: 36px;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-new-chat-btn {
+  width: 37px;
+  height: 38px;
+}
+/* Single toggle: topbar button is mobile-only and neutral. The
+   documents-mode topbar reset must not resurrect it on desktop. */
+.fullscreen-chat.proposed-layout .chat-topbar .sidebar-mobile-toggle,
+.fullscreen-chat.proposed-layout.documents-mode .chat-topbar .sidebar-mobile-toggle {
+  display: none;
+}
+@media (max-width: 768px) {
+  .fullscreen-chat.proposed-layout .chat-topbar .sidebar-mobile-toggle,
+  .fullscreen-chat.proposed-layout.documents-mode .chat-topbar .sidebar-mobile-toggle {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--muted-foreground);
+    box-shadow: none;
+    cursor: pointer;
+  }
+  .fullscreen-chat.proposed-layout .chat-topbar .sidebar-mobile-toggle:hover {
+    background: var(--sidebar-hover);
+    color: var(--foreground);
+  }
+  .fullscreen-chat.proposed-layout .chat-topbar .sidebar-mobile-toggle svg {
+    width: 16px;
+    height: 16px;
+  }
+  .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-nav-item,
+  .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-new-chat-btn {
+    width: 100%;
+    height: 36px;
+  }
+  .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-new-chat-btn {
+    height: 38px;
+  }
+}
+
+@media (max-width: 768px) {
+  /* Mobile off-canvas keeps its overlay width, not the rail. */
+  .fullscreen-chat.proposed-layout .minimalist-sidebar,
+  .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed {
+    width: min(86vw, 218px);
+    flex-basis: auto;
+  }
+}

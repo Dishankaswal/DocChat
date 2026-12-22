@@ -230,8 +230,8 @@
   --ds-duration: 0.18s;
 
   /* Layout */
-  --ds-sidebar-width: 260px;
-  --ds-sidebar-collapsed-width: 56px;
+  --ds-sidebar-width: 218px;
+  --ds-sidebar-collapsed-width: 58px;
   --ds-composer-width: 800px;
   --ds-content-width: 1240px;
 }
