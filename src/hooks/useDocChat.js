@@ -155,6 +155,7 @@ export function useDocChat(userId) {
 
   const newChat = useCallback(() => {
     cancelActiveStream();
+    setInput('');
     setMessages([]);
     setSelectedFiles([]);
     setCurrentChatId(null);

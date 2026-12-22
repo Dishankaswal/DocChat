@@ -311,37 +311,3 @@ export function NewChatPanel({ hasDocuments, loading, onSendPrompt, onOpenChat }
   );
 }
 
-export function HelpPanel({ onOpenChat, onOpenDocuments }) {
-  return (
-    <section className="app-panel" aria-labelledby="help-heading">
-      <div className="app-panel-header">
-        <div>
-          <p className="app-panel-eyebrow">Guide</p>
-          <h1 id="help-heading">Help</h1>
-          <p>Simple steps for getting useful, checkable answers.</p>
-        </div>
-      </div>
-      <div className="help-grid">
-        <article className="app-card">
-          <h2>1. Add a document</h2>
-          <p>Upload a PDF, image or text file from Documents.</p>
-          <button type="button" onClick={onOpenDocuments}>Open Documents</button>
-        </article>
-        <article className="app-card">
-          <h2>2. Select and ask</h2>
-          <p>Tick the documents for this chat, then ask in plain English.</p>
-          <button type="button" onClick={onOpenChat}>Open chat</button>
-        </article>
-        <article className="app-card">
-          <h2>3. Check the source</h2>
-          <p>Open a citation under an answer to see the page and section used.</p>
-        </article>
-        <article className="app-card">
-          <h2>Keyboard shortcuts</h2>
-          <p>Ctrl or Cmd + K starts a new chat. Ctrl or Cmd + / focuses the question box.</p>
-        </article>
-      </div>
-    </section>
-  );
-}
-
