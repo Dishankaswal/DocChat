@@ -58,7 +58,7 @@ describe('app routing', () => {
   it('direct access to auth and demo paths renders those pages', async () => {
     window.history.replaceState(null, '', '/signup');
     const { unmount } = render(<App />);
-    expect((await screen.findAllByText('Create Account')).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText('Create your account')).length).toBeGreaterThan(0);
     unmount();
     window.history.replaceState(null, '', '/demo');
     render(<App />);

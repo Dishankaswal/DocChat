@@ -1,5 +1,6 @@
-/* Sign-in page refinement. Scoped under .si-page so sign-up, password
-   recovery, landing and the authenticated app keep their own styles.
+/* Sign-in and sign-up page refinement. Scoped under .si-page so
+   password recovery, landing and the authenticated app keep their
+   own styles.
    Reads the shared landing tokens, which carry the approved palette
    for both themes. Signature cursor and shared fluid canvas match the landing page. */
 /* Reserve the scrollbar gutter while the sign-in page is mounted so
@@ -532,6 +533,18 @@ html:has(.si-page) { scrollbar-gutter: stable; }
 }
 .si-page .auth-demo-button:hover { background: var(--si-panel); }
 .si-page .auth-demo-button svg { width: 15px; height: 15px; }
+
+/* Sign-up carries more fields than sign-in, so its spacing is a
+   little tighter to fit typical desktop viewports without shrinking
+   inputs or text. The top anchor is unchanged: expanding the privacy
+   disclosure still only moves content below it. */
+.si-page-signup .si-form-area { padding: clamp(24px, 4vh, 48px) 36px 36px; }
+.si-page-signup .auth-header { margin-bottom: 18px; }
+.si-page-signup .auth-form { gap: 13px; }
+.si-page .form-row { gap: 12px; }
+.si-page-signup .auth-footer { margin-top: 16px; }
+.si-page-signup .privacy-notice-auth { margin-top: 14px; }
+.si-page-signup .auth-demo-button { margin-top: 12px; }
 
 @media (max-width: 860px) {
   .si-main { grid-template-columns: minmax(0, 1fr); }

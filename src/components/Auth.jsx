@@ -116,6 +116,10 @@ function PasswordField({
 }
 
 function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon }) {
+  // 'signin' and 'signup' render inside the shared split-screen
+  // authentication page; no variant keeps the legacy ocean card
+  // used by password recovery.
+  const isPageVariant = variant === 'signin' || variant === 'signup';
   const isSignInVariant = variant === 'signin';
   const [mode, setMode] = useState(
     initialMode === 'signup' || initialMode === 'forgot' ? initialMode : 'login'
@@ -250,19 +254,21 @@ function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon }
   return (
     <div className="auth-card">
       <div className="auth-header">
-        {!isSignInVariant && (
+        {!isPageVariant && (
           <div className="auth-logo">
             <span className="logo-icon">📄</span>
             <span className="logo-text">DocChat</span>
           </div>
         )}
-        <h1 className="auth-title">{mode === 'forgot' ? 'Reset Password' : isLogin ? 'Welcome back' : 'Create Account'}</h1>
+        <h1 className="auth-title">{mode === 'forgot' ? 'Reset Password' : isLogin ? 'Welcome back' : isPageVariant ? 'Create your account' : 'Create Account'}</h1>
         <p className="auth-subtitle">
           {mode === 'forgot'
             ? 'We will email you a link to choose a new password'
             : isLogin
               ? 'Sign in to continue to your documents.'
-              : 'Sign up to start analyzing your documents'}
+              : isPageVariant
+                ? 'Start asking questions about your documents.'
+                : 'Sign up to start analyzing your documents'}
         </p>
       </div>
 
@@ -270,7 +276,7 @@ function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon }
         {!isLogin && (
           <div className="form-row">
             <div className="form-group">
-              <label htmlFor="first-name" className="form-label">First Name</label>
+              <label htmlFor="first-name" className="form-label">{isPageVariant ? 'First name' : 'First Name'}</label>
               <input
                 id="first-name"
                 className={`auth-input${errors.firstName ? ' auth-input-error' : ''}`}
@@ -286,7 +292,7 @@ function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon }
             </div>
 
             <div className="form-group">
-              <label htmlFor="last-name" className="form-label">Last Name</label>
+              <label htmlFor="last-name" className="form-label">{isPageVariant ? 'Last name' : 'Last Name'}</label>
               <input
                 id="last-name"
                 className={`auth-input${errors.lastName ? ' auth-input-error' : ''}`}
@@ -304,7 +310,7 @@ function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon }
         )}
 
         <div className="form-group">
-          <label htmlFor="email" className="form-label">{isSignInVariant ? 'Email address' : 'Email Address'}</label>
+          <label htmlFor="email" className="form-label">{isPageVariant ? 'Email address' : 'Email Address'}</label>
           <input
             id="email"
             className={`auth-input${errors.email ? ' auth-input-error' : ''}`}
@@ -327,11 +333,11 @@ function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon }
           onChange={(e) => { setPassword(e.target.value); clearError('password'); }}
           autoComplete={isLogin ? 'current-password' : 'new-password'}
           error={errors.password}
-          hint={!isLogin ? 'Must be at least 8 characters' : undefined}
+          hint={!isLogin ? (isPageVariant ? 'Must be at least 8 characters.' : 'Must be at least 8 characters') : undefined}
           show={showPassword}
           onToggleShow={() => setShowPassword((prev) => !prev)}
-          placeholder={isSignInVariant ? 'Enter your password' : undefined}
-          iconToggle={isSignInVariant}
+          placeholder={isSignInVariant ? 'Enter your password' : isPageVariant ? 'Create a password' : undefined}
+          iconToggle={isPageVariant}
           labelAction={isSignInVariant && mode === 'login' ? (
             <button type="button" className="auth-forgot" onClick={() => switchMode('forgot')}>
               Forgot password?
@@ -343,10 +349,12 @@ function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon }
         {!isLogin && (
           <PasswordField
             id="confirm-password"
-            label="Confirm Password"
+            label={isPageVariant ? 'Confirm password' : 'Confirm Password'}
             value={confirmPassword}
             onChange={(e) => { setConfirmPassword(e.target.value); clearError('confirmPassword'); }}
             autoComplete="new-password"
+            placeholder={isPageVariant ? 'Confirm your password' : undefined}
+            iconToggle={isPageVariant}
             error={errors.confirmPassword}
             show={showConfirmPassword}
             onToggleShow={() => setShowConfirmPassword((prev) => !prev)}
@@ -372,30 +380,41 @@ function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon }
               Processing...
             </>
           ) : (
-            mode === 'forgot' ? 'Send Reset Link' : isLogin ? 'Sign in' : 'Create Account'
+            mode === 'forgot' ? 'Send Reset Link' : isLogin ? 'Sign in' : isPageVariant ? 'Create account' : 'Create Account'
           )}
         </Button>
       </form>
 
       <div className="auth-footer">
-        {isSignInVariant && mode === 'login' ? (
+        {isPageVariant ? (
           <>
-            <p className="auth-account-row">
-              Don&apos;t have an account?{' '}
-              <button type="button" className="auth-toggle-button" onClick={() => switchMode('signup')}>
-                Sign up
-              </button>
-            </p>
-            <button
-              type="button"
-              className="auth-toggle-button auth-resend"
-              onClick={handleResend}
-              disabled={loading || resendCooldown > 0}
-            >
-              {resendCooldown > 0
-                ? `Resend verification (${resendCooldown}s)`
-                : 'Resend verification email'}
-            </button>
+            {mode === 'login' ? (
+              <>
+                <p className="auth-account-row">
+                  Don&apos;t have an account?{' '}
+                  <button type="button" className="auth-toggle-button" onClick={() => switchMode('signup')}>
+                    Sign up
+                  </button>
+                </p>
+                <button
+                  type="button"
+                  className="auth-toggle-button auth-resend"
+                  onClick={handleResend}
+                  disabled={loading || resendCooldown > 0}
+                >
+                  {resendCooldown > 0
+                    ? `Resend verification (${resendCooldown}s)`
+                    : 'Resend verification email'}
+                </button>
+              </>
+            ) : (
+              <p className="auth-account-row">
+                Already have an account?{' '}
+                <button type="button" className="auth-toggle-button" onClick={() => switchMode('login')}>
+                  Sign in
+                </button>
+              </p>
+            )}
             <PrivacyNotice className="privacy-notice-auth" animated />
             {onDemo && (
               <button type="button" className="auth-demo-button" onClick={onDemo}>

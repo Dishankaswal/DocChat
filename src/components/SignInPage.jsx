@@ -69,7 +69,12 @@ function SamplePreview() {
   );
 }
 
-function SignInPage({ onBackHome, onDemo, onModeChange, animateEnter = false, focusHeading = false }) {
+// Shared split-screen authentication page for sign-in and sign-up:
+// same header, left product panel, sample citation, signature
+// cursor and fluid canvas (in the App public shell) on both, so
+// moving between them, or back to the landing page, is seamless.
+function AuthPage({ mode = 'login', onBackHome, onDemo, onModeChange, animateEnter = false, focusHeading = false }) {
+  const isSignUp = mode === 'signup';
   const [theme, setTheme] = useState(() => resolvedTheme());
   const rootRef = useRef(null);
   const headingRef = useRef(null);
@@ -92,7 +97,7 @@ function SignInPage({ onBackHome, onDemo, onModeChange, animateEnter = false, fo
   };
 
   return (
-    <div className={animateEnter ? 'si-page page-enter' : 'si-page'} ref={rootRef}>
+    <div className={`${isSignUp ? 'si-page si-page-signup' : 'si-page'}${animateEnter ? ' page-enter' : ''}`} ref={rootRef}>
       <header className="si-header">
         <div className="si-header-inner">
           <button type="button" className="si-brand" onClick={onBackHome} aria-label="DocChat home">
@@ -129,12 +134,12 @@ function SignInPage({ onBackHome, onDemo, onModeChange, animateEnter = false, fo
             <SamplePreview />
           </div>
         </section>
-        <section className="si-form-area" aria-label="Sign in">
+        <section className="si-form-area" aria-label={isSignUp ? 'Create account' : 'Sign in'}>
           <div className="si-form-wrap">
             <Auth
-              key="login"
-              initialMode="login"
-              variant="signin"
+              key={mode}
+              initialMode={mode}
+              variant={isSignUp ? 'signup' : 'signin'}
               onModeChange={onModeChange}
               onDemo={onDemo}
               demoIcon={I.play}
@@ -144,6 +149,14 @@ function SignInPage({ onBackHome, onDemo, onModeChange, animateEnter = false, fo
       </main>
     </div>
   );
+}
+
+function SignInPage(props) {
+  return <AuthPage mode="login" {...props} />;
+}
+
+export function SignUpPage(props) {
+  return <AuthPage mode="signup" {...props} />;
 }
 
 export default SignInPage;
