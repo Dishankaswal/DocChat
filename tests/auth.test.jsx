@@ -161,17 +161,17 @@ describe('password reset and resend verification', () => {
   it('forgot password sends a reset link for the entered email', async () => {
     render(<Auth />);
     fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }));
-    expect(screen.getByRole('heading', { name: 'Reset Password' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Forgot your password?' })).toBeTruthy();
     expect(screen.queryByLabelText('Password')).toBeNull();
     fireEvent.change(screen.getByLabelText('Email Address'), {
       target: { value: 'jane@example.com' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Send Reset Link' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send reset link' }));
     await waitFor(() => expect(resetPasswordForEmail).toHaveBeenCalledOnce());
     expect(resetPasswordForEmail).toHaveBeenCalledWith('jane@example.com', {
       redirectTo: window.location.origin,
     });
-    expect(await screen.findByText(/password reset link is on its way/)).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Check your inbox' })).toBeTruthy();
   });
 
   it('resend verification requires an email, then cools down', async () => {

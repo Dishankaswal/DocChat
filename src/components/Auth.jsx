@@ -115,11 +115,24 @@ function PasswordField({
   );
 }
 
+const KEY_ICON = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M2 18v3c0 .6.4 1 1 1h4v-3h3v-3h2l1.4-1.4a6.5 6.5 0 1 0-4-4Z" />
+    <circle cx="16.5" cy="7.5" r="0.5" fill="currentColor" />
+  </svg>
+);
+const MAIL_ICON = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <rect x="2" y="4" width="20" height="16" rx="2" />
+    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
+  </svg>
+);
+
 function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon }) {
-  // 'signin' and 'signup' render inside the shared split-screen
-  // authentication page; no variant keeps the legacy ocean card
-  // used by password recovery.
-  const isPageVariant = variant === 'signin' || variant === 'signup';
+  // 'signin', 'signup' and 'forgot' render inside the shared
+  // split-screen authentication page; no variant keeps the legacy
+  // ocean card (only reachable outside the public shell now).
+  const isPageVariant = variant === 'signin' || variant === 'signup' || variant === 'forgot';
   const isSignInVariant = variant === 'signin';
   const [mode, setMode] = useState(
     initialMode === 'signup' || initialMode === 'forgot' ? initialMode : 'login'
@@ -137,6 +150,8 @@ function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon }
   const [message, setMessage] = useState({ text: '', type: '' });
   const [resendCooldown, setResendCooldown] = useState(0);
   const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaKey, setCaptchaKey] = useState(0);
+  const [resetSent, setResetSent] = useState(false);
 
   const clearError = (field) => {
     setErrors((prev) => {
@@ -157,6 +172,7 @@ function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon }
     setConfirmPassword('');
     setShowPassword(false);
     setShowConfirmPassword(false);
+    setResetSent(false);
   };
 
   const handleAuth = async (e) => {
@@ -187,10 +203,9 @@ function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon }
       if (mode === 'forgot') {
         const { error } = await authRepository.requestPasswordReset(email.trim(), captchaToken);
         if (error) throw error;
-        setMessage({
-          text: 'If an account exists for that email, a password reset link is on its way.',
-          type: 'success',
-        });
+        // Confirmation state only after the real request succeeds;
+        // wording stays enumeration-safe either way.
+        setResetSent(true);
       } else if (mode === 'login') {
         const { error } = await authRepository.signIn({
           email: email.trim(),
@@ -217,6 +232,13 @@ function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon }
       setMessage({ text: error.message, type: 'error' });
     } finally {
       setLoading(false);
+      if (mode === 'forgot') {
+        // Turnstile tokens are single-use: remount the widget so a
+        // retry (or Use a different email) gets a fresh token instead
+        // of failing CAPTCHA validation with the spent one.
+        setCaptchaToken('');
+        setCaptchaKey((key) => key + 1);
+      }
     }
   };
 
@@ -260,10 +282,15 @@ function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon }
             <span className="logo-text">DocChat</span>
           </div>
         )}
-        <h1 className="auth-title">{mode === 'forgot' ? 'Reset Password' : isLogin ? 'Welcome back' : isPageVariant ? 'Create your account' : 'Create Account'}</h1>
+        {mode === 'forgot' && (
+          <span className="auth-state-icon" aria-hidden="true">{resetSent ? MAIL_ICON : KEY_ICON}</span>
+        )}
+        <h1 className="auth-title">{mode === 'forgot' ? (resetSent ? 'Check your inbox' : 'Forgot your password?') : isLogin ? 'Welcome back' : isPageVariant ? 'Create your account' : 'Create Account'}</h1>
         <p className="auth-subtitle">
           {mode === 'forgot'
-            ? 'We will email you a link to choose a new password'
+            ? (resetSent
+              ? "If an account exists for that email address, you'll receive a link to choose a new password."
+              : "Enter the email address associated with your account and we'll send you a link to reset your password.")
             : isLogin
               ? 'Sign in to continue to your documents.'
               : isPageVariant
@@ -272,7 +299,24 @@ function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon }
         </p>
       </div>
 
-      <form className="auth-form" onSubmit={handleAuth} noValidate>
+      {resetSent ? (
+        <div className="auth-confirmation auth-state-enter" role="status">
+          <p className="auth-confirmation-guidance">
+            Can&apos;t find the email? Check your spam or junk folder, or try another email address.
+          </p>
+          <Button className="auth-button" type="button" onClick={() => switchMode('login')}>
+            Back to sign in
+          </Button>
+          <button
+            type="button"
+            className="auth-toggle-button auth-different-email"
+            onClick={() => { setResetSent(false); setMessage({ text: '', type: '' }); setErrors({}); }}
+          >
+            Use a different email
+          </button>
+        </div>
+      ) : (
+      <form className="auth-form auth-state-enter" onSubmit={handleAuth} noValidate>
         {!isLogin && (
           <div className="form-row">
             <div className="form-group">
@@ -371,7 +415,7 @@ function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon }
         )}
 
         <div className="auth-turnstile-slot">
-          <Turnstile onToken={setCaptchaToken} />
+          <Turnstile key={captchaKey} onToken={setCaptchaToken} />
         </div>
         <Button className="auth-button" type="submit" disabled={loading}>
           {loading ? (
@@ -380,15 +424,25 @@ function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon }
               Processing...
             </>
           ) : (
-            mode === 'forgot' ? 'Send Reset Link' : isLogin ? 'Sign in' : isPageVariant ? 'Create account' : 'Create Account'
+            mode === 'forgot' ? 'Send reset link' : isLogin ? 'Sign in' : isPageVariant ? 'Create account' : 'Create Account'
           )}
         </Button>
       </form>
+      )}
 
       <div className="auth-footer">
         {isPageVariant ? (
           <>
-            {mode === 'login' ? (
+            {mode === 'forgot' ? (
+              !resetSent && (
+                <p className="auth-account-row">
+                  Remember your password?{' '}
+                  <button type="button" className="auth-toggle-button" onClick={() => switchMode('login')}>
+                    Sign in
+                  </button>
+                </p>
+              )
+            ) : mode === 'login' ? (
               <>
                 <p className="auth-account-row">
                   Don&apos;t have an account?{' '}
@@ -444,7 +498,7 @@ function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon }
             )}
             <p className="auth-toggle-text">
               {mode === 'forgot'
-                ? 'Remembered it?'
+                ? 'Remember your password?'
                 : isLogin
                   ? "Don't have an account?"
                   : 'Already have an account?'}
@@ -452,9 +506,9 @@ function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon }
             <button
               type="button"
               className="auth-toggle-button"
-              onClick={() => switchMode()}
+              onClick={() => switchMode(mode === 'forgot' ? 'login' : undefined)}
             >
-              {isLogin ? 'Sign Up' : 'Sign In'}
+              {mode === 'forgot' ? 'Sign in' : isLogin ? 'Sign Up' : 'Sign In'}
             </button>
             <PrivacyNotice className="privacy-notice-auth" />
           </>

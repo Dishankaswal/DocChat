@@ -1,7 +1,7 @@
 import { Suspense, lazy, useRef, useState, useEffect } from 'react';
 import supabase from './supabaseClient';
 import Auth from './components/Auth';
-import SignInPage, { SignUpPage } from './components/SignInPage';
+import SignInPage, { ForgotPasswordPage, SignUpPage } from './components/SignInPage';
 import LandingPage from './components/LandingPage';
 import PasswordRecovery from './components/PasswordRecovery';
 import OceanSplash from './components/OceanSplash';
@@ -137,7 +137,8 @@ function App() {
       ? 'landing'
       : r.name === 'auth' && r.authMode === 'login'
         ? 'signin'
-        : r.name === 'auth' && r.authMode === 'signup' ? 'signup' : r.name === 'demo' ? 'demo' : 'other');
+        : r.name === 'auth' && r.authMode === 'signup' ? 'signup'
+          : r.name === 'auth' && r.authMode === 'forgot' ? 'forgot' : r.name === 'demo' ? 'demo' : 'other');
     const from = pageKey(routeRef.current);
     const to = pageKey(parsed);
     const animate = from !== 'other' && to !== 'other' && from !== to;
@@ -240,7 +241,7 @@ function App() {
           />
         </div>
       ) : !session && (route.name === 'landing' || route.name === 'demo'
-        || (route.name === 'auth' && ['login', 'signup'].includes(route.authMode || 'login'))) ? (
+        || (route.name === 'auth' && ['login', 'signup', 'forgot'].includes(route.authMode || 'login'))) ? (
         // One shell element for all three pages: navigation swaps
         // only the child, so the shell, its Fluid Blue canvas and the
         // leaving snapshot are never remounted during the crossfade.
@@ -262,6 +263,14 @@ function App() {
               onSignIn={() => openAuth('login')}
               onGetStarted={() => openAuth('signup')}
               onDemo={openDemo}
+            />
+          ) : route.authMode === 'forgot' ? (
+            <ForgotPasswordPage
+              animateEnter={pageEnter.animate}
+              focusHeading={pageEnter.focusHeading}
+              onBackHome={backHome}
+              onDemo={openDemo}
+              onModeChange={(mode) => navigate(AUTH_PATHS[mode])}
             />
           ) : route.authMode === 'signup' ? (
             <SignUpPage
