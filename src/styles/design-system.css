@@ -327,12 +327,15 @@ html:has(.public-shell) {
    turning the crossfade into a washed-out sequential blink. */
 .public-shell > .lp,
 .public-shell > .si-page,
+.public-shell > .gd-page,
 .page-leaving-wrap > .lp,
-.page-leaving-wrap > .si-page {
+.page-leaving-wrap > .si-page,
+.page-leaving-wrap > .gd-page {
   background: transparent;
 }
 .public-shell > .lp,
-.public-shell > .si-page {
+.public-shell > .si-page,
+.public-shell > .gd-page {
   position: relative;
   z-index: 1;
 }

@@ -163,7 +163,7 @@ describe('landing, sign-in and sign-up crossfade', () => {
     expect(css).toContain('scrollbar-gutter: stable');
     expect(css).toMatch(/\.page-enter \{\s*animation: page-crossfade-in 300ms/);
     expect(css).toMatch(/\.page-leaving \{[^}]*animation: page-crossfade-out 300ms/);
-    expect(css).toMatch(/\.public-shell > \.lp,\s*\.public-shell > \.si-page,\s*\.page-leaving-wrap > \.lp,\s*\.page-leaving-wrap > \.si-page \{\s*background: transparent;/);
+    expect(css).toMatch(/\.public-shell > \.lp,[\s\S]*?\.public-shell > \.gd-page,[\s\S]*?\.page-leaving-wrap > \.gd-page \{\s*background: transparent;/);
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.page-enter, \.page-leaving \{ animation: none; \}/);
     // Outgoing page holds while the incoming page fades in beneath.
     expect(css).toMatch(/@keyframes page-crossfade-out \{\s*0% \{ opacity: 1; \}\s*35% \{ opacity: 1; \}\s*100% \{ opacity: 0; \}/);
@@ -232,5 +232,25 @@ describe('landing, sign-in and sign-up crossfade', () => {
     } finally {
       style.remove();
     }
+  });
+});
+
+describe('guided demo crossfade', () => {
+  it('animates landing to demo to sign-up with one persistent canvas', async () => {
+    window.history.replaceState(null, '', '/');
+    const { container } = render(<App />);
+    await screen.findByRole('button', { name: 'Sign in' });
+    const canvas = container.querySelector('.lp-fluid');
+    await import('../src/components/DemoMode.jsx');
+    fireEvent.click(screen.getAllByRole('button', { name: /Try the demo/ })[0]);
+    expect(await screen.findByText('Explore a document.')).toBeTruthy();
+    expect(container.querySelector('.gd-page.page-enter')).toBeTruthy();
+    expect(container.querySelector('.page-leaving-wrap .lp.page-leaving')).toBeTruthy();
+    expect(container.querySelector('.lp-fluid')).toBe(canvas);
+    await waitFor(() => expect(container.querySelector('.page-leaving')).toBeNull(), { timeout: 2000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Get started' }));
+    expect(await screen.findByText('Create your account')).toBeTruthy();
+    expect(container.querySelector('.page-leaving-wrap .gd-page.page-leaving')).toBeTruthy();
+    expect(container.querySelector('.lp-fluid')).toBe(canvas);
   });
 });

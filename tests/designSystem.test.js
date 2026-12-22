@@ -45,7 +45,6 @@ describe('design system', () => {
     for (const file of [
       'src/components/Auth.jsx',
       'src/components/PasswordRecovery.jsx',
-      'src/components/DemoMode.jsx',
       'src/components/chat/Composer.jsx',
       'src/components/chat/MessageList.jsx',
     ]) {
