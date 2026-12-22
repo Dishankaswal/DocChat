@@ -5,6 +5,8 @@ import SignInPage from './components/SignInPage';
 import LandingPage from './components/LandingPage';
 import PasswordRecovery from './components/PasswordRecovery';
 import OceanSplash from './components/OceanSplash';
+import FluidBlue from './components/FluidBlue';
+import { THEME_CHANGE_EVENT, resolvedTheme } from './utils/theme';
 import ErrorBoundary from './components/ErrorBoundary';
 import { userDisplayName } from './utils/userDisplayName';
 import {
@@ -22,6 +24,57 @@ import {
 const ChatInterface = lazy(() => import('./components/ChatInterface'));
 const DemoMode = lazy(() => import('./components/DemoMode'));
 
+// Shared shell for the landing and sign-in pages. One Fluid Blue
+// canvas lives here, above the theme background and behind both
+// pages, so the signature trail keeps flowing across navigation
+// instead of remounting and vanishing. During a landing <-> sign-in
+// transition the outgoing page is kept as an inert visual snapshot
+// fading out above the incoming page, which fades in beneath it:
+// a true overlapping crossfade over a constant theme background,
+// so there is no white blink in either theme.
+function PublicShell({ theme, leaving, children }) {
+  const overlayRef = useRef(null);
+  useEffect(() => {
+    const overlay = overlayRef.current;
+    if (!overlay || !leaving?.node) return undefined;
+    overlay.replaceChildren(leaving.node);
+    const timer = window.setTimeout(() => overlay.replaceChildren(), 420);
+    return () => {
+      window.clearTimeout(timer);
+      overlay.replaceChildren();
+    };
+  }, [leaving]);
+  return (
+    <div className="public-shell">
+      <FluidBlue theme={theme} />
+      {children}
+      <div className="page-leaving-wrap" ref={overlayRef} aria-hidden="true" />
+    </div>
+  );
+}
+
+// Snapshot the outgoing page for the crossfade. Ids are stripped so
+// the snapshot can never duplicate anchors or form targets, iframes
+// (Turnstile) and canvases become empty space of the same slot, and
+// nothing in the snapshot is focusable or clickable.
+function snapshotPage(root, scrollY) {
+  const clone = root.cloneNode(true);
+  clone.classList.remove('page-enter');
+  clone.classList.add('page-leaving');
+  clone.removeAttribute('id');
+  clone.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
+  clone.querySelectorAll('iframe, canvas').forEach((el) => {
+    const placeholder = document.createElement('span');
+    placeholder.className = 'page-leaving-placeholder';
+    el.replaceWith(placeholder);
+  });
+  clone.querySelectorAll('a, button, input, textarea, select, summary, [tabindex]')
+    .forEach((el) => el.setAttribute('tabindex', '-1'));
+  clone.setAttribute('aria-hidden', 'true');
+  clone.style.marginTop = `${-scrollY}px`;
+  return clone;
+}
+
 function App() {
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -33,6 +86,13 @@ function App() {
   // Smooth enter transition only between the landing page and
   // sign-in, in either direction (clicks and browser back/forward).
   const [pageEnter, setPageEnter] = useState({ animate: false, focusHeading: false });
+  const [leaving, setLeaving] = useState(null);
+  const [theme, setTheme] = useState(() => resolvedTheme());
+  useEffect(() => {
+    const onThemeChange = () => setTheme(resolvedTheme());
+    window.addEventListener(THEME_CHANGE_EVENT, onThemeChange);
+    return () => window.removeEventListener(THEME_CHANGE_EVENT, onThemeChange);
+  }, []);
   const keyboardNavRef = useRef(false);
   const [appReady, setAppReady] = useState(false);
   const initialSessionCheckedRef = useRef(false);
@@ -69,9 +129,19 @@ function App() {
     const from = pageKey(routeRef.current);
     const to = pageKey(parsed);
     const animate = (from === 'landing' && to === 'signin') || (from === 'signin' && to === 'landing');
-    setPageEnter({ animate, focusHeading: animate && keyboardNavRef.current });
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    // Capture the outgoing page before React swaps it, while it is
+    // still on screen at its current scroll position.
+    let snapshot = null;
+    if (animate && !reduced) {
+      const outgoing = document.querySelector('.public-shell > .lp, .public-shell > .si-page');
+      if (outgoing) snapshot = { node: snapshotPage(outgoing, window.scrollY), key: Date.now() };
+    }
+    setLeaving(snapshot);
+    setPageEnter({ animate: animate && !reduced, focusHeading: animate && keyboardNavRef.current });
     routeRef.current = parsed;
     setRoute(parsed);
+    if (animate && to === 'signin') window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     if (next.name === 'landing') {
       requestAnimationFrame(() => scrollToHashTarget(window.location.hash));
     }
@@ -162,6 +232,7 @@ function App() {
           <DemoMode onExit={backHome} />
         </Suspense>
       ) : !session && route.name === 'landing' ? (
+        <PublicShell theme={theme} leaving={leaving}>
         <LandingPage
           animateEnter={pageEnter.animate}
           focusHeading={pageEnter.focusHeading}
@@ -169,7 +240,9 @@ function App() {
           onGetStarted={() => openAuth('signup')}
           onDemo={openDemo}
         />
+        </PublicShell>
       ) : !session && (route.authMode || 'login') === 'login' ? (
+        <PublicShell theme={theme} leaving={leaving}>
         <SignInPage
           animateEnter={pageEnter.animate}
           focusHeading={pageEnter.focusHeading}
@@ -177,6 +250,7 @@ function App() {
           onDemo={openDemo}
           onModeChange={(mode) => navigate(AUTH_PATHS[mode])}
         />
+        </PublicShell>
       ) : !session ? (
         <div className="auth-container">
           <button

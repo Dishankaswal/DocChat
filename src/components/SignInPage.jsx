@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import Auth from './Auth';
-import FluidBlue from './FluidBlue.jsx';
 import { useCursorRipple } from '../hooks/useCursorRipple';
 import { THEME_CHANGE_EVENT, resolvedTheme, setThemePreference } from '../utils/theme';
 import '../styles/signin.css';
@@ -94,7 +93,6 @@ function SignInPage({ onBackHome, onDemo, onModeChange, animateEnter = false, fo
 
   return (
     <div className={animateEnter ? 'si-page page-enter' : 'si-page'} ref={rootRef}>
-      <FluidBlue theme={theme} />
       <header className="si-header">
         <button type="button" className="si-brand" onClick={onBackHome} aria-label="DocChat home">
           <span className="si-logo" aria-hidden="true">{I.logo}</span>

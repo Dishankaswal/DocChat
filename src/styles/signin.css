@@ -1,7 +1,7 @@
 /* Sign-in page refinement. Scoped under .si-page so sign-up, password
    recovery, landing and the authenticated app keep their own styles.
    Reads the shared landing tokens, which carry the approved palette
-   for both themes. No landing cursor or fluid effect here. */
+   for both themes. Signature cursor and shared fluid canvas match the landing page. */
 /* Reserve the scrollbar gutter while the sign-in page is mounted so
    expanding content that makes the page scrollable cannot shift the
    layout sideways. */
@@ -54,7 +54,10 @@ html:has(.si-page) { scrollbar-gutter: stable; }
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 14px 32px;
+  /* Match the landing nav height and container edge so the logo
+     does not jump when crossfading between the two pages. */
+  height: 68px;
+  padding: 0 max(32px, calc((100% - 1200px) / 2));
   border-bottom: 1px solid var(--si-border);
   background: var(--landing-nav);
   backdrop-filter: blur(10px);
@@ -62,20 +65,20 @@ html:has(.si-page) { scrollbar-gutter: stable; }
 .si-brand {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   background: none;
   border: 0;
   padding: 0;
   color: var(--si-text);
   font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  font-weight: 650;
+  letter-spacing: -0.01em;
 }
 .si-logo {
   display: inline-grid;
   place-items: center;
-  width: 29px;
-  height: 29px;
+  width: 28px;
+  height: 28px;
   border-radius: 8px;
   background: var(--si-accent);
   color: #FFFFFF;
