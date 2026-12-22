@@ -14,12 +14,12 @@ const COLOURS = ['37, 99, 235', '59, 130, 246', '96, 165, 250', '56, 189, 248'];
 // opacity to a quarter by mid-life. Peaks sit a little above the
 // original starting range, paired with a gentler fade curve, denser
 // spawning and a larger radius, while staying behind content.
-const PEAK_OPACITY = { light: 0.22, dark: 0.32 };
-const MID_GRADIENT_RATIO = 0.75;
+const PEAK_OPACITY = { light: 0.28, dark: 0.45 };
+const MID_GRADIENT_RATIO = 0.8;
 const SPAWN_SPACING_PX = 12; // interpolate a blob every 12px of travel
 const MAX_STEPS_PER_MOVE = 10;
-const BASE_LIFE_MS = 1000; // plus up to 400ms when moving fast
-const BASE_RADIUS_PX = 35; // 70 to 120 CSS px diameter
+const BASE_LIFE_MS = 1200; // plus up to 200ms when moving fast
+const BASE_RADIUS_PX = 45; // 90 to 140 CSS px diameter
 
 function fluidEnabled() {
   if (typeof window === 'undefined' || !window.matchMedia) return false;
@@ -113,10 +113,10 @@ export default function FluidBlue({ theme }) {
         y: y * SCALE,
         vx: vx * SCALE * 0.06,
         vy: vy * SCALE * 0.06,
-        // 70 to 120 CSS px diameter, slightly larger when moving fast.
+        // 90 to 140 CSS px diameter, slightly larger when moving fast.
         radius: (BASE_RADIUS_PX + Math.min(25, speed * 0.06)) * SCALE,
-        // 1000 to 1400ms, longer when moving fast.
-        life: BASE_LIFE_MS + Math.min(400, speed * 0.8),
+        // About 1200ms, slightly longer when moving fast.
+        life: BASE_LIFE_MS + Math.min(200, speed * 0.4),
         born: performance.now(),
         colour: COLOURS[colourIndex],
       });
