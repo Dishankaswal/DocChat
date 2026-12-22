@@ -1454,3 +1454,93 @@
 .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-account {
   padding: 12px 0 0;
 }
+
+/* Final fidelity consolidation: exact approved sidebar specs at
+   shell specificity so legacy rules cannot neutralise them. */
+.fullscreen-chat.proposed-layout .minimalist-sidebar {
+  width: 218px;
+  flex: 0 0 218px;
+  padding: 14px 11px;
+  background: var(--sidebar);
+  border-right: 1px solid var(--border);
+  color: var(--foreground);
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed {
+  width: 58px;
+  flex-basis: 58px;
+  padding: 14px 10px;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-brand-icon {
+  width: 31px;
+  height: 31px;
+  flex-basis: 31px;
+  border-radius: 8px;
+  background: #2563eb;
+  color: #ffffff;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav-item {
+  height: 36px;
+  font-size: 13px;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-new-chat-btn {
+  height: 38px;
+  border: 0;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-new-chat-btn:hover {
+  background: #1d4ed8;
+  color: #ffffff;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-new-chat-btn .sidebar-nav-icon,
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-new-chat-btn .sidebar-label {
+  color: #ffffff;
+  opacity: 1;
+  visibility: visible;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  display: grid;
+  place-items: center;
+  opacity: 1;
+  visibility: visible;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav-icon svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-chat-item {
+  height: 34px;
+  font-size: 12px;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-chat-icon {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  display: grid;
+  place-items: center;
+  color: var(--muted-foreground);
+  opacity: 1;
+  visibility: visible;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-chat-icon svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-chat-item.active {
+  background: var(--accent-tint);
+  color: var(--link);
+}
+@media (max-width: 768px) {
+  .fullscreen-chat.proposed-layout .minimalist-sidebar,
+  .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed {
+    width: min(86vw, 218px);
+    flex-basis: auto;
+  }
+}

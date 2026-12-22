@@ -2218,20 +2218,35 @@
 }
 .proposed-layout .chat-upload-prompt svg { width: 16px; height: 16px; color: var(--link); }
 .proposed-layout .chat-upload-prompt:hover { background: var(--accent-tint); }
-.proposed-layout .suggestion-card {
+.fullscreen-chat.proposed-layout .suggestion-card {
   background: var(--background);
+  color: var(--foreground);
   transition: background-color 160ms ease, border-color 160ms ease;
 }
-.proposed-layout .suggestion-card:hover:not(:disabled) {
+/* Approved hover/focus/active treatment. The shell-qualified
+   selector outranks legacy global .sample-prompt-btn rules in
+   index.css, so text can never turn white on the light tint
+   (light #edf4ff, dark #1e2d48 via --accent-tint). */
+.fullscreen-chat.proposed-layout .suggestion-card:hover:not(:disabled),
+.fullscreen-chat.proposed-layout .suggestion-card:focus-visible:not(:disabled),
+.fullscreen-chat.proposed-layout .suggestion-card:active:not(:disabled) {
   background: var(--accent-tint);
   border-color: color-mix(in srgb, var(--link) 40%, var(--border));
   color: var(--foreground);
 }
-.proposed-layout .suggestion-card .suggestion-icon {
+.fullscreen-chat.proposed-layout .suggestion-card .suggestion-label {
+  color: var(--foreground);
+}
+.fullscreen-chat.proposed-layout .suggestion-card .suggestion-icon {
   background: var(--accent-tint);
   color: var(--link);
 }
-.proposed-layout .suggestion-card .suggestion-icon svg { color: var(--link); }
+.fullscreen-chat.proposed-layout .suggestion-card .suggestion-icon svg { color: var(--link); }
+.fullscreen-chat.proposed-layout .suggestion-card .suggestion-arrow {
+  color: var(--muted-foreground);
+  opacity: 1;
+  visibility: visible;
+}
 /* Conversation measure and bubbles */
 .proposed-layout .messages-list {
   max-width: 660px;
@@ -2412,4 +2427,100 @@
   .proposed-layout .chat-input-area { padding: 0 16px 12px; }
   .proposed-layout .chat-messages-area { padding: 0 16px; }
   .proposed-layout .chat-topbar { padding: 0 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fullscreen-chat.proposed-layout .suggestion-card { transition: none; }
+}
+
+/* Final fidelity consolidation: exact approved workspace specs. */
+.fullscreen-chat.proposed-layout .chat-topbar {
+  height: 56px;
+  flex-basis: 56px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--background);
+}
+.fullscreen-chat.proposed-layout .sidebar-topbar-toggle {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted-foreground);
+  box-shadow: none;
+}
+.fullscreen-chat.proposed-layout .sidebar-topbar-toggle:hover {
+  background: var(--sidebar-hover);
+  color: var(--foreground);
+}
+.fullscreen-chat.proposed-layout .chat-empty-state {
+  width: 100%;
+  max-width: 500px;
+  padding: 28px 0;
+}
+.fullscreen-chat.proposed-layout .welcome-icon {
+  width: 50px;
+  height: 50px;
+  border-radius: 13px;
+  background: var(--accent-tint);
+  color: var(--link);
+}
+.fullscreen-chat.proposed-layout .chat-empty-state h1 {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -1.05px;
+  color: var(--foreground);
+}
+.fullscreen-chat.proposed-layout .sample-prompts {
+  width: min(415px, 100%);
+  max-width: 415px;
+}
+.fullscreen-chat.proposed-layout .suggestion-card {
+  min-height: 45px;
+  padding: 10px 12px;
+  gap: 11px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 13px;
+}
+.fullscreen-chat.proposed-layout .suggestion-card .suggestion-icon {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  background: var(--accent-tint);
+  color: var(--link);
+  opacity: 1;
+  visibility: visible;
+}
+.fullscreen-chat.proposed-layout .suggestion-card .suggestion-icon svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+  color: var(--link);
+}
+.fullscreen-chat.proposed-layout .chat-input-area {
+  width: 100%;
+  max-width: 690px;
+  margin-inline: auto;
+  padding: 0 24px 12px;
+}
+.fullscreen-chat.proposed-layout .chat-input-area .input-wrapper {
+  width: min(642px, 100%);
+  max-width: 642px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--composer);
+  box-shadow: var(--workspace-shadow);
+}
+.fullscreen-chat.proposed-layout .chat-input-area .composer-hint {
+  width: min(642px, 100%);
+  max-width: 642px;
 }
