@@ -12,6 +12,21 @@ import SettingsPage from './chat/SettingsPage';
 import DocumentsPage from './chat/DocumentsPage';
 import { appViewPath, chatPath } from '../utils/navigation';
 
+export const SIDEBAR_DEFAULT_WIDTH = 236;
+export const SIDEBAR_MIN_WIDTH = 218;
+export const SIDEBAR_MAX_WIDTH = 360;
+
+export function sidebarMaxWidth(viewportWidth = window.innerWidth) {
+  // Keep a usable workspace beside the sidebar on narrower desktops.
+  return Math.max(SIDEBAR_MIN_WIDTH, Math.min(SIDEBAR_MAX_WIDTH, viewportWidth - 480));
+}
+
+export function clampSidebarWidth(width, viewportWidth = window.innerWidth) {
+  const value = Number(width);
+  if (!Number.isFinite(value)) return SIDEBAR_DEFAULT_WIDTH;
+  return Math.round(Math.max(SIDEBAR_MIN_WIDTH, Math.min(sidebarMaxWidth(viewportWidth), value)));
+}
+
 function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail, avatarUrl, onReady, route, onNavigate }) {
   const chat = useDocChat(userId);
   const [sidebarOpen, setSidebarOpen] = useState(() => {
@@ -28,6 +43,54 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
       window.localStorage.setItem('docchat-sidebar-open', String(sidebarOpen));
     } catch { /* storage unavailable: state still works for the session */ }
   }, [sidebarOpen]);
+  const [sidebarWidth, setSidebarWidth] = useState(() => {
+    try {
+      const stored = window.localStorage.getItem('docchat-sidebar-width');
+      if (stored !== null) return clampSidebarWidth(stored);
+    } catch { /* storage unavailable: fall through to default */ }
+    return SIDEBAR_DEFAULT_WIDTH;
+  });
+  const [sidebarDragging, setSidebarDragging] = useState(false);
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('docchat-sidebar-width', String(sidebarWidth));
+    } catch { /* storage unavailable: state still works for the session */ }
+  }, [sidebarWidth]);
+  const onSidebarResizeStart = useCallback((event) => {
+    if (window.innerWidth <= 768) return;
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = sidebarWidth;
+    setSidebarDragging(true);
+    const move = (e) => {
+      setSidebarWidth(clampSidebarWidth(startWidth + e.clientX - startX));
+    };
+    const up = () => {
+      setSidebarDragging(false);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  }, [sidebarWidth]);
+  const onSidebarResizeKeyDown = useCallback((event) => {
+    const step = event.shiftKey ? 24 : 8;
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      setSidebarWidth((width) => clampSidebarWidth(width - step));
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      setSidebarWidth((width) => clampSidebarWidth(width + step));
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      setSidebarWidth(SIDEBAR_MIN_WIDTH);
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      setSidebarWidth(sidebarMaxWidth());
+    }
+  }, []);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   // Source viewer split: percentage of the main workspace, draggable
   // divider, clamped so neither panel becomes unusable.
@@ -294,9 +357,14 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
   ) : null;
 
   return (
-    <div className={`fullscreen-chat docsgpt-layout anything-layout proposed-layout${view === 'documents' ? ' documents-mode' : ''}`}>
+    <div className={`fullscreen-chat docsgpt-layout anything-layout proposed-layout${view === 'documents' ? ' documents-mode' : ''}${sidebarDragging ? ' sidebar-resizing' : ''}`}>
       <Sidebar
         open={sidebarOpen}
+        width={sidebarWidth}
+        maxWidth={sidebarMaxWidth()}
+        dragging={sidebarDragging}
+        onResizeStart={onSidebarResizeStart}
+        onResizeKeyDown={onSidebarResizeKeyDown}
         chats={chat.chats}
         currentChatId={chat.currentChatId}
         selectedTokens={chat.selectedTokens}
@@ -330,9 +398,14 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
             className="sidebar-toggle sidebar-topbar-toggle"
             aria-label={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
             aria-expanded={sidebarOpen}
+            title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
             onClick={() => setSidebarOpen(!sidebarOpen)}
           >
-            <svg data-icon="panel-left" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></svg>
+            {sidebarOpen ? (
+              <svg data-icon="panel-left-close" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M9 3v18" /><path d="m16 15-3-3 3-3" /></svg>
+            ) : (
+              <svg data-icon="panel-left-open" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M9 3v18" /><path d="m14 9 3 3-3 3" /></svg>
+            )}
           </button>
           {renamingHeader && currentChat ? (
             <form
