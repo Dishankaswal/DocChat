@@ -1,6 +1,7 @@
 import { Suspense, lazy, useRef, useState, useEffect } from 'react';
 import supabase from './supabaseClient';
 import Auth from './components/Auth';
+import SignInPage from './components/SignInPage';
 import LandingPage from './components/LandingPage';
 import PasswordRecovery from './components/PasswordRecovery';
 import OceanSplash from './components/OceanSplash';
@@ -135,6 +136,12 @@ function App() {
           onSignIn={() => openAuth('login')}
           onGetStarted={() => openAuth('signup')}
           onDemo={openDemo}
+        />
+      ) : !session && (route.authMode || 'login') === 'login' ? (
+        <SignInPage
+          onBackHome={backHome}
+          onDemo={openDemo}
+          onModeChange={(mode) => navigate(AUTH_PATHS[mode])}
         />
       ) : !session ? (
         <div className="auth-container">

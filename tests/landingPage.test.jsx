@@ -350,7 +350,11 @@ describe('landing page phase 7', () => {
     expect(landingCss).toContain('5 3, pointer');
     expect(landingCss).toContain('.lp-ripple { position: fixed; z-index: 9999; width: 30px; height: 30px;');
     expect(landingCss).toContain('animation: lp-ripple 200ms ease-out forwards');
-    expect(landingSource).toContain("ripple.className = 'lp-ripple'");
-    expect(landingSource).toContain('window.setTimeout(() => ripple.remove(), 240)');
+    // Ripple logic now lives in the shared hook used by landing and
+    // sign-in, with identical class, timing and cleanup.
+    const hookSource = readFileSync('src/hooks/useCursorRipple.js', 'utf8');
+    expect(landingSource).toContain('useCursorRipple(rootRef)');
+    expect(hookSource).toContain("className = 'lp-ripple'");
+    expect(hookSource).toContain('window.setTimeout(() => ripple.remove(), 240)');
   });
 });

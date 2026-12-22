@@ -87,9 +87,9 @@ describe('validateAuthForm', () => {
 });
 
 describe('auth screen', () => {
-  it('sign in shows Welcome Back with only email and password', () => {
+  it('sign in shows Welcome back with only email and password', () => {
     render(<Auth />);
-    expect(screen.getByText('Welcome Back')).toBeTruthy();
+    expect(screen.getByText('Welcome back')).toBeTruthy();
     expect(screen.getByLabelText('Email Address')).toBeTruthy();
     expect(screen.getByLabelText('Password')).toBeTruthy();
     expect(screen.queryByLabelText('First Name')).toBeNull();
@@ -138,7 +138,7 @@ describe('auth screen', () => {
     render(<Auth />);
     fireEvent.change(screen.getByLabelText('Email Address'), { target: { value: 'jane@example.com' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'password123' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     await waitFor(() => expect(signInWithPassword).toHaveBeenCalledOnce());
     expect(signInWithPassword).toHaveBeenCalledWith({
       email: 'jane@example.com',
