@@ -23,7 +23,9 @@
 .lp *, .lp *::before, .lp *::after { box-sizing: border-box; }
 .lp h1, .lp h2, .lp h3, .lp p, .lp ul, .lp ol { margin: 0; }
 .lp a { color: inherit; text-decoration: none; }
-.lp button { font: inherit; color: inherit; background: none; border: 0; }
+/* :where keeps this reset at element specificity so button variant
+   classes (.lp-btn-primary etc.) always win the cascade. */
+:where(.lp) button { font: inherit; color: inherit; background: none; border: 0; }
 .lp :focus-visible { outline: 3px solid var(--focus-indicator); outline-offset: 2px; border-radius: 6px; }
 .lp-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .lp-skip { position: absolute; left: 16px; top: -60px; z-index: 60; background: var(--lp-card); color: var(--lp-text); border: 1px solid var(--lp-border); border-radius: 8px; padding: 10px 14px; transition: top 160ms ease; }
@@ -45,12 +47,12 @@
 .lp-menu-button { display: none; }
 .lp-mobile-menu { display: none; }
 .lp-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 18px; border-radius: 8px; font-size: 15px; font-weight: 550; cursor: pointer; border: 1px solid transparent; transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease; white-space: nowrap; }
-.lp-btn-primary { background: var(--lp-accent); color: #FFFFFF; }
-.lp-btn-primary:hover { background: var(--lp-accent-hover); }
-.lp-btn-secondary { background: var(--lp-card); color: var(--lp-text); border-color: var(--lp-border); }
-.lp-btn-secondary:hover { background: var(--lp-section); }
-.lp-btn-ghost { color: var(--lp-text); }
-.lp-btn-ghost:hover { background: var(--lp-section); }
+.lp .lp-btn-primary { background: var(--lp-accent); color: #FFFFFF; }
+.lp .lp-btn-primary:hover { background: var(--lp-accent-hover); }
+.lp .lp-btn-secondary { background: var(--lp-card); color: var(--lp-text); border-color: var(--lp-border); }
+.lp .lp-btn-secondary:hover { background: var(--lp-section); }
+.lp .lp-btn-ghost { color: var(--lp-text); }
+.lp .lp-btn-ghost:hover { background: var(--lp-section); }
 .lp-btn-large { min-height: 48px; padding: 0 24px; font-size: 16px; border-radius: 10px; }
 .lp-text-button { color: var(--lp-accent-text); font-weight: 550; cursor: pointer; padding: 4px 2px; }
 .lp-text-button:hover { text-decoration: underline; }
