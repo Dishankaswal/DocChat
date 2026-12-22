@@ -48,7 +48,7 @@ describe('app routing', () => {
 
     window.history.back();
     await waitFor(() => expect(window.location.pathname).toBe('/'));
-    expect((await screen.findAllByText(/Chat with your documents/)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/Your documents./)).length).toBeGreaterThan(0);
 
     window.history.forward();
     await waitFor(() => expect(window.location.pathname).toBe('/signin'));

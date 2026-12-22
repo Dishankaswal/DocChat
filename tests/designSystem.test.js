@@ -28,8 +28,8 @@ describe('design system', () => {
     expect(main.indexOf('design-system.css')).toBeLessThan(
       main.indexOf('index.css')
     );
-    expect(landingCss).toContain('--violet:var(--ds-violet)');
-    expect(landingCss).toContain('--line:var(--ds-line)');
+    expect(landingCss).toContain('--lp-bg: var(--landing-background)');
+    expect(landingCss).toContain('--lp-border: var(--landing-border)');
   });
 
   it('keeps one focus treatment and horizontal-overflow safeguards', () => {

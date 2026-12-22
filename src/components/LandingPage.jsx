@@ -1,58 +1,358 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import './LandingPage.css';
+import { THEME_CHANGE_EVENT, resolvedTheme, setThemePreference } from '../utils/theme';
+
+// Lucide outline icons (ISC), inlined like the rest of the app.
+const ip = {
+  viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75,
+  strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
+};
+const I = {
+  logo: (<svg {...ip} data-icon="file-text"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /><path d="M9 13h6M9 17h4" /></svg>),
+  sun: (<svg {...ip} data-icon="sun"><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>),
+  moon: (<svg {...ip} data-icon="moon"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>),
+  menu: (<svg {...ip} data-icon="menu"><path d="M4 6h16M4 12h16M4 18h16" /></svg>),
+  x: (<svg {...ip} data-icon="x"><path d="M6 6l12 12M18 6 6 18" /></svg>),
+  pen: (<svg {...ip} data-icon="square-pen"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.4 2.6a2.1 2.1 0 1 1 3 3L12 15l-4 1 1-4Z" /></svg>),
+  search: (<svg {...ip} data-icon="search"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>),
+  folder: (<svg {...ip} data-icon="folder-open"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.2 10H20a2 2 0 0 1 1.9 2.5l-1.5 6a2 2 0 0 1-2 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.7.9l.8 1.2a2 2 0 0 0 1.7.9H20a2 2 0 0 1 2 2v2" /></svg>),
+  settings: (<svg {...ip} data-icon="settings"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.9.3 1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.4 1z" /></svg>),
+  help: (<svg {...ip} data-icon="circle-help"><circle cx="12" cy="12" r="10" /><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></svg>),
+  fileSearch: (<svg {...ip} data-icon="file-search"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /><circle cx="11.5" cy="14.5" r="2.5" /><path d="m13.3 16.3 1.7 1.7" /></svg>),
+  book: (<svg {...ip} data-icon="book-open"><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2Z" /><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7Z" /></svg>),
+  files: (<svg {...ip} data-icon="files"><path d="M20 7h-9a2 2 0 0 1-2-2V2" /><path d="M9 2h6l5 5v13a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Z" /><path d="M3 15H5a2 2 0 0 0 2-2" /></svg>),
+  listChecks: (<svg {...ip} data-icon="list-checks"><path d="m3 6 2 2 4-4M3 12l2 2 4-4M3 18l2 2 4-4" /><path d="M13 6h8M13 12h8M13 18h8" /></svg>),
+  message: (<svg {...ip} data-icon="message-square"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z" /></svg>),
+  panelRight: (<svg {...ip} data-icon="panel-right"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M15 3v18" /></svg>),
+  upload: (<svg {...ip} data-icon="cloud-upload"><path d="M12 16v-6M9.5 12.5 12 10l2.5 2.5" /><path d="M7 18a4.5 4.5 0 0 1-.4-9A6 6 0 0 1 18.3 11 3.8 3.8 0 0 1 17.5 18Z" /></svg>),
+  shield: (<svg {...ip} data-icon="shield-check"><path d="M20 13c0 5-3.5 7.5-7.7 9a1 1 0 0 1-.6 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z" /><path d="m9 12 2 2 4-4" /></svg>),
+  chevron: (<svg {...ip} data-icon="chevron-down"><path d="m6 9 6 6 6-6" /></svg>),
+  copy: (<svg {...ip} data-icon="copy"><rect width="14" height="14" x="8" y="8" rx="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></svg>),
+  check: (<svg {...ip} data-icon="check"><path d="M20 6 9 17l-5-5" /></svg>),
+  plus: (<svg {...ip} data-icon="plus"><path d="M12 5v14M5 12h14" /></svg>),
+  arrowUp: (<svg {...ip} data-icon="arrow-up"><path d="M12 19V5M5 12l7-7 7 7" /></svg>),
+};
 
 const FEATURES = [
-  ['📌', 'Answers you can check', 'Every answer points back to the page and section it came from, so you can verify it in seconds.'],
-  ['🔎', 'Search by meaning', 'Ask in your own words. Semantic search finds the relevant passages, even when wording differs.'],
-  ['🗂️', 'Many documents, one chat', 'Select several files and ask across all of them, including leases, papers, reports and notes together.'],
-  ['🔐', 'Private by design', 'Your files live in a private bucket only your account can open, protected by row-level security.'],
-  ['⚡', 'No sign-in demo', 'Try a guided sample document first. See cited answers working before you create an account.'],
-  ['✨', 'Made for everyday use', 'Keyboard shortcuts, saved chats and citations that stay with your history.'],
+  ['fileSearch', 'Intelligent retrieval', 'Retrieve relevant document sections using semantic search.'],
+  ['book', 'Verifiable answers', 'Follow inline citations to supporting document content.'],
+  ['files', 'Document management', 'Upload, search, manage and index your files.'],
+  ['listChecks', 'Controlled context', 'Choose exactly which documents the AI should use.'],
+  ['message', 'Natural conversations', 'Explore your documents through follow-up questions.'],
+  ['panelRight', 'Integrated source viewer', 'Inspect supporting content alongside your conversation.'],
 ];
 
-const USE_CASES = [
-  ['🎓', 'Students', 'Turn lecture notes and research papers into clear answers with sources for revision.'],
-  ['🏠', 'Leases & contracts', 'Find dates, notice periods, amounts and obligations without reading every clause.'],
-  ['💼', 'Work documents', 'Summarise reports and policies, then jump straight to the passage behind each point.'],
-  ['🧾', 'Personal paperwork', 'Keep track of deadlines and details across the documents that matter to you.'],
-  ['⚖️', 'Lawyers', 'Search case files and agreements faster, then check every answer against the cited clause.'],
-  ['📊', 'Consultants', 'Read client reports and proposals quickly, pulling out key findings with their sources.'],
+const STEPS = [
+  ['01', 'upload', 'Upload your documents', 'Add PDFs, images or supported text files.'],
+  ['02', 'listChecks', 'Choose your context', 'Select the documents for your conversation.'],
+  ['03', 'message', 'Ask questions', 'Get answers using relevant retrieved content.'],
+  ['04', 'book', 'Verify the answer', 'Open citations to inspect the supporting sources.'],
 ];
 
+// Fictional sample tenancy agreement. Answers and excerpts match.
+const DEMO = [
+  {
+    id: 'lease-end',
+    question: 'When does my lease end?',
+    answer: 'Your lease ends on 31 January 2028, according to Section 3 of your tenancy agreement.',
+    sourceTitle: 'Sample Tenancy Agreement.pdf',
+    sourceMeta: 'Section 3 · Term',
+    excerpt: 'The term of this agreement begins on 1 February 2026 and ends on 31 January 2028, unless it is ended earlier under Section 8.',
+  },
+  {
+    id: 'rent',
+    question: 'How much is the monthly rent?',
+    answer: 'The monthly rent is $2,400, payable on the first day of each month.',
+    sourceTitle: 'Sample Tenancy Agreement.pdf',
+    sourceMeta: 'Section 4 · Rent',
+    excerpt: 'Rent is $2,400 per month, payable in advance on the first day of each calendar month by bank transfer.',
+  },
+  {
+    id: 'notice',
+    question: 'What is the notice period?',
+    answer: "Either party must give 30 days' written notice to end the agreement early.",
+    sourceTitle: 'Sample Tenancy Agreement.pdf',
+    sourceMeta: 'Section 8 · Ending the agreement',
+    excerpt: "Either party may end this agreement early by giving the other party at least 30 days' written notice.",
+  },
+];
+
+const DATA_CARDS = [
+  ['listChecks', 'You choose the context', 'Select the documents used for each conversation.'],
+  ['folder', 'Manage your files', 'View and remove uploaded documents.'],
+  ['shield', 'Account and privacy controls', 'Manage your account and available data controls.'],
+];
+
+// Answers reuse the verified Help Centre facts.
 const FAQS = [
-  ['What files can I upload?', 'PDFs, images and text-based files such as TXT, Markdown and CSV, up to 4 MB each on the free tier.'],
-  ['How do citations work?', 'DocChat splits documents into sections, searches them by meaning, and shows the page and section behind each answer.'],
-  ['Can I try it without an account?', 'Yes. The guided demo uses a sample lease and needs no sign-in.'],
-  ['Is it safe for sensitive documents?', 'Your account is private, but answers use a free AI service. Please do not upload highly sensitive or confidential documents.'],
-  ['Can I delete my data?', 'Yes. Delete individual documents at any time, or delete your whole account from the sidebar.'],
+  ['What is DocChat?', 'DocChat is a document intelligence workspace. Upload your documents, select the ones a conversation should use, ask questions in natural language, and check every answer against its cited sources.'],
+  ['Which file formats are supported?', 'PDF, PNG, JPG, JPEG, WebP and GIF files up to 4 MB each, plus TXT, Markdown and CSV files up to 1 MB each. Word documents are not supported, so export them to PDF first.'],
+  ['How does DocChat generate answers?', 'DocChat uses retrieval-augmented generation. It searches your selected documents for the most relevant sections, then gives those sections to the language model as context so the answer is grounded in your files. Relevant document text is sent to Google Gemini to answer questions, so please do not upload sensitive documents.'],
+  ['Can I chat with multiple documents?', 'Yes. Use the Documents selector in the composer to choose several files for one conversation. Selected documents appear as removable chips, and the selection is kept with the conversation.'],
+  ['What does document indexing mean?', 'Indexing splits a document into sections and stores vector embeddings for them, which lets DocChat find relevant passages by meaning rather than exact words. Indexing is optional: a document that is not indexed is still searchable through local text search.'],
+  ['How do citations work?', 'Numbers in an answer refer to the sections DocChat retrieved. Expand the Sources section to see them, and select a citation to open the source viewer with the cited excerpt. Citations help you verify an answer; they do not guarantee it is correct.'],
+  ['Can I delete my documents and account?', 'Yes. Delete individual documents at any time in My Documents, or delete your whole account in Settings under Data & privacy. Account deletion asks you to type DELETE and re-enter your password, and it cannot be undone.'],
+  ['Can I try DocChat without signing in?', 'Yes. The guided demo uses a fictional sample tenancy agreement and needs no account and no uploads.'],
 ];
+
+function Logo({ size = 28 }) {
+  return (
+    <span className="lp-logo" style={{ width: size, height: size }} aria-hidden="true">{I.logo}</span>
+  );
+}
+
+function SectionHead({ label, title, description }) {
+  return (
+    <div className="lp-section-head">
+      <p className="lp-label">{label}</p>
+      <h2>{title}</h2>
+      <p className="lp-section-desc">{description}</p>
+    </div>
+  );
+}
+
+function WorkspacePreview() {
+  return (
+    <div className="lp-preview" role="img" aria-label="Preview of the DocChat workspace answering a question about a sample tenancy agreement, with the cited source open beside the conversation">
+      <aside className="lp-preview-sidebar" aria-hidden="true">
+        <div className="lp-preview-brand"><Logo size={22} /><strong>DocChat</strong></div>
+        <span className="lp-preview-nav is-strong">{I.pen} New Chat</span>
+        <span className="lp-preview-nav">{I.search} Search Chats</span>
+        <span className="lp-preview-nav">{I.folder} My Documents</span>
+        <span className="lp-preview-history-label">Today</span>
+        <span className="lp-preview-history is-active">Lease end date</span>
+        <span className="lp-preview-history">Rent and notice period</span>
+        <span className="lp-preview-history">Bond conditions</span>
+        <span className="lp-preview-spacer" />
+        <span className="lp-preview-nav">{I.settings} Settings</span>
+        <span className="lp-preview-nav">{I.help} Help</span>
+        <span className="lp-preview-account">
+          <span className="lp-preview-avatar">S</span>
+          <span className="lp-preview-account-text"><strong>Sample user</strong><small>Personal account</small></span>
+        </span>
+      </aside>
+      <div className="lp-preview-main" aria-hidden="true">
+        <div className="lp-preview-user">When does my lease end?</div>
+        <p className="lp-preview-analysed">{I.fileSearch} Analysed 1 document</p>
+        <p className="lp-preview-answer">
+          Your lease ends on <strong>31 January 2028</strong>, according to Section 3 of your
+          tenancy agreement. <span className="lp-citation">[1]</span>
+        </p>
+        <div className="lp-preview-sources">
+          <span className="lp-preview-sources-head">Sources (1) {I.chevron}</span>
+          <span className="lp-preview-source-chip">{I.logo} Sample Tenancy Agreement.pdf · Section 3</span>
+        </div>
+        <span className="lp-preview-spacer" />
+        <div className="lp-preview-selected">
+          <span className="lp-preview-doc-chip">{I.logo} Sample Tenancy Agreement.pdf {I.x}</span>
+        </div>
+        <div className="lp-preview-composer">
+          <span className="lp-preview-composer-plus">{I.plus}</span>
+          <span className="lp-preview-composer-placeholder">How can DocChat help you?</span>
+          <span className="lp-preview-documents">Documents 1/1</span>
+          <span className="lp-preview-send">{I.arrowUp}</span>
+        </div>
+      </div>
+      <aside className="lp-preview-source" aria-hidden="true">
+        <div className="lp-preview-source-head">
+          <strong>Sample Tenancy Agreement.pdf</strong>
+          <span>{I.x}</span>
+        </div>
+        <p className="lp-preview-source-meta">Section 3 · Term</p>
+        <div className="lp-preview-source-page">
+          <p><strong>3. Term</strong></p>
+          <p>
+            The term of this agreement begins on 1 February 2026 and{' '}
+            <mark>ends on 31 January 2028</mark>, unless it is ended earlier under Section 8.
+          </p>
+          <p className="lp-preview-source-faint">Sample document shown for illustration.</p>
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+function InteractiveDemo() {
+  const [selectedId, setSelectedId] = useState(DEMO[0].id);
+  const [sourcesOpen, setSourcesOpen] = useState(true);
+  const [sourceOpen, setSourceOpen] = useState(true);
+  const [copied, setCopied] = useState(false);
+  const item = DEMO.find((entry) => entry.id === selectedId) || DEMO[0];
+
+  const choose = (id) => {
+    setSelectedId(id);
+    setSourcesOpen(true);
+    setSourceOpen(true);
+    setCopied(false);
+  };
+
+  const copyAnswer = async () => {
+    try {
+      await navigator.clipboard.writeText(`${item.answer} [1]`);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+
+  return (
+    <div className="lp-demo">
+      <div className="lp-demo-questions" role="group" aria-label="Example questions">
+        {DEMO.map((entry) => (
+          <button
+            key={entry.id}
+            type="button"
+            className={`lp-demo-question${entry.id === selectedId ? ' is-selected' : ''}`}
+            aria-pressed={entry.id === selectedId}
+            onClick={() => choose(entry.id)}
+          >
+            {entry.question}
+          </button>
+        ))}
+        <p className="lp-demo-note">Guided sample demo with predefined answers from a fictional tenancy agreement. No live AI request is made.</p>
+      </div>
+      <div className="lp-demo-panel">
+        <div className="lp-demo-chat">
+          <div className="lp-preview-user">{item.question}</div>
+          <p className="lp-demo-answer">
+            {item.answer}{' '}
+            <button
+              type="button"
+              className="lp-citation lp-citation-button"
+              aria-label="Open citation 1 source preview"
+              onClick={() => { setSourcesOpen(true); setSourceOpen(true); }}
+            >
+              [1]
+            </button>
+          </p>
+          <div className="lp-demo-actions">
+            <button type="button" className="lp-demo-copy" onClick={copyAnswer}>
+              {copied ? I.check : I.copy} {copied ? 'Copied' : 'Copy answer'}
+            </button>
+            <span role="status" aria-live="polite" className="lp-visually-hidden">
+              {copied ? 'Answer copied' : ''}
+            </span>
+          </div>
+          <div className="lp-preview-sources">
+            <button
+              type="button"
+              className="lp-preview-sources-head lp-sources-toggle"
+              aria-expanded={sourcesOpen}
+              onClick={() => setSourcesOpen((open) => !open)}
+            >
+              Sources (1) <span className={sourcesOpen ? 'lp-chevron-open' : ''}>{I.chevron}</span>
+            </button>
+            {sourcesOpen && (
+              <button
+                type="button"
+                className="lp-preview-source-chip lp-source-chip-button"
+                onClick={() => setSourceOpen(true)}
+              >
+                {I.logo} {item.sourceTitle} · {item.sourceMeta}
+              </button>
+            )}
+          </div>
+        </div>
+        {sourceOpen && (
+          <aside className="lp-demo-source" aria-label="Sample source preview">
+            <div className="lp-preview-source-head">
+              <strong>{item.sourceTitle}</strong>
+              <button
+                type="button"
+                className="lp-icon-button"
+                aria-label="Close source preview"
+                onClick={() => setSourceOpen(false)}
+              >
+                {I.x}
+              </button>
+            </div>
+            <p className="lp-preview-source-meta">{item.sourceMeta}</p>
+            <div className="lp-preview-source-page">
+              <p>{item.excerpt}</p>
+            </div>
+          </aside>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Faq() {
+  const [openIndex, setOpenIndex] = useState(0);
+  return (
+    <div className="lp-faq">
+      {FAQS.map(([question, answer], index) => {
+        const open = openIndex === index;
+        return (
+          <div className="lp-faq-item" key={question}>
+            <h3>
+              <button
+                type="button"
+                className="lp-faq-button"
+                aria-expanded={open}
+                aria-controls={`lp-faq-panel-${index}`}
+                id={`lp-faq-button-${index}`}
+                onClick={() => setOpenIndex(open ? -1 : index)}
+              >
+                <span>{question}</span>
+                <span className={open ? 'lp-chevron-open' : ''} aria-hidden="true">{I.chevron}</span>
+              </button>
+            </h3>
+            <div
+              className="lp-faq-panel"
+              id={`lp-faq-panel-${index}`}
+              role="region"
+              aria-labelledby={`lp-faq-button-${index}`}
+              hidden={!open}
+            >
+              <p>{answer}</p>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 function LandingPage({ onSignIn, onGetStarted, onDemo }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [theme, setTheme] = useState(() => resolvedTheme());
   const rootRef = useRef(null);
 
   useEffect(() => {
+    const onThemeChange = () => setTheme(resolvedTheme());
+    window.addEventListener(THEME_CHANGE_EVENT, onThemeChange);
+    return () => window.removeEventListener(THEME_CHANGE_EVENT, onThemeChange);
+  }, []);
+
+  // Blue click ripple, scoped to the landing page and fine pointers.
+  useEffect(() => {
     const root = rootRef.current;
     if (!root) return undefined;
+    const fine = window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const revealItems = root.querySelectorAll('[data-reveal]');
-    if (reduced || !('IntersectionObserver' in window)) {
-      revealItems.forEach((item) => item.classList.add('is-visible'));
-      return undefined;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('is-visible');
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.12, rootMargin: '0px 0px -8% 0px' },
-    );
-    revealItems.forEach((item) => observer.observe(item));
-    return () => observer.disconnect();
+    if (!fine || reduced) return undefined;
+    const onPointerDown = (event) => {
+      if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return;
+      const ripple = document.createElement('span');
+      ripple.className = 'lp-ripple';
+      ripple.style.left = `${event.clientX}px`;
+      ripple.style.top = `${event.clientY}px`;
+      ripple.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(ripple);
+      window.setTimeout(() => ripple.remove(), 240);
+    };
+    root.addEventListener('pointerdown', onPointerDown);
+    return () => root.removeEventListener('pointerdown', onPointerDown);
   }, []);
+
+  const toggleTheme = () => {
+    // Same shared preference as the app: explicit light/dark choice,
+    // persisted, and System remains available in Settings.
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setThemePreference(next);
+    setTheme(next);
+  };
 
   const handleAnchorClick = (event) => {
     const link = event.target.closest?.('a[href^="#"]');
@@ -61,185 +361,240 @@ function LandingPage({ onSignIn, onGetStarted, onDemo }) {
     const target = id && document.getElementById(id);
     if (!target) return;
     event.preventDefault();
+    setMenuOpen(false);
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });
     window.history.pushState(null, '', `#${id}`);
   };
 
+  const year = new Date().getFullYear();
+
   return (
-    <div className="landing" ref={rootRef} onClick={handleAnchorClick}>
-      <a className="landing-skip" href="#landing-main">Skip to content</a>
-      <header className="landing-nav">
-        <a className="landing-brand" href="#top" aria-label="DocChat home">
-          <span aria-hidden="true">📄</span> DocChat
-        </a>
-        <nav className="landing-links" aria-label="Landing page">
-          <a href="#features">Features</a>
-          <a href="#how">How it works</a>
-          <a href="#demo">Demo</a>
-          <a href="#privacy">Privacy</a>
-          <a href="#faq">FAQ</a>
-        </nav>
-        <div className="landing-nav-actions">
-          <button type="button" className="landing-btn landing-btn-ghost" onClick={onSignIn}>Sign in</button>
-          <button type="button" className="landing-btn landing-btn-light" onClick={onGetStarted}>Get started</button>
+    <div className="lp" ref={rootRef} onClick={handleAnchorClick}>
+      <a className="lp-skip" href="#landing-main">Skip to content</a>
+      <header className="lp-nav">
+        <div className="lp-nav-inner">
+          <a className="lp-brand" href="#top" aria-label="DocChat home">
+            <Logo /> <span>DocChat</span>
+          </a>
+          <nav className="lp-nav-links" aria-label="Landing page">
+            <a href="#features">Features</a>
+            <a href="#how-it-works">How it works</a>
+            <a href="#demo">Demo</a>
+            <a href="#faq">FAQ</a>
+          </nav>
+          <div className="lp-nav-actions">
+            <button
+              type="button"
+              className="lp-icon-button lp-theme-toggle"
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-pressed={theme === 'dark'}
+              onClick={toggleTheme}
+            >
+              {theme === 'dark' ? I.sun : I.moon}
+            </button>
+            <button type="button" className="lp-btn lp-btn-ghost lp-nav-signin" onClick={onSignIn}>Sign in</button>
+            <button type="button" className="lp-btn lp-btn-primary lp-nav-cta" onClick={onGetStarted}>Get started</button>
+            <button
+              type="button"
+              className="lp-icon-button lp-menu-button"
+              aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={menuOpen}
+              aria-controls="lp-mobile-menu"
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              {menuOpen ? I.x : I.menu}
+            </button>
+          </div>
         </div>
+        {menuOpen && (
+          <nav className="lp-mobile-menu" id="lp-mobile-menu" aria-label="Mobile">
+            <a href="#features">Features</a>
+            <a href="#how-it-works">How it works</a>
+            <a href="#demo">Demo</a>
+            <a href="#faq">FAQ</a>
+            <button type="button" className="lp-mobile-signin" onClick={onSignIn}>Sign in</button>
+          </nav>
+        )}
       </header>
 
       <main id="landing-main">
-        <section className="landing-hero" id="top">
-          <div className="landing-hero-copy">
-            <p className="landing-eyebrow"><i aria-hidden="true" /> AI document assistant with cited answers</p>
-            <h1>Chat with your documents.<br /><span>Get answers with sources.</span></h1>
-            <p className="landing-lede">
-              Upload a document, ask in plain English, and see exactly which
-              page and section every answer came from. No more scrolling
-              through long files hunting for one detail.
+        <section className="lp-hero" id="top">
+          <div className="lp-container lp-hero-inner">
+            <p className="lp-hero-label">Your document intelligence workspace</p>
+            <h1>
+              <span>Your documents.</span>
+              <span>Your answers.</span>
+              <span className="lp-hero-accent">Backed by sources.</span>
+            </h1>
+            <p className="lp-hero-desc">
+              Upload your documents, ask questions in natural language, and get answers you can actually verify.
             </p>
-            <div className="landing-cta landing-cta-left">
-              <button type="button" className="landing-btn landing-btn-violet landing-btn-large" onClick={onGetStarted}>
+            <div className="lp-cta-row">
+              <button type="button" className="lp-btn lp-btn-primary lp-btn-large" onClick={onGetStarted}>
                 Get started free
               </button>
-              <button type="button" className="landing-btn landing-btn-outline-dark landing-btn-large" onClick={onDemo}>
-                Try the guided demo
+              <button type="button" className="lp-btn lp-btn-secondary lp-btn-large" onClick={onDemo}>
+                Try the demo
               </button>
             </div>
-            <p className="landing-hero-note">No sign-in needed for the demo · Free to use · Delete your data anytime</p>
+            <p className="lp-hero-note">No account required for the demo.</p>
+            <WorkspacePreview />
+            <ul className="lp-capabilities" aria-label="Capabilities">
+              <li>{I.files}<span>Multiple file formats</span></li>
+              <li>{I.book}<span>Source-grounded answers</span></li>
+              <li>{I.panelRight}<span>Integrated source viewer</span></li>
+            </ul>
           </div>
+        </section>
 
-          <div className="landing-mock" aria-label="Example cited answer">
-            <div className="landing-mock-bar" aria-hidden="true">
-              <i /><i /><i /><span>docchat · Sample Lease.pdf</span><em>indexed ✓</em>
+        <section className="lp-section" id="features">
+          <div className="lp-container">
+            <SectionHead
+              label="FEATURES"
+              title="Built for clarity. Designed for trust."
+              description="Everything you need to turn documents into useful answers."
+            />
+            <div className="lp-feature-grid">
+              {FEATURES.map(([icon, title, text]) => (
+                <article className="lp-card" key={title}>
+                  <span className="lp-card-icon" aria-hidden="true">{I[icon]}</span>
+                  <div className="lp-card-text">
+                    <h3>{title}</h3>
+                    <p>{text}</p>
+                  </div>
+                </article>
+              ))}
             </div>
-            <div className="landing-mock-body">
-              <p className="landing-mock-prompt"><span aria-hidden="true">›</span> When does my lease end, and how much notice do I need to leave early?</p>
-              <div className="landing-answer">
-                <p>Your lease ends on <strong>31 January 2028</strong>. To end it early, either side must give <strong>28 days’ written notice</strong>. <sup>[1]</sup></p>
-                <div className="landing-citation">
-                  <strong>[1] Sample Lease, page 2, section 3</strong>
-                  <span>“Either party may end this lease early by giving 28 days’ written notice…”</span>
-                  <em>Relevance 94% · Open source passage</em>
-                </div>
-              </div>
-              <div className="landing-typing" aria-hidden="true"><i /><i /><i /></div>
+          </div>
+        </section>
+
+        <section className="lp-section lp-section-alt" id="how-it-works">
+          <div className="lp-container">
+            <SectionHead
+              label="HOW IT WORKS"
+              title="From documents to answers."
+              description="Four simple steps. No complicated setup."
+            />
+            <ol className="lp-steps">
+              {STEPS.map(([number, icon, title, text]) => (
+                <li className="lp-step" key={number}>
+                  <span className="lp-step-number" aria-hidden="true">{number}</span>
+                  <span className="lp-card-icon" aria-hidden="true">{I[icon]}</span>
+                  <div className="lp-card-text">
+                    <h3>{title}</h3>
+                    <p>{text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <section className="lp-section" id="demo">
+          <div className="lp-container">
+            <SectionHead
+              label="INTERACTIVE DEMO"
+              title="Experience DocChat yourself."
+              description="Explore a sample document. No uploads or account needed."
+            />
+            <InteractiveDemo />
+            <p className="lp-demo-full">
+              Want the full guided demo?{' '}
+              <button type="button" className="lp-text-button" onClick={onDemo}>Open the demo</button>
+            </p>
+          </div>
+        </section>
+
+        <section className="lp-section lp-section-alt" id="your-data">
+          <div className="lp-container">
+            <SectionHead
+              label="YOUR DATA"
+              title="Your documents. Your control."
+              description="Understand what DocChat uses and manage your own workspace."
+            />
+            <div className="lp-data-grid">
+              {DATA_CARDS.map(([icon, title, text]) => (
+                <article className="lp-data-card" key={title}>
+                  <span className="lp-card-icon" aria-hidden="true">{I[icon]}</span>
+                  <div className="lp-card-text">
+                    <h3>{title}</h3>
+                    <p>{text}</p>
+                  </div>
+                </article>
+              ))}
             </div>
+            <p className="lp-data-note">
+              Your documents and chats are stored privately for your account. Relevant document
+              text is sent to Google Gemini to answer questions, so please do not upload
+              sensitive documents. You can delete a document, or your whole account, at any time.
+            </p>
           </div>
         </section>
 
-        <section data-reveal className="landing-proof" aria-label="Highlights">
-          <p>Built for people who read documents for a living, and everyone who would rather not.</p>
-          <div className="landing-proof-grid">
-            <article><strong>Page citations</strong><span>Every answer links to its source passage.</span></article>
-            <article><strong>Semantic search</strong><span>Finds meaning, not just exact keywords.</span></article>
-            <article><strong>Private storage</strong><span>Only your account can open your files.</span></article>
-            <article><strong>Guided demo</strong><span>Try it first, with no account needed.</span></article>
+        <section className="lp-section" id="faq">
+          <div className="lp-container lp-container-narrow">
+            <SectionHead
+              label="FAQ"
+              title="Frequently asked questions."
+              description="Everything you need to get started with DocChat."
+            />
+            <Faq />
           </div>
         </section>
 
-        <section data-reveal className="landing-section" id="how">
-          <p className="landing-kicker">How it works</p>
-          <h2>From document to answer in four steps</h2>
-          <ol className="landing-steps">
-            <li><b>1</b><strong>Upload</strong><span>Add a PDF, image or text file.</span></li>
-            <li><b>2</b><strong>We index it</strong><span>Sections are prepared for semantic search.</span></li>
-            <li><b>3</b><strong>Ask anything</strong><span>Use plain English, just like a conversation.</span></li>
-            <li><b>4</b><strong>Verify the source</strong><span>Open the cited page and section.</span></li>
-          </ol>
-        </section>
-
-        <section data-reveal className="landing-section landing-section-alt" id="features">
-          <p className="landing-kicker">Features</p>
-          <h2>Built to make documents easier to trust</h2>
-          <div className="landing-grid">
-            {FEATURES.map(([icon, title, text], index) => (
-              <article data-reveal className="landing-card" key={title} style={{ '--reveal-delay': `${index * 70}ms` }}>
-                <span aria-hidden="true">{icon}</span><h3>{title}</h3><p>{text}</p>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        <section data-reveal className="landing-section landing-demo" id="demo">
-          <div>
-            <p className="landing-kicker">Guided demo</p>
-            <h2>See it work on a sample lease</h2>
-            <p>Ask about rent, dates, pets or ending the lease. The demo answers from the sample document and shows its sources. No account is required.</p>
-            <button type="button" className="landing-btn landing-btn-primary landing-btn-large" onClick={onDemo}>Open the demo</button>
-          </div>
-          <div className="landing-demo-card" aria-hidden="true">
-            <span>🏠 Sample Lease</span>
-            <p>“How much is the rent each week?”</p>
-            <strong>$650 per week [1]</strong>
-            <small>Page 1 · Term and rent · Relevance 97%</small>
-          </div>
-        </section>
-
-        <section data-reveal className="landing-section landing-section-alt">
-          <p className="landing-kicker">Use cases</p>
-          <h2>Useful wherever documents pile up</h2>
-          <div className="landing-grid landing-grid-six">
-            {USE_CASES.map(([icon, title, text], index) => (
-              <article data-reveal className="landing-card" key={title} style={{ '--reveal-delay': `${index * 70}ms` }}>
-                <span aria-hidden="true">{icon}</span><h3>{title}</h3><p>{text}</p>
-              </article>
-            ))}
-          </div>
-        </section>
-
-        <section data-reveal className="landing-section landing-privacy" id="privacy">
-          <p className="landing-kicker">Privacy</p>
-          <h2>Privacy, in plain English</h2>
-          <ul>
-            <li>Your documents and chats are stored privately, and only your account can access them.</li>
-            <li>Relevant document text is sent to Google Gemini to answer questions. This uses a free service, so please don’t upload sensitive documents.</li>
-            <li>You can delete a document, or your whole account, at any time.</li>
-          </ul>
-          <div className="landing-security-grid">
-            <article><span aria-hidden="true">🔐</span><h3>Private by default</h3><p>Files sit in a private bucket, guarded by row-level security on every table.</p></article>
-            <article><span aria-hidden="true">🛡️</span><h3>Protected sign in</h3><p>Captcha checks, strong passwords and secure sessions keep accounts safe.</p></article>
-            <article><span aria-hidden="true">🧹</span><h3>You stay in control</h3><p>Delete a document and its stored original, or remove your whole account.</p></article>
-          </div>
-        </section>
-
-        <section data-reveal className="landing-section landing-section-alt" id="faq">
-          <p className="landing-kicker">FAQ</p>
-          <h2>Common questions</h2>
-          <div className="landing-faq">
-            {FAQS.map(([question, answer]) => (
-              <details key={question}><summary>{question}</summary><p>{answer}</p></details>
-            ))}
-          </div>
-        </section>
-
-        <section data-reveal className="landing-final">
-          <h2>Ready to ask your documents?</h2>
-          <p>Start with the demo, or create a free account and upload your first file.</p>
-          <div className="landing-cta">
-            <button type="button" className="landing-btn landing-btn-violet landing-btn-large" onClick={onGetStarted}>Get started free</button>
-            <button type="button" className="landing-btn landing-btn-outline-dark landing-btn-large" onClick={onDemo}>Try the demo</button>
+        <section className="lp-final">
+          <div className="lp-container lp-final-inner">
+            <Logo size={44} />
+            <h2>Stop searching. Start understanding.</h2>
+            <p>Turn your documents into conversations, insights and answers you can verify.</p>
+            <div className="lp-cta-row">
+              <button type="button" className="lp-btn lp-btn-primary lp-btn-large" onClick={onGetStarted}>
+                Get started free
+              </button>
+              <button type="button" className="lp-btn lp-btn-secondary lp-btn-large" onClick={onDemo}>
+                Try the demo
+              </button>
+            </div>
           </div>
         </section>
       </main>
 
-      <footer className="landing-footer">
-        <div className="landing-footer-brand">
-          <strong>📄 DocChat</strong>
-          <p>Chat with your documents and check every answer against its source.</p>
-          <span>Built by Dishank Aswal</span>
-        </div>
-        <nav aria-label="Product">
-          <h3>Product</h3>
-          <a href="#features">Features</a><a href="#how">How it works</a><a href="#demo">Demo</a>
-        </nav>
-        <nav aria-label="Resources">
-          <h3>Resources</h3>
-          <a href="#privacy">Privacy</a><a href="#faq">FAQ</a>
-          <a href="https://github.com/Dishankaswal/DocChat" target="_blank" rel="noreferrer">GitHub</a>
-        </nav>
-        <div className="landing-footer-actions">
-          <h3>Get started</h3>
-          <button type="button" className="landing-btn landing-btn-violet" onClick={onGetStarted}>Create free account</button>
-          <button type="button" className="landing-btn landing-btn-ghost" onClick={onSignIn}>Sign in to DocChat</button>
+      <footer className="lp-footer">
+        <div className="lp-container">
+          <div className="lp-footer-grid">
+            <div className="lp-footer-brand">
+              <span className="lp-brand"><Logo /> <span>DocChat</span></span>
+              <p>Your document intelligence workspace.</p>
+            </div>
+            <nav aria-label="Product">
+              <h3>Product</h3>
+              <a href="#features">Features</a>
+              <a href="#how-it-works">How it works</a>
+              <a href="#demo">Interactive demo</a>
+              <button type="button" className="lp-footer-link-button" onClick={onGetStarted}>Get started</button>
+            </nav>
+            <nav aria-label="Resources">
+              <h3>Resources</h3>
+              <a href="/app/help">Help Centre</a>
+              <a href="https://github.com/Dishankaswal/DocChat" target="_blank" rel="noreferrer">GitHub</a>
+            </nav>
+          </div>
+          <div className="lp-footer-legal">
+            <span>© {year} DocChat.</span>
+            <span>Built for understanding.</span>
+          </div>
+          <svg
+            className="lp-footer-wordmark"
+            viewBox="0 0 1200 210"
+            preserveAspectRatio="xMidYMax meet"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <text x="600" y="196" textAnchor="middle" textLength="1176" lengthAdjust="spacingAndGlyphs">
+              DocChat
+            </text>
+          </svg>
         </div>
       </footer>
     </div>

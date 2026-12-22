@@ -1,74 +1,180 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import LandingPage from '../src/components/LandingPage.jsx';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
+import LandingPage from '../src/components/LandingPage.jsx';
+
 const landingCss = readFileSync('src/components/LandingPage.css', 'utf8');
+const tokens = readFileSync('src/styles/design-system.css', 'utf8');
+const indexHtml = readFileSync('index.html', 'utf8');
 
-afterEach(cleanup);
-
-describe('landing page', () => {
-  it('shows hero, sections, privacy and FAQ with working actions', () => {
-    const onSignIn = vi.fn();
-    const onGetStarted = vi.fn();
-    const onDemo = vi.fn();
-    render(<LandingPage onSignIn={onSignIn} onGetStarted={onGetStarted} onDemo={onDemo} />);
-
-    expect(screen.getByRole('heading', { name: /Chat with your documents/i })).toBeTruthy();
-    for (const heading of [/four steps/i, /easier to trust/i, /sample lease/i, /documents pile up/i, /Privacy, in plain English/i, /Common questions/i]) {
-      expect(screen.getByRole('heading', { name: heading })).toBeTruthy();
-    }
-    expect(screen.getByText(/page 2, section 3/i)).toBeTruthy();
-    expect(screen.getByText(/AI document assistant with cited answers/i)).toBeTruthy();
-    expect(screen.getByRole('heading', { name: /Private by default/i })).toBeTruthy();
-    expect(screen.getByRole('navigation', { name: 'Product' })).toBeTruthy();
-    expect(screen.getByRole('navigation', { name: 'Resources' })).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Get started' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Try the guided demo' }));
-    expect(onSignIn).toHaveBeenCalledOnce();
-    expect(onGetStarted).toHaveBeenCalledOnce();
-    expect(onDemo).toHaveBeenCalledOnce();
-  });
-
-  it('aligns footer account buttons at the same width', () => {
-    render(<LandingPage onSignIn={vi.fn()} onGetStarted={vi.fn()} onDemo={vi.fn()} />);
-    const actions = screen.getByRole('button', { name: 'Create free account' }).parentElement;
-    expect(actions.className).toContain('landing-footer-actions');
-    expect(actions.querySelectorAll('.landing-btn')).toHaveLength(2);
-    expect(landingCss).toContain('.landing-footer-actions{width:min(100%,230px)}');
-    expect(landingCss).toContain('.landing-footer-actions .landing-btn{box-sizing:border-box;width:100%;min-height:48px;margin:0;padding:.75rem 1.1rem;border-radius:12px;text-align:center}');
-  });
-
-  it('shows six balanced use cases including lawyers and consultants', () => {
-    const { container } = render(<LandingPage onSignIn={vi.fn()} onGetStarted={vi.fn()} onDemo={vi.fn()} />);
-    for (const title of ['Students', 'Leases & contracts', 'Work documents', 'Personal paperwork', 'Lawyers', 'Consultants']) {
-      expect(screen.getByRole('heading', { name: title })).toBeTruthy();
-    }
-    expect(screen.getByText(/Search case files and agreements faster/i)).toBeTruthy();
-    expect(screen.getByText(/Read client reports and proposals quickly/i)).toBeTruthy();
-    expect(container.querySelectorAll('.landing-grid-six .landing-card')).toHaveLength(6);
-  });
+afterEach(() => {
+  cleanup();
+  document.documentElement.removeAttribute('data-theme');
+  localStorage.clear();
 });
 
-describe('landing smooth animations', () => {
-  it('smooth-scrolls anchors and reveals sections', () => {
+function renderLanding(props = {}) {
+  const handlers = { onSignIn: vi.fn(), onGetStarted: vi.fn(), onDemo: vi.fn(), ...props };
+  const utils = render(<LandingPage {...handlers} />);
+  return { ...utils, handlers };
+}
+
+describe('landing page phase 7', () => {
+  it('renders hero, preview, features, steps, data cards and final CTA', () => {
+    const { container, handlers } = renderLanding();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Your documents.');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Backed by sources.');
+    expect(screen.getByText('Your document intelligence workspace', { selector: '.lp-hero-label' })).toBeTruthy();
+    expect(screen.getByText(/No account required for the demo\./)).toBeTruthy();
+    // Workspace preview reflects the current app, no Knowledge, no personal data.
+    const preview = container.querySelector('.lp-preview');
+    expect(preview.textContent).toContain('New Chat');
+    expect(preview.textContent).toContain('Search Chats');
+    expect(preview.textContent).toContain('My Documents');
+    expect(preview.textContent).toContain('Documents 1/1');
+    expect(preview.textContent).not.toContain('Knowledge');
+    expect(preview.textContent).not.toContain('@');
+    for (const item of ['Multiple file formats', 'Source-grounded answers', 'Integrated source viewer']) {
+      expect(within(container.querySelector('.lp-capabilities')).getByText(item)).toBeTruthy();
+    }
+    expect(screen.getByRole('heading', { name: 'Built for clarity. Designed for trust.' })).toBeTruthy();
+    expect(container.querySelectorAll('.lp-feature-grid .lp-card')).toHaveLength(6);
+    expect(container.querySelectorAll('.lp-steps .lp-step')).toHaveLength(4);
+    expect(container.querySelectorAll('.lp-data-grid .lp-data-card')).toHaveLength(3);
+    expect(screen.getByRole('heading', { name: 'Stop searching. Start understanding.' })).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Get started free' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Try the demo' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(handlers.onGetStarted).toHaveBeenCalledOnce();
+    expect(handlers.onDemo).toHaveBeenCalledOnce();
+    expect(handlers.onSignIn).toHaveBeenCalledOnce();
+  });
+
+  it('keeps card titles and descriptions as separate blocks', () => {
+    const { container } = renderLanding();
+    for (const title of ['You choose the context', 'Manage your files', 'Account and privacy controls']) {
+      const heading = screen.getByRole('heading', { name: title });
+      expect(heading.tagName).toBe('H3');
+      expect(heading.nextElementSibling.tagName).toBe('P');
+      expect(heading.parentElement.className).toContain('lp-card-text');
+    }
+    expect(landingCss).toContain('.lp-card-text { display: flex; flex-direction: column; gap: 6px; }');
+    expect(container.textContent).not.toContain('clarity.Designed');
+  });
+
+  it('interactive demo switches answers, citations, sources and copy', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    renderLanding();
+    expect(screen.getByText(/31 January 2028, according to Section 3/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'How much is the monthly rent?' }));
+    expect(screen.getByText(/monthly rent is \$2,400/)).toBeTruthy();
+    expect(screen.getByText(/Rent is \$2,400 per month/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close source preview' }));
+    expect(screen.queryByText(/Rent is \$2,400 per month/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Open citation 1 source preview' }));
+    expect(screen.getByText(/Rent is \$2,400 per month/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Sources \(1\)/ }));
+    expect(screen.queryByRole('button', { name: /Sample Tenancy Agreement\.pdf · Section 4/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'What is the notice period?' }));
+    expect(screen.getByText(/30 days' written notice to end/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Copy answer' }));
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining("30 days' written notice"));
+    expect(await screen.findByRole('button', { name: /Copied/ })).toBeTruthy();
+    expect(screen.getByText(/predefined answers/)).toBeTruthy();
+  });
+
+  it('FAQ accordion opens and closes with verified facts', () => {
+    renderLanding();
+    const formats = screen.getByRole('button', { name: 'Which file formats are supported?' });
+    fireEvent.click(formats);
+    expect(formats.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByText(/Word documents are not supported/)).toBeTruthy();
+    const indexing = screen.getByRole('button', { name: 'What does document indexing mean?' });
+    fireEvent.click(indexing);
+    expect(screen.getByText(/still searchable through local text search/)).toBeTruthy();
+    expect(formats.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(indexing);
+    expect(indexing.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('theme toggle lives in nav only and persists shared preference', () => {
+    document.documentElement.dataset.theme = 'light';
+    const { container } = renderLanding();
+    const toggle = screen.getByRole('button', { name: 'Switch to dark mode' });
+    expect(container.querySelector('.lp-nav').contains(toggle)).toBe(true);
+    expect(container.querySelector('.lp-footer').contains(toggle)).toBe(false);
+    fireEvent.click(toggle);
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(localStorage.getItem('docchat-theme')).toBe('dark');
+    expect(screen.getByRole('button', { name: 'Switch to light mode' })).toBeTruthy();
+  });
+
+  it('mobile menu opens with section links and sign in', () => {
+    const { handlers } = renderLanding();
+    const menuButton = screen.getByRole('button', { name: 'Open navigation menu' });
+    fireEvent.click(menuButton);
+    expect(menuButton.getAttribute('aria-expanded')).toBe('true');
+    const menu = screen.getByRole('navigation', { name: 'Mobile' });
+    for (const name of ['Features', 'How it works', 'Demo', 'FAQ']) {
+      expect(within(menu).getByRole('link', { name })).toBeTruthy();
+    }
+    fireEvent.click(within(menu).getByRole('button', { name: 'Sign in' }));
+    expect(handlers.onSignIn).toHaveBeenCalledOnce();
+  });
+
+  it('footer has columns, dynamic year, dashed wordmark and no legal placeholders', () => {
+    const { container } = renderLanding();
+    const footer = container.querySelector('.lp-footer');
+    expect(within(footer).getByRole('link', { name: 'GitHub' }).getAttribute('href'))
+      .toBe('https://github.com/Dishankaswal/DocChat');
+    expect(within(footer).getByRole('link', { name: 'Help Centre' }).getAttribute('href')).toBe('/app/help');
+    expect(footer.textContent).toContain(`© ${new Date().getFullYear()} DocChat.`);
+    expect(footer.textContent).toContain('Built for understanding.');
+    expect(footer.textContent).not.toMatch(/Privacy policy|Terms of use/);
+    expect(footer.querySelector('.lp-theme-toggle')).toBeNull();
+    const wordmark = footer.querySelector('.lp-footer-wordmark text');
+    expect(wordmark.textContent).toBe('DocChat');
+    expect(landingCss).toContain('stroke-dasharray: 7 6');
+    expect(landingCss).toContain('fill: transparent');
+    expect(landingCss).toContain('.lp-footer-wordmark { display: block; width: 100%');
+  });
+
+  it('anchor navigation smooth scrolls and respects reduced motion', () => {
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
     window.matchMedia = vi.fn().mockReturnValue({ matches: false });
-    render(<LandingPage onSignIn={vi.fn()} onGetStarted={vi.fn()} onDemo={vi.fn()} />);
+    renderLanding();
     fireEvent.click(screen.getAllByRole('link', { name: 'Features' })[0]);
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
-    expect(document.querySelectorAll('[data-reveal].is-visible').length).toBeGreaterThan(0);
+    cleanup();
+    window.matchMedia = vi.fn().mockReturnValue({ matches: true });
+    renderLanding();
+    fireEvent.click(screen.getAllByRole('link', { name: 'FAQ' })[0]);
+    expect(scrollIntoView).toHaveBeenLastCalledWith({ behavior: 'auto', block: 'start' });
   });
 
-  it('uses instant scrolling with reduced motion', () => {
-    const scrollIntoView = vi.fn();
-    Element.prototype.scrollIntoView = scrollIntoView;
-    window.matchMedia = vi.fn().mockReturnValue({ matches: true });
-    render(<LandingPage onSignIn={vi.fn()} onGetStarted={vi.fn()} onDemo={vi.fn()} />);
-    fireEvent.click(screen.getAllByRole('link', { name: 'Privacy' })[0]);
-    expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' });
+  it('palette tokens, responsive rules and cursor guards are in place', () => {
+    for (const token of ['--landing-background: #FFFFFF', '--landing-background: #0F0F0F',
+      '--landing-footer: #F5F5F5', '--landing-footer: #1C1C1C',
+      '--landing-wordmark: #BEBEBE', '--landing-wordmark: #484848',
+      '--landing-accent: #2563EB']) {
+      expect(tokens).toContain(token);
+    }
+    for (const rule of ['@media (max-width: 1100px)', '@media (max-width: 900px)',
+      '@media (max-width: 768px)', '@media (max-width: 560px)',
+      'overflow-x: clip', 'width: min(1200px',
+      'grid-template-columns: repeat(3, 1fr)',
+      '@media (hover: hover) and (pointer: fine)',
+      'cursor: text', 'cursor: not-allowed',
+      '@media (forced-colors: active)',
+      'pointer-events: none']) {
+      expect(landingCss).toContain(rule);
+    }
+    expect(landingCss).toContain("fill='%232563EB'");
+    expect(landingCss).not.toMatch(/linear-gradient|backdrop-filter/);
+    expect(indexHtml).toContain('og:title');
+    expect(indexHtml).toContain('Backed by sources');
   });
 });
