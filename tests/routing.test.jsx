@@ -44,7 +44,7 @@ describe('app routing', () => {
     render(<App />);
     fireEvent.click(await screen.findByRole('button', { name: 'Sign in' }));
     expect(window.location.pathname).toBe('/signin');
-    expect(await screen.findByText('Welcome Back')).toBeTruthy();
+    expect(await screen.findByText('Welcome back')).toBeTruthy();
 
     window.history.back();
     await waitFor(() => expect(window.location.pathname).toBe('/'));
@@ -52,7 +52,7 @@ describe('app routing', () => {
 
     window.history.forward();
     await waitFor(() => expect(window.location.pathname).toBe('/signin'));
-    expect(await screen.findByText('Welcome Back')).toBeTruthy();
+    expect(await screen.findByText('Welcome back')).toBeTruthy();
   });
 
   it('direct access to auth and demo paths renders those pages', async () => {
@@ -70,7 +70,7 @@ describe('app routing', () => {
     render(<App />);
     await waitFor(() => expect(window.location.pathname).toBe('/signin'));
     expect(new URLSearchParams(window.location.search).get('next')).toBe('/app/documents');
-    expect(await screen.findByText('Welcome Back')).toBeTruthy();
+    expect(await screen.findByText('Welcome back')).toBeTruthy();
   });
 
   it('signed-in direct access to settings and a chat id renders them', async () => {

@@ -46,6 +46,20 @@ function FieldError({ id, error }) {
   );
 }
 
+const EYE_ICON = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+    <circle cx="12" cy="12" r="3" />
+  </svg>
+);
+const EYE_OFF_ICON = (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M9.9 5.2A9.8 9.8 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-2.9 3.7M6.6 6.6A16.5 16.5 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6" />
+    <path d="m2 2 20 20" />
+    <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+  </svg>
+);
+
 function PasswordField({
   id,
   label,
@@ -56,19 +70,29 @@ function PasswordField({
   hint,
   show,
   onToggleShow,
+  placeholder = '••••••••',
+  labelAction,
+  iconToggle = false,
 }) {
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
   const describedBy = [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(' ') || undefined;
   return (
     <div className="form-group">
-      <label htmlFor={id} className="form-label">{label}</label>
+      {labelAction ? (
+        <div className="form-label-row">
+          <label htmlFor={id} className="form-label">{label}</label>
+          {labelAction}
+        </div>
+      ) : (
+        <label htmlFor={id} className="form-label">{label}</label>
+      )}
       <div className="password-field">
         <input
           id={id}
           className={`auth-input${error ? ' auth-input-error' : ''}`}
           type={show ? 'text' : 'password'}
-          placeholder="••••••••"
+          placeholder={placeholder}
           value={value}
           onChange={onChange}
           autoComplete={autoComplete}
@@ -82,7 +106,7 @@ function PasswordField({
           aria-label={show ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
           aria-pressed={show}
         >
-          {show ? 'Hide' : 'Show'}
+          {iconToggle ? (show ? EYE_OFF_ICON : EYE_ICON) : (show ? 'Hide' : 'Show')}
         </button>
       </div>
       {hint && !error && <p className="form-hint" id={hintId}>{hint}</p>}
@@ -91,7 +115,8 @@ function PasswordField({
   );
 }
 
-function Auth({ initialMode = 'login', onModeChange }) {
+function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon }) {
+  const isSignInVariant = variant === 'signin';
   const [mode, setMode] = useState(
     initialMode === 'signup' || initialMode === 'forgot' ? initialMode : 'login'
   ); // login | signup | forgot
@@ -225,16 +250,18 @@ function Auth({ initialMode = 'login', onModeChange }) {
   return (
     <div className="auth-card">
       <div className="auth-header">
-        <div className="auth-logo">
-          <span className="logo-icon">📄</span>
-          <span className="logo-text">DocChat</span>
-        </div>
-        <h1 className="auth-title">{mode === 'forgot' ? 'Reset Password' : isLogin ? 'Welcome Back' : 'Create Account'}</h1>
+        {!isSignInVariant && (
+          <div className="auth-logo">
+            <span className="logo-icon">📄</span>
+            <span className="logo-text">DocChat</span>
+          </div>
+        )}
+        <h1 className="auth-title">{mode === 'forgot' ? 'Reset Password' : isLogin ? 'Welcome back' : 'Create Account'}</h1>
         <p className="auth-subtitle">
           {mode === 'forgot'
             ? 'We will email you a link to choose a new password'
             : isLogin
-              ? 'Sign in to continue to your documents'
+              ? 'Sign in to continue to your documents.'
               : 'Sign up to start analyzing your documents'}
         </p>
       </div>
@@ -277,7 +304,7 @@ function Auth({ initialMode = 'login', onModeChange }) {
         )}
 
         <div className="form-group">
-          <label htmlFor="email" className="form-label">Email Address</label>
+          <label htmlFor="email" className="form-label">{isSignInVariant ? 'Email address' : 'Email Address'}</label>
           <input
             id="email"
             className={`auth-input${errors.email ? ' auth-input-error' : ''}`}
@@ -303,6 +330,13 @@ function Auth({ initialMode = 'login', onModeChange }) {
           hint={!isLogin ? 'Must be at least 8 characters' : undefined}
           show={showPassword}
           onToggleShow={() => setShowPassword((prev) => !prev)}
+          placeholder={isSignInVariant ? 'Enter your password' : undefined}
+          iconToggle={isSignInVariant}
+          labelAction={isSignInVariant && mode === 'login' ? (
+            <button type="button" className="auth-forgot" onClick={() => switchMode('forgot')}>
+              Forgot password?
+            </button>
+          ) : undefined}
         />
         )}
 
@@ -328,7 +362,9 @@ function Auth({ initialMode = 'login', onModeChange }) {
           </div>
         )}
 
-        <Turnstile onToken={setCaptchaToken} />
+        <div className="auth-turnstile-slot">
+          <Turnstile onToken={setCaptchaToken} />
+        </div>
         <Button className="auth-button" type="submit" disabled={loading}>
           {loading ? (
             <>
@@ -336,20 +372,23 @@ function Auth({ initialMode = 'login', onModeChange }) {
               Processing...
             </>
           ) : (
-            mode === 'forgot' ? 'Send Reset Link' : isLogin ? 'Sign In' : 'Create Account'
+            mode === 'forgot' ? 'Send Reset Link' : isLogin ? 'Sign in' : 'Create Account'
           )}
         </Button>
       </form>
 
       <div className="auth-footer">
-        {mode === 'login' && (
-          <div className="auth-secondary-actions">
-            <button type="button" className="auth-toggle-button" onClick={() => switchMode('forgot')}>
-              Forgot password?
-            </button>
+        {isSignInVariant && mode === 'login' ? (
+          <>
+            <p className="auth-account-row">
+              Don&apos;t have an account?{' '}
+              <button type="button" className="auth-toggle-button" onClick={() => switchMode('signup')}>
+                Sign up
+              </button>
+            </p>
             <button
               type="button"
-              className="auth-toggle-button"
+              className="auth-toggle-button auth-resend"
               onClick={handleResend}
               disabled={loading || resendCooldown > 0}
             >
@@ -357,23 +396,50 @@ function Auth({ initialMode = 'login', onModeChange }) {
                 ? `Resend verification (${resendCooldown}s)`
                 : 'Resend verification email'}
             </button>
-          </div>
+            <PrivacyNotice className="privacy-notice-auth" />
+            {onDemo && (
+              <button type="button" className="auth-demo-button" onClick={onDemo}>
+                {demoIcon}
+                Try the guided demo, no sign-in needed
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            {mode === 'login' && (
+              <div className="auth-secondary-actions">
+                <button type="button" className="auth-toggle-button" onClick={() => switchMode('forgot')}>
+                  Forgot password?
+                </button>
+                <button
+                  type="button"
+                  className="auth-toggle-button"
+                  onClick={handleResend}
+                  disabled={loading || resendCooldown > 0}
+                >
+                  {resendCooldown > 0
+                    ? `Resend verification (${resendCooldown}s)`
+                    : 'Resend verification email'}
+                </button>
+              </div>
+            )}
+            <p className="auth-toggle-text">
+              {mode === 'forgot'
+                ? 'Remembered it?'
+                : isLogin
+                  ? "Don't have an account?"
+                  : 'Already have an account?'}
+            </p>
+            <button
+              type="button"
+              className="auth-toggle-button"
+              onClick={() => switchMode()}
+            >
+              {isLogin ? 'Sign Up' : 'Sign In'}
+            </button>
+            <PrivacyNotice className="privacy-notice-auth" />
+          </>
         )}
-        <p className="auth-toggle-text">
-          {mode === 'forgot'
-            ? 'Remembered it?'
-            : isLogin
-              ? "Don't have an account?"
-              : 'Already have an account?'}
-        </p>
-        <button
-          type="button"
-          className="auth-toggle-button"
-          onClick={() => switchMode()}
-        >
-          {isLogin ? 'Sign Up' : 'Sign In'}
-        </button>
-        <PrivacyNotice className="privacy-notice-auth" />
       </div>
     </div>
   );

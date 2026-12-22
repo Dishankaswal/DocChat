@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import './LandingPage.css';
 import FluidBlue from './FluidBlue.jsx';
+import { useCursorRipple } from '../hooks/useCursorRipple';
 import { THEME_CHANGE_EVENT, resolvedTheme, setThemePreference } from '../utils/theme';
 
 // Lucide outline icons (ISC), inlined like the rest of the app.
@@ -326,26 +327,8 @@ function LandingPage({ onSignIn, onGetStarted, onDemo }) {
     return () => window.removeEventListener(THEME_CHANGE_EVENT, onThemeChange);
   }, []);
 
-  // Blue click ripple, scoped to the landing page and fine pointers.
-  useEffect(() => {
-    const root = rootRef.current;
-    if (!root) return undefined;
-    const fine = window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (!fine || reduced) return undefined;
-    const onPointerDown = (event) => {
-      if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return;
-      const ripple = document.createElement('span');
-      ripple.className = 'lp-ripple';
-      ripple.style.left = `${event.clientX}px`;
-      ripple.style.top = `${event.clientY}px`;
-      ripple.setAttribute('aria-hidden', 'true');
-      document.body.appendChild(ripple);
-      window.setTimeout(() => ripple.remove(), 240);
-    };
-    root.addEventListener('pointerdown', onPointerDown);
-    return () => root.removeEventListener('pointerdown', onPointerDown);
-  }, []);
+  // Blue click ripple, shared with the sign-in page.
+  useCursorRipple(rootRef);
 
   const toggleTheme = () => {
     // Same shared preference as the app: explicit light/dark choice,
