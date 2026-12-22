@@ -1,5 +1,5 @@
-/* Sign-in and sign-up page refinement. Scoped under .si-page so
-   password recovery, landing and the authenticated app keep their
+/* Sign-in, sign-up and forgot-password page refinement. Scoped under .si-page so
+   the reset-password page, landing and the authenticated app keep their
    own styles.
    Reads the shared landing tokens, which carry the approved palette
    for both themes. Signature cursor and shared fluid canvas match the landing page. */
@@ -594,4 +594,41 @@ html:has(.si-page) { scrollbar-gutter: stable; }
 @media (forced-colors: active) {
   .si-page, .si-page a, .si-page button { cursor: auto; }
   .si-ripple, .si-page .lp-fluid { display: none; }
+}
+
+/* Forgot-password key/mail icon and email confirmation state.
+   Blue-tinted container matching the approved prototype; semantic
+   tokens keep both themes correct with no mixed surfaces. */
+.si-page .auth-state-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 18px;
+  border-radius: 12px;
+  background: var(--si-tint);
+  color: var(--si-accent-text);
+}
+.si-page .auth-state-icon svg { width: 21px; height: 21px; }
+.si-page-forgot .auth-subtitle { line-height: 1.6; }
+.si-page .auth-confirmation {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+}
+.si-page .auth-confirmation-guidance {
+  margin: 0;
+  color: var(--si-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.si-page .auth-confirmation .auth-button { width: 100%; }
+.si-page .auth-different-email { align-self: center; padding: 4px; }
+/* Form and confirmation states crossfade in place; the heading,
+   left panel and privacy disclosure below stay anchored. */
+.si-page .auth-state-enter { animation: si-state-enter 250ms ease both; }
+@keyframes si-state-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
 }

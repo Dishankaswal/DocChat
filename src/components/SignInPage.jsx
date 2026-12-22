@@ -69,12 +69,14 @@ function SamplePreview() {
   );
 }
 
-// Shared split-screen authentication page for sign-in and sign-up:
+// Shared split-screen authentication page for sign-in, sign-up and
+// forgot-password:
 // same header, left product panel, sample citation, signature
 // cursor and fluid canvas (in the App public shell) on both, so
 // moving between them, or back to the landing page, is seamless.
 function AuthPage({ mode = 'login', onBackHome, onDemo, onModeChange, animateEnter = false, focusHeading = false }) {
   const isSignUp = mode === 'signup';
+  const isForgot = mode === 'forgot';
   const [theme, setTheme] = useState(() => resolvedTheme());
   const rootRef = useRef(null);
   const headingRef = useRef(null);
@@ -97,7 +99,7 @@ function AuthPage({ mode = 'login', onBackHome, onDemo, onModeChange, animateEnt
   };
 
   return (
-    <div className={`${isSignUp ? 'si-page si-page-signup' : 'si-page'}${animateEnter ? ' page-enter' : ''}`} ref={rootRef}>
+    <div className={`${isSignUp ? 'si-page si-page-signup' : isForgot ? 'si-page si-page-forgot' : 'si-page'}${animateEnter ? ' page-enter' : ''}`} ref={rootRef}>
       <header className="si-header">
         <div className="si-header-inner">
           <button type="button" className="si-brand" onClick={onBackHome} aria-label="DocChat home">
@@ -134,12 +136,12 @@ function AuthPage({ mode = 'login', onBackHome, onDemo, onModeChange, animateEnt
             <SamplePreview />
           </div>
         </section>
-        <section className="si-form-area" aria-label={isSignUp ? 'Create account' : 'Sign in'}>
+        <section className="si-form-area" aria-label={isSignUp ? 'Create account' : isForgot ? 'Forgot password' : 'Sign in'}>
           <div className="si-form-wrap">
             <Auth
               key={mode}
               initialMode={mode}
-              variant={isSignUp ? 'signup' : 'signin'}
+              variant={isSignUp ? 'signup' : isForgot ? 'forgot' : 'signin'}
               onModeChange={onModeChange}
               onDemo={onDemo}
               demoIcon={I.play}
@@ -157,6 +159,10 @@ function SignInPage(props) {
 
 export function SignUpPage(props) {
   return <AuthPage mode="signup" {...props} />;
+}
+
+export function ForgotPasswordPage(props) {
+  return <AuthPage mode="forgot" {...props} />;
 }
 
 export default SignInPage;
