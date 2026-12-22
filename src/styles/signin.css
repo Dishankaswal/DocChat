@@ -2,6 +2,10 @@
    recovery, landing and the authenticated app keep their own styles.
    Reads the shared landing tokens, which carry the approved palette
    for both themes. No landing cursor or fluid effect here. */
+/* Reserve the scrollbar gutter while the sign-in page is mounted so
+   expanding content that makes the page scrollable cannot shift the
+   layout sideways. */
+html:has(.si-page) { scrollbar-gutter: stable; }
 .si-page {
   --si-bg: var(--landing-background);
   --si-surface: var(--landing-card);
@@ -112,9 +116,12 @@
   isolation: isolate;
   overflow: hidden;
   display: flex;
-  align-items: center;
+  /* Anchor to the top with viewport-based padding, never centre:
+     centring repositions the panel whenever the form column grows
+     (for example when the privacy disclosure expands). */
+  align-items: flex-start;
   justify-content: center;
-  padding: 40px 44px;
+  padding: clamp(40px, 10vh, 104px) 44px 40px;
   border-right: 1px solid var(--si-border);
   background: var(--landing-section-translucent);
 }
@@ -253,9 +260,14 @@
 
 .si-form-area {
   display: flex;
-  align-items: center;
+  /* Anchor the form to the top with viewport-based padding. The
+     previous vertical centring re-centred the whole form whenever
+     its height changed, so expanding the privacy disclosure shifted
+     the heading and inputs up and the page appeared to shake. With a
+     fixed top anchor only content below the disclosure moves. */
+  align-items: flex-start;
   justify-content: center;
-  padding: 28px 36px;
+  padding: clamp(32px, 8vh, 80px) 36px 40px;
   background: transparent;
 }
 .si-form-wrap { width: 100%; max-width: 365px; min-width: 0; }
@@ -448,6 +460,47 @@
 .si-page .privacy-notice summary:hover { color: var(--si-accent-text); }
 .si-page .privacy-notice-body { color: var(--si-muted); }
 .si-page .privacy-notice-body li::marker { color: var(--si-muted); }
+/* Animated disclosure: the toggle stays put and the body grows
+   downwards, pushing only the demo button below it. The grid-rows
+   transition animates to the natural content height, so nothing is
+   clipped and no fixed height is needed. */
+.si-page .privacy-notice-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--si-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.si-page .privacy-notice-toggle:hover { color: var(--si-accent-text); }
+.si-page .privacy-notice-chevron {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  transform: rotate(-90deg);
+  transition: transform 220ms ease;
+}
+.si-page .privacy-notice-toggle[aria-expanded='true'] .privacy-notice-chevron {
+  transform: rotate(0deg);
+}
+.si-page .privacy-notice-animated {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition: grid-template-rows 220ms ease, visibility 0s linear 220ms;
+}
+.si-page .privacy-notice-animated.is-open {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition: grid-template-rows 220ms ease;
+}
+.si-page .privacy-notice-inner { min-height: 0; overflow: hidden; }
 .si-page .auth-demo-button {
   display: flex;
   align-items: center;
