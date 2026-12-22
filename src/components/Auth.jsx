@@ -396,7 +396,7 @@ function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon }
                 ? `Resend verification (${resendCooldown}s)`
                 : 'Resend verification email'}
             </button>
-            <PrivacyNotice className="privacy-notice-auth" />
+            <PrivacyNotice className="privacy-notice-auth" animated />
             {onDemo && (
               <button type="button" className="auth-demo-button" onClick={onDemo}>
                 {demoIcon}

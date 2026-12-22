@@ -117,6 +117,54 @@ describe('sign-in page', () => {
     expect(css).toContain('@media (prefers-reduced-motion: reduce)');
     expect(css).toContain('@media (hover: none), (pointer: coarse)');
   });
+  it('privacy disclosure expands downwards without re-centring the form', () => {
+    const { container } = render(
+      <SignInPage onBackHome={vi.fn()} onDemo={vi.fn()} onModeChange={vi.fn()} />,
+    );
+    const toggle = screen.getByRole('button', {
+      name: /Privacy & how your documents are handled/,
+    });
+    expect(toggle.type).toBe('button');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    const body = container.querySelector('.privacy-notice-animated');
+    expect(body).toBeTruthy();
+    expect(toggle.getAttribute('aria-controls')).toBe(body.id);
+    expect(body.getAttribute('aria-hidden')).toBe('true');
+    // Repeated open and close keeps state and content consistent.
+    for (const expected of ['true', 'false', 'true', 'false']) {
+      fireEvent.click(toggle);
+      expect(toggle.getAttribute('aria-expanded')).toBe(expected);
+      expect(body.classList.contains('is-open')).toBe(expected === 'true');
+      expect(body.getAttribute('aria-hidden')).toBe(expected === 'true' ? 'false' : 'true');
+      expect(body.querySelectorAll('li')).toHaveLength(3);
+    }
+    // The form and intro panel anchor to the top with viewport-based
+    // padding instead of centring, so growing content below the
+    // disclosure cannot shift the heading, inputs or left panel.
+    const formArea = ruleBody('.si-form-area');
+    expect(formArea).toContain('align-items: flex-start');
+    expect(formArea).not.toContain('align-items: center');
+    expect(formArea).toContain('padding: clamp(32px, 8vh, 80px) 36px 40px');
+    expect(formArea).not.toContain('transition');
+    const intro = ruleBody('.si-intro');
+    expect(intro).toContain('align-items: flex-start');
+    expect(intro).not.toContain('align-items: center');
+    expect(intro).not.toContain('transition');
+    expect(ruleBody('.si-form-wrap')).not.toContain('transition');
+    // Scrollbar appearance cannot shift the layout sideways.
+    expect(css).toContain('html:has(.si-page) { scrollbar-gutter: stable; }');
+    // Smooth 220ms expansion and chevron rotation, reduced-motion safe.
+    const animated = ruleBody('.si-page .privacy-notice-animated');
+    expect(animated).toContain('grid-template-rows: 0fr');
+    expect(animated).toContain('transition: grid-template-rows 220ms ease');
+    expect(ruleBody('.si-page .privacy-notice-animated.is-open')).toContain(
+      'grid-template-rows: 1fr',
+    );
+    expect(ruleBody('.si-page .privacy-notice-chevron')).toContain(
+      'transition: transform 220ms ease',
+    );
+    expect(css).toContain('@media (prefers-reduced-motion: reduce)');
+  });
 });
 
 describe('sign-in input typography', () => {
