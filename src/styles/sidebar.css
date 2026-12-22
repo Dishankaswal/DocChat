@@ -1544,3 +1544,63 @@
     flex-basis: auto;
   }
 }
+
+/* Resizable expanded sidebar: default 236px, user width via
+   --sidebar-expanded-width (clamped 218-360px in the shell).
+   Collapsed rail stays at the approved 58px. */
+.fullscreen-chat.proposed-layout .minimalist-sidebar {
+  position: relative;
+  width: var(--sidebar-expanded-width, 236px);
+  flex: 0 0 var(--sidebar-expanded-width, 236px);
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed {
+  width: 58px;
+  flex-basis: 58px;
+}
+.fullscreen-chat.proposed-layout .sidebar-resize-handle {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  bottom: 0;
+  width: 8px;
+  z-index: 70;
+  cursor: ew-resize;
+  touch-action: none;
+  outline: none;
+}
+.fullscreen-chat.proposed-layout .sidebar-resize-handle::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: transparent;
+  transition: background-color 160ms ease;
+}
+.fullscreen-chat.proposed-layout .sidebar-resize-handle:hover::after,
+.fullscreen-chat.proposed-layout .sidebar-resize-handle:focus-visible::after,
+.fullscreen-chat.proposed-layout.sidebar-resizing .sidebar-resize-handle::after {
+  background: var(--link);
+}
+/* No animation delay or text selection while actively dragging. */
+.fullscreen-chat.proposed-layout.sidebar-resizing,
+.fullscreen-chat.proposed-layout.sidebar-resizing * {
+  cursor: ew-resize !important;
+  user-select: none !important;
+}
+.fullscreen-chat.proposed-layout.sidebar-resizing .minimalist-sidebar {
+  transition: none;
+}
+@media (max-width: 768px) {
+  .fullscreen-chat.proposed-layout .minimalist-sidebar,
+  .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed {
+    width: min(86vw, 218px);
+    flex-basis: auto;
+  }
+  .fullscreen-chat.proposed-layout .sidebar-resize-handle { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fullscreen-chat.proposed-layout .sidebar-resize-handle::after { transition: none; }
+}

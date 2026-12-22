@@ -155,7 +155,7 @@ describe('workspace and sidebar refinement', () => {
         </div>
       );
       const cs = (sel) => window.getComputedStyle(container.querySelector(sel));
-      expect(cs('.minimalist-sidebar').width).toBe('218px');
+      expect(cs('.minimalist-sidebar').width).toBe('var(--sidebar-expanded-width, 236px)');
       expect(cs('.sidebar-nav-item').height).toBe('36px');
       expect(cs('.sidebar-nav-item').fontSize).toBe('13px');
       expect(cs('.sidebar-new-chat-btn').height).toBe('38px');
@@ -196,7 +196,7 @@ describe('workspace and sidebar refinement', () => {
       expect(cs('.suggestion-card').borderRadius).toBe('10px');
       expect(cs('.suggestion-card').minHeight).toBe('45px');
       // Final fidelity consolidation: exact sidebar/composer specs.
-      expect(cs('.minimalist-sidebar').width).toBe('218px');
+      expect(cs('.minimalist-sidebar').width).toBe('var(--sidebar-expanded-width, 236px)');
       expect(cs('.minimalist-sidebar').paddingTop).toBe('14px');
       expect(cs('.minimalist-sidebar').paddingLeft).toBe('11px');
       expect(cs('.sidebar-brand-icon').width).toBe('31px');
@@ -227,7 +227,7 @@ describe('workspace and sidebar refinement', () => {
     }
     // Collapsed rail width token.
     const tokens = readFileSync('src/styles/design-system.css', 'utf8');
-    expect(tokens).toContain('--ds-sidebar-width: 218px');
+    expect(tokens).toContain('--ds-sidebar-width: 236px');
     expect(tokens).toContain('--ds-sidebar-collapsed-width: 58px');
   });
 

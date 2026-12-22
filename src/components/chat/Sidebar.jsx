@@ -67,6 +67,11 @@ export function groupChats(chats, now = new Date()) {
 
 function Sidebar({
   open,
+  width = 236,
+  maxWidth = 360,
+  dragging = false,
+  onResizeStart,
+  onResizeKeyDown,
   chats,
   currentChatId,
   selectedTokens,
@@ -263,9 +268,24 @@ function Sidebar({
         ref={rootRef}
         data-slot="sidebar"
         data-state={open ? 'expanded' : 'collapsed'}
-        className={`chat-sidebar minimalist-sidebar ${open ? 'open' : 'closed collapsed'}`}
+        className={`chat-sidebar minimalist-sidebar ${open ? 'open' : 'closed collapsed'}${dragging ? ' sidebar-dragging' : ''}`}
         aria-label="Sidebar"
+        style={{ '--sidebar-expanded-width': `${width}px` }}
       >
+        {open && (
+          <div
+            className="sidebar-resize-handle"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize sidebar"
+            aria-valuemin={218}
+            aria-valuemax={maxWidth}
+            aria-valuenow={width}
+            tabIndex={0}
+            onPointerDown={onResizeStart}
+            onKeyDown={onResizeKeyDown}
+          />
+        )}
         <div className="sidebar-header" data-slot="sidebar-header">
           <div className="sidebar-brand-row">
             <div className="sidebar-brand">
