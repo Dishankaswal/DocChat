@@ -195,6 +195,33 @@ describe('workspace and sidebar refinement', () => {
       expect(cs('.sample-prompts').maxWidth).toBe('415px');
       expect(cs('.suggestion-card').borderRadius).toBe('10px');
       expect(cs('.suggestion-card').minHeight).toBe('45px');
+      // Final fidelity consolidation: exact sidebar/composer specs.
+      expect(cs('.minimalist-sidebar').width).toBe('218px');
+      expect(cs('.minimalist-sidebar').paddingTop).toBe('14px');
+      expect(cs('.minimalist-sidebar').paddingLeft).toBe('11px');
+      expect(cs('.sidebar-brand-icon').width).toBe('31px');
+      expect(cs('.sidebar-new-chat-btn').height).toBe('38px');
+      expect(cs('.sidebar-chat-item').height).toBe('34px');
+      expect(cs('.sidebar-chat-icon').width).toBe('14px');
+      expect(cs('.sidebar-chat-icon').opacity).toBe('1');
+      expect(cs('.sidebar-chat-icon').visibility).toBe('visible');
+      expect(cs('.suggestion-icon').width).toBe('28px');
+      expect(cs('.suggestion-icon').height).toBe('28px');
+      expect(cs('.suggestion-icon').opacity).toBe('1');
+      expect(cs('.chat-input-area').maxWidth).toBe('690px');
+      expect(cs('.chat-input-area').paddingLeft).toBe('24px');
+      expect(cs('.chat-input-area').paddingBottom).toBe('12px');
+      const sidebarCss = readFileSync('src/styles/sidebar.css', 'utf8');
+      expect(sidebarCss).toMatch(
+        /\.sidebar-new-chat-btn \{[^}]*background: #2563eb;[^}]*color: #ffffff;/s
+      );
+      const workspaceCss = readFileSync('src/styles/workspace.css', 'utf8');
+      for (const token of [
+        '--background: #ffffff;', '--sidebar: #f7f7f8;',
+        '--composer: #fafafa;', '--border: #e5e7eb;',
+        '--background: #111113;', '--sidebar: #18181b;',
+        '--composer: #1a1a1e;', '--border: #303036;',
+      ]) expect(workspaceCss).toContain(token);
     } finally {
       style.remove();
     }
@@ -202,5 +229,90 @@ describe('workspace and sidebar refinement', () => {
     const tokens = readFileSync('src/styles/design-system.css', 'utf8');
     expect(tokens).toContain('--ds-sidebar-width: 218px');
     expect(tokens).toContain('--ds-sidebar-collapsed-width: 58px');
+  });
+
+  it('suggestion cards: approved hover/focus/active in both themes, all prompts run', () => {
+    const workspace = readFileSync('src/styles/workspace.css', 'utf8');
+    // Exact approved tint per theme, scoped to the workspace shell.
+    expect(workspace).toContain('--accent-tint: #edf4ff;');
+    expect(workspace).toContain('--accent-tint: #1e2d48;');
+    expect(workspace).toContain('--foreground: #191a1d;');
+    expect(workspace).toContain('--foreground: #f4f4f5;');
+    // Shell-qualified state rule outranks legacy .sample-prompt-btn
+    // hover rules in index.css; readable foreground, never white.
+    const stateRule = workspace.match(
+      /\.fullscreen-chat\.proposed-layout \.suggestion-card:hover:not\(:disabled\),\s*\.fullscreen-chat\.proposed-layout \.suggestion-card:focus-visible:not\(:disabled\),\s*\.fullscreen-chat\.proposed-layout \.suggestion-card:active:not\(:disabled\) \{([^}]*)\}/
+    );
+    expect(stateRule).toBeTruthy();
+    expect(stateRule[1]).toContain('background: var(--accent-tint);');
+    expect(stateRule[1]).toContain(
+      'border-color: color-mix(in srgb, var(--link) 40%, var(--border));'
+    );
+    expect(stateRule[1]).toContain('color: var(--foreground);');
+    expect(stateRule[1]).not.toMatch(/#fff|white/i);
+    // 160ms background/border transition, reduced-motion guard.
+    expect(workspace).toMatch(
+      /\.fullscreen-chat\.proposed-layout \.suggestion-card \{[^}]*transition: background-color 160ms ease, border-color 160ms ease;/s
+    );
+    expect(workspace).toMatch(
+      /@media \(prefers-reduced-motion: reduce\) \{\s*\.fullscreen-chat\.proposed-layout \.suggestion-card \{ transition: none; \}/
+    );
+    // Label, blue icon and visible arrow are pinned explicitly.
+    expect(workspace).toMatch(
+      /\.suggestion-card \.suggestion-label \{\s*color: var\(--foreground\);/
+    );
+    expect(workspace).toMatch(
+      /\.suggestion-card \.suggestion-icon svg \{ color: var\(--link\); \}/
+    );
+    expect(workspace).toMatch(
+      /\.suggestion-card \.suggestion-arrow \{[^}]*opacity: 1;[^}]*visibility: visible;/s
+    );
+
+    // Computed cascade with the real stylesheets, both themes:
+    // base card geometry/transition and child visibility hold.
+    const style = document.createElement('style');
+    style.textContent = [
+      readFileSync('src/styles/design-system.css', 'utf8'),
+      readFileSync('src/index.css', 'utf8'),
+      readFileSync('src/styles/workspace.css', 'utf8'),
+    ].join('\n');
+    document.head.appendChild(style);
+    try {
+      for (const theme of ['light', 'dark']) {
+        document.documentElement.dataset.theme = theme;
+        const onSendPrompt = vi.fn();
+        const { container, unmount } = render(
+          <div className="fullscreen-chat anything-layout proposed-layout">
+            <MessageList
+              messages={[]} loading={false} copiedIndex={null}
+              onSendPrompt={onSendPrompt} onCopy={vi.fn()} onRegenerate={vi.fn()}
+              onOpenCitation={vi.fn()}
+            />
+          </div>
+        );
+        const cards = container.querySelectorAll('.suggestion-card');
+        expect(cards).toHaveLength(3);
+        cards.forEach((card) => {
+          const cs = window.getComputedStyle(card);
+          expect(cs.transition).toContain('160ms');
+          expect(cs.borderRadius).toBe('10px');
+          const arrow = window.getComputedStyle(card.querySelector('.suggestion-arrow'));
+          expect(arrow.opacity).toBe('1');
+          expect(arrow.visibility).toBe('visible');
+          card.focus();
+          expect(document.activeElement).toBe(card);
+        });
+        ['Summarise my documents', 'Find important deadlines', 'Extract key information']
+          .forEach((prompt) => {
+            fireEvent.click(screen.getByRole('button', { name: prompt }));
+            expect(onSendPrompt).toHaveBeenCalledWith(prompt);
+          });
+        expect(onSendPrompt).toHaveBeenCalledTimes(3);
+        unmount();
+      }
+    } finally {
+      style.remove();
+      document.documentElement.dataset.theme = 'light';
+    }
   });
 });
