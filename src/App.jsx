@@ -1,7 +1,7 @@
 import { Suspense, lazy, useRef, useState, useEffect } from 'react';
 import supabase from './supabaseClient';
 import Auth from './components/Auth';
-import SignInPage from './components/SignInPage';
+import SignInPage, { SignUpPage } from './components/SignInPage';
 import LandingPage from './components/LandingPage';
 import PasswordRecovery from './components/PasswordRecovery';
 import OceanSplash from './components/OceanSplash';
@@ -24,11 +24,11 @@ import {
 const ChatInterface = lazy(() => import('./components/ChatInterface'));
 const DemoMode = lazy(() => import('./components/DemoMode'));
 
-// Shared shell for the landing and sign-in pages. One Fluid Blue
+// Shared shell for the landing, sign-in and sign-up pages. One Fluid Blue
 // canvas lives here, above the theme background and behind both
 // pages, so the signature trail keeps flowing across navigation
-// instead of remounting and vanishing. During a landing <-> sign-in
-// transition the outgoing page is kept as an inert visual snapshot
+// instead of remounting and vanishing. During a transition between
+// those pages the outgoing page is kept as an inert visual snapshot
 // fading out above the incoming page, which fades in beneath it:
 // a true overlapping crossfade over a constant theme background,
 // so there is no white blink in either theme.
@@ -87,8 +87,8 @@ function App() {
     return parseRoute();
   });
   const [showSplash, setShowSplash] = useState(false);
-  // Smooth enter transition only between the landing page and
-  // sign-in, in either direction (clicks and browser back/forward).
+  // Smooth enter transition between the landing page, sign-in and
+  // sign-up, in either direction (clicks and browser back/forward).
   const [pageEnter, setPageEnter] = useState({ animate: false, focusHeading: false });
   const [leaving, setLeaving] = useState(null);
   const [theme, setTheme] = useState(() => resolvedTheme());
@@ -101,7 +101,7 @@ function App() {
   // Remove the outgoing snapshot once the crossfade has finished.
   useEffect(() => {
     if (!leaving) return undefined;
-    const timer = window.setTimeout(() => setLeaving(null), 420);
+    const timer = window.setTimeout(() => setLeaving(null), 360);
     return () => window.clearTimeout(timer);
   }, [leaving]);
   const [appReady, setAppReady] = useState(false);
@@ -135,10 +135,12 @@ function App() {
     const parsed = parseRoute();
     const pageKey = (r) => (r.name === 'landing'
       ? 'landing'
-      : r.name === 'auth' && r.authMode === 'login' ? 'signin' : 'other');
+      : r.name === 'auth' && r.authMode === 'login'
+        ? 'signin'
+        : r.name === 'auth' && r.authMode === 'signup' ? 'signup' : 'other');
     const from = pageKey(routeRef.current);
     const to = pageKey(parsed);
-    const animate = (from === 'landing' && to === 'signin') || (from === 'signin' && to === 'landing');
+    const animate = from !== 'other' && to !== 'other' && from !== to;
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     // Capture the outgoing page before React swaps it, while it is
     // still on screen at its current scroll position.
@@ -151,7 +153,7 @@ function App() {
     setPageEnter({ animate: animate && !reduced, focusHeading: animate && keyboardNavRef.current });
     routeRef.current = parsed;
     setRoute(parsed);
-    if (animate && to === 'signin') window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    if (animate && to !== 'landing') window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     if (next.name === 'landing') {
       requestAnimationFrame(() => scrollToHashTarget(window.location.hash));
     }
@@ -241,8 +243,9 @@ function App() {
         <Suspense fallback={<div className="loading-screen"><h1>Loading...</h1></div>}>
           <DemoMode onExit={backHome} />
         </Suspense>
-      ) : !session && (route.name === 'landing' || (route.authMode || 'login') === 'login') ? (
-        // One shell element for both pages: landing <-> sign-in swaps
+      ) : !session && (route.name === 'landing'
+        || (route.name === 'auth' && ['login', 'signup'].includes(route.authMode || 'login'))) ? (
+        // One shell element for all three pages: navigation swaps
         // only the child, so the shell, its Fluid Blue canvas and the
         // leaving snapshot are never remounted during the crossfade.
         <PublicShell theme={theme} leaving={leaving}>
@@ -253,6 +256,14 @@ function App() {
               onSignIn={() => openAuth('login')}
               onGetStarted={() => openAuth('signup')}
               onDemo={openDemo}
+            />
+          ) : route.authMode === 'signup' ? (
+            <SignUpPage
+              animateEnter={pageEnter.animate}
+              focusHeading={pageEnter.focusHeading}
+              onBackHome={backHome}
+              onDemo={openDemo}
+              onModeChange={(mode) => navigate(AUTH_PATHS[mode])}
             />
           ) : (
             <SignInPage

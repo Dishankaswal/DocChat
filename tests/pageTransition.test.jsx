@@ -24,7 +24,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('landing and sign-in crossfade', () => {
+describe('landing, sign-in and sign-up crossfade', () => {
   it('overlaps outgoing snapshot and incoming page, one persistent fluid canvas', async () => {
     window.history.replaceState(null, '', '/');
     const { container } = render(<App />);
@@ -73,13 +73,56 @@ describe('landing and sign-in crossfade', () => {
     expect(container.querySelector('.lp-fluid')).toBe(canvas);
   });
 
-  it('does not animate Get started to sign-up', async () => {
+  it('animates Get started to sign-up and back, one persistent canvas', async () => {
     window.history.replaceState(null, '', '/');
     const { container } = render(<App />);
-    fireEvent.click((await screen.findAllByRole('button', { name: 'Get started' }))[0]);
+    await screen.findByRole('button', { name: 'Sign in' });
+    const canvas = container.querySelector('.public-shell > .lp-fluid');
+    expect(canvas).toBeTruthy();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Get started' })[0]);
+    expect(await screen.findByText('Create your account')).toBeTruthy();
+    expect(window.location.pathname).toBe('/signup');
+    expect(container.querySelector('.si-page-signup.page-enter')).toBeTruthy();
+    expect(container.querySelector('.page-leaving-wrap .lp.page-leaving')).toBeTruthy();
+    expect(container.querySelectorAll('.lp-fluid')).toHaveLength(1);
+    expect(container.querySelector('.lp-fluid')).toBe(canvas);
+    // Sign-up to sign-in crossfades too.
+    await waitFor(
+      () => expect(container.querySelector('.page-leaving')).toBeNull(),
+      { timeout: 2000 },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText('Welcome back')).toBeTruthy();
+    expect(container.querySelector('.si-page.page-enter')).toBeTruthy();
+    expect(container.querySelector('.page-leaving-wrap .si-page-signup.page-leaving')).toBeTruthy();
+    expect(container.querySelector('.lp-fluid')).toBe(canvas);
+    // And sign-in back to sign-up via the account row.
+    await waitFor(
+      () => expect(container.querySelector('.page-leaving')).toBeNull(),
+      { timeout: 2000 },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Sign up' }));
+    expect(await screen.findByText('Create your account')).toBeTruthy();
+    expect(container.querySelector('.si-page-signup.page-enter')).toBeTruthy();
+    expect(container.querySelector('.lp-fluid')).toBe(canvas);
+    // Back to home from sign-up, then browser back returns to sign-up.
+    await waitFor(
+      () => expect(container.querySelector('.page-leaving')).toBeNull(),
+      { timeout: 2000 },
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Back to home/ }));
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    expect(container.querySelector('.lp.page-enter')).toBeTruthy();
+    expect(container.querySelector('.page-leaving-wrap .si-page-signup.page-leaving')).toBeTruthy();
+    expect(container.querySelector('.lp-fluid')).toBe(canvas);
+    await waitFor(
+      () => expect(container.querySelector('.page-leaving')).toBeNull(),
+      { timeout: 2000 },
+    );
+    act(() => { window.history.back(); });
     await waitFor(() => expect(window.location.pathname).toBe('/signup'));
-    expect(container.querySelector('.page-enter')).toBeNull();
-    expect(container.querySelector('.page-leaving')).toBeNull();
+    expect(container.querySelector('.si-page-signup.page-enter')).toBeTruthy();
+    expect(container.querySelector('.lp-fluid')).toBe(canvas);
   });
 
   it('reduced motion navigates instantly with no snapshot', async () => {
@@ -113,13 +156,13 @@ describe('landing and sign-in crossfade', () => {
     await waitFor(() => expect(document.activeElement?.classList.contains('si-hero')).toBe(true));
   });
 
-  it('crossfade CSS: constant theme background, 360ms overlap, no white flash', () => {
+  it('crossfade CSS: constant theme background, 300ms overlap, no white flash', () => {
     const css = readFileSync('src/styles/design-system.css', 'utf8');
     expect(css).toContain('html:has(.public-shell)');
     expect(css).toContain('background: var(--landing-background)');
     expect(css).toContain('scrollbar-gutter: stable');
-    expect(css).toMatch(/\.page-enter \{\s*animation: page-crossfade-in 360ms/);
-    expect(css).toMatch(/\.page-leaving \{[^}]*animation: page-crossfade-out 360ms/);
+    expect(css).toMatch(/\.page-enter \{\s*animation: page-crossfade-in 300ms/);
+    expect(css).toMatch(/\.page-leaving \{[^}]*animation: page-crossfade-out 300ms/);
     expect(css).toMatch(/\.public-shell > \.lp,\s*\.public-shell > \.si-page,\s*\.page-leaving-wrap > \.lp,\s*\.page-leaving-wrap > \.si-page \{\s*background: transparent;/);
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.page-enter, \.page-leaving \{ animation: none; \}/);
     // Outgoing page holds while the incoming page fades in beneath.

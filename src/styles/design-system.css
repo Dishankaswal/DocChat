@@ -293,12 +293,12 @@ video {
   }
 }
 
-/* Landing <-> sign-in transition. Both pages share one shell with a
+/* Landing / sign-in / sign-up transition. Both pages share one shell with a
    constant theme background and a single persistent Fluid Blue
    canvas, so navigation never flashes white (or black) and the
    trail never resets. The incoming page fades in while an inert
    snapshot of the outgoing page fades out above it: a true
-   overlapping crossfade, 360ms, opacity only so headers and logos
+   overlapping crossfade, 300ms, opacity only so headers and logos
    do not slide. */
 html:has(.public-shell) {
   background: var(--landing-background);
@@ -337,7 +337,7 @@ html:has(.public-shell) {
   z-index: 1;
 }
 .page-enter {
-  animation: page-crossfade-in 360ms ease both;
+  animation: page-crossfade-in 300ms ease both;
 }
 @keyframes page-crossfade-in {
   from { opacity: 0; }
@@ -352,7 +352,7 @@ html:has(.public-shell) {
 }
 .page-leaving {
   pointer-events: none;
-  animation: page-crossfade-out 360ms ease both;
+  animation: page-crossfade-out 300ms ease both;
 }
 /* Hold the outgoing page briefly while the incoming page fades in
    beneath it, so combined coverage stays high through the middle
