@@ -120,11 +120,74 @@ describe('landing and sign-in crossfade', () => {
     expect(css).toContain('scrollbar-gutter: stable');
     expect(css).toMatch(/\.page-enter \{\s*animation: page-crossfade-in 360ms/);
     expect(css).toMatch(/\.page-leaving \{[^}]*animation: page-crossfade-out 360ms/);
-    expect(css).toMatch(/\.public-shell > \.lp,\s*\.public-shell > \.si-page \{\s*background: transparent;/);
+    expect(css).toMatch(/\.public-shell > \.lp,\s*\.public-shell > \.si-page,\s*\.page-leaving-wrap > \.lp,\s*\.page-leaving-wrap > \.si-page \{\s*background: transparent;/);
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.page-enter, \.page-leaving \{ animation: none; \}/);
-    // Sign-in header aligns with the landing nav so the logo holds still.
+    // Outgoing page holds while the incoming page fades in beneath.
+    expect(css).toMatch(/@keyframes page-crossfade-out \{\s*0% \{ opacity: 1; \}\s*35% \{ opacity: 1; \}\s*100% \{ opacity: 0; \}/);
+    // Sign-in header inner mirrors the landing nav inner container
+    // exactly so the logo holds still; percentage header padding
+    // left it at the 32px floor on wide screens.
     const signinCss = readFileSync('src/styles/signin.css', 'utf8');
-    expect(signinCss).toContain('height: 68px');
-    expect(signinCss).toContain('padding: 0 max(32px, calc((100% - 1200px) / 2))');
+    const landingCss = readFileSync('src/components/LandingPage.css', 'utf8');
+    expect(landingCss).toContain('.lp-nav-inner { width: min(1200px, 100% - 64px); margin-inline: auto; height: 68px;');
+    expect(signinCss).toMatch(/\.si-header-inner \{\s*width: min\(1200px, 100% - 64px\);\s*margin-inline: auto;\s*height: 68px;/);
+    expect(signinCss).not.toContain('max(32px, calc((100% - 1200px) / 2))');
+    // Brand font beats the .si-page button reset.
+    expect(signinCss).toMatch(/\.si-page \.si-brand \{[^}]*font-size: 18px;/);
+  });
+
+  it('renders the snapshot in the same commit as the incoming page', async () => {
+    window.history.replaceState(null, '', '/');
+    const { container } = render(<App />);
+    await screen.findByRole('button', { name: 'Sign in' });
+    const shell = container.querySelector('.public-shell');
+    const canvas = container.querySelector('.lp-fluid');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    // No await: both pages must already overlap in this commit, not
+    // appear a frame later from an effect.
+    expect(container.querySelector('.si-page.page-enter')).toBeTruthy();
+    expect(container.querySelector('.page-leaving-wrap .lp.page-leaving')).toBeTruthy();
+    expect(container.querySelector('.public-shell')).toBe(shell);
+    expect(container.querySelector('.lp-fluid')).toBe(canvas);
+    fireEvent.click(screen.getByRole('button', { name: /Back to home/ }));
+    expect(container.querySelector('.lp.page-enter')).toBeTruthy();
+    expect(container.querySelector('.page-leaving-wrap .si-page.page-leaving')).toBeTruthy();
+    expect(container.querySelector('.public-shell')).toBe(shell);
+    expect(container.querySelector('.lp-fluid')).toBe(canvas);
+  });
+
+  it('computed cascade: transparent snapshot, stacking, header container', async () => {
+    const style = document.createElement('style');
+    style.textContent = [
+      readFileSync('src/styles/design-system.css', 'utf8'),
+      readFileSync('src/components/LandingPage.css', 'utf8'),
+      readFileSync('src/styles/signin.css', 'utf8'),
+    ].join('\n');
+    document.head.appendChild(style);
+    try {
+      window.history.replaceState(null, '', '/');
+      const { container } = render(<App />);
+      await screen.findByRole('button', { name: 'Sign in' });
+      fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+      const snapshot = container.querySelector('.page-leaving-wrap > .lp');
+      const wrap = container.querySelector('.page-leaving-wrap');
+      const canvas = container.querySelector('.public-shell > .lp-fluid');
+      const headerInner = container.querySelector('.si-header-inner');
+      const brand = container.querySelector('.si-brand');
+      // Snapshot must not paint an opaque page background over the
+      // fluid canvas and incoming page.
+      expect(['transparent', 'rgba(0, 0, 0, 0)']).toContain(
+        window.getComputedStyle(snapshot).backgroundColor,
+      );
+      expect(window.getComputedStyle(wrap).position).toBe('fixed');
+      expect(window.getComputedStyle(wrap).zIndex).toBe('60');
+      expect(window.getComputedStyle(canvas).position).toBe('fixed');
+      expect(window.getComputedStyle(canvas).zIndex).toBe('0');
+      expect(window.getComputedStyle(headerInner).width).toContain('1200px');
+      expect(window.getComputedStyle(headerInner).height).toBe('68px');
+      expect(window.getComputedStyle(brand).fontSize).toBe('18px');
+    } finally {
+      style.remove();
+    }
   });
 });

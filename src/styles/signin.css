@@ -50,19 +50,28 @@ html:has(.si-page) { scrollbar-gutter: stable; }
 }
 
 .si-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  /* Match the landing nav height and container edge so the logo
-     does not jump when crossfading between the two pages. */
-  height: 68px;
-  padding: 0 max(32px, calc((100% - 1200px) / 2));
   border-bottom: 1px solid var(--si-border);
   background: var(--landing-nav);
   backdrop-filter: blur(10px);
 }
-.si-brand {
+/* Mirror the landing nav inner container exactly (same width rule,
+   auto margins and height) so the logo sits at the identical x
+   position on both pages and holds still through the crossfade.
+   Percentage padding on the header itself resolved against its
+   containing block and left the logo at the 32px floor on wide
+   screens, hundreds of pixels from the landing logo. */
+.si-header-inner {
+  width: min(1200px, 100% - 64px);
+  margin-inline: auto;
+  height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+/* Scoped to beat the .si-page button font reset, which otherwise
+   shrank the brand below the landing wordmark size. */
+.si-page .si-brand {
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -531,7 +540,7 @@ html:has(.si-page) { scrollbar-gutter: stable; }
   .si-hero { font-size: 32px; }
   .si-sample { display: none; }
   .si-form-area { padding: 28px 20px 36px; align-items: flex-start; }
-  .si-header { padding: 13px 18px; }
+  .si-header-inner { width: calc(100% - 36px); height: 60px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .si-page *, .si-page *::before, .si-page *::after {

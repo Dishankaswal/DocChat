@@ -94,23 +94,25 @@ function SignInPage({ onBackHome, onDemo, onModeChange, animateEnter = false, fo
   return (
     <div className={animateEnter ? 'si-page page-enter' : 'si-page'} ref={rootRef}>
       <header className="si-header">
-        <button type="button" className="si-brand" onClick={onBackHome} aria-label="DocChat home">
-          <span className="si-logo" aria-hidden="true">{I.logo}</span>
-          <span>DocChat</span>
-        </button>
-        <div className="si-header-actions">
-          <button type="button" className="si-back" onClick={onBackHome}>
-            ← Back to home
+        <div className="si-header-inner">
+          <button type="button" className="si-brand" onClick={onBackHome} aria-label="DocChat home">
+            <span className="si-logo" aria-hidden="true">{I.logo}</span>
+            <span>DocChat</span>
           </button>
-          <button
-            type="button"
-            className="si-theme-toggle"
-            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-            aria-pressed={theme === 'dark'}
-            onClick={toggleTheme}
-          >
-            {theme === 'dark' ? I.sun : I.moon}
-          </button>
+          <div className="si-header-actions">
+            <button type="button" className="si-back" onClick={onBackHome}>
+              ← Back to home
+            </button>
+            <button
+              type="button"
+              className="si-theme-toggle"
+              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              aria-pressed={theme === 'dark'}
+              onClick={toggleTheme}
+            >
+              {theme === 'dark' ? I.sun : I.moon}
+            </button>
+          </div>
         </div>
       </header>
       <main className="si-main">
