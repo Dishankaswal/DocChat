@@ -261,6 +261,11 @@ describe('landing page phase 7', () => {
       expect(fluidSource).toContain(guard);
     }
     expect(fluidSource).not.toMatch(/useState/);
+    // Tuned to the top of the approved subtle range so the trail is
+    // clearly visible in both themes without obscuring content.
+    expect(fluidSource).toContain('const PEAK_OPACITY = { light: 0.18, dark: 0.25 };');
+    expect(fluidSource).toContain('const MID_GRADIENT_RATIO = 0.6;');
+    expect(fluidSource).toContain('peak * fade * MID_GRADIENT_RATIO');
     expect(landingCss).toContain('@media (hover: none), (pointer: coarse)');
   });
 
