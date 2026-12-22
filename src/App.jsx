@@ -30,6 +30,10 @@ function App() {
     return parseRoute();
   });
   const [showSplash, setShowSplash] = useState(false);
+  // Smooth enter transition only between the landing page and
+  // sign-in, in either direction (clicks and browser back/forward).
+  const [pageEnter, setPageEnter] = useState({ animate: false, focusHeading: false });
+  const keyboardNavRef = useRef(false);
   const [appReady, setAppReady] = useState(false);
   const initialSessionCheckedRef = useRef(false);
   const sessionRef = useRef(null);
@@ -38,10 +42,36 @@ function App() {
     routeRef.current = route;
   }, [route]);
 
+  // Track whether navigation came from the keyboard so focus can
+  // land on the new page heading without hijacking mouse users.
+  useEffect(() => {
+    const onKey = (event) => {
+      if (['Tab', 'Enter', ' '].includes(event.key) || (event.altKey && event.key.startsWith('Arrow'))) {
+        keyboardNavRef.current = true;
+      }
+    };
+    const onPointer = () => { keyboardNavRef.current = false; };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('pointerdown', onPointer);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('pointerdown', onPointer);
+    };
+  }, []);
+
   // Back / forward: re-read the URL and render that page.
   useEffect(() => subscribeToRoute((next) => {
     applyLegacyRedirect();
-    setRoute(parseRoute());
+    const parsed = parseRoute();
+    const pageKey = (r) => (r.name === 'landing'
+      ? 'landing'
+      : r.name === 'auth' && r.authMode === 'login' ? 'signin' : 'other');
+    const from = pageKey(routeRef.current);
+    const to = pageKey(parsed);
+    const animate = (from === 'landing' && to === 'signin') || (from === 'signin' && to === 'landing');
+    setPageEnter({ animate, focusHeading: animate && keyboardNavRef.current });
+    routeRef.current = parsed;
+    setRoute(parsed);
     if (next.name === 'landing') {
       requestAnimationFrame(() => scrollToHashTarget(window.location.hash));
     }
@@ -133,12 +163,16 @@ function App() {
         </Suspense>
       ) : !session && route.name === 'landing' ? (
         <LandingPage
+          animateEnter={pageEnter.animate}
+          focusHeading={pageEnter.focusHeading}
           onSignIn={() => openAuth('login')}
           onGetStarted={() => openAuth('signup')}
           onDemo={openDemo}
         />
       ) : !session && (route.authMode || 'login') === 'login' ? (
         <SignInPage
+          animateEnter={pageEnter.animate}
+          focusHeading={pageEnter.focusHeading}
           onBackHome={backHome}
           onDemo={openDemo}
           onModeChange={(mode) => navigate(AUTH_PATHS[mode])}
