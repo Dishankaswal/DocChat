@@ -14,7 +14,20 @@ import { appViewPath, chatPath } from '../utils/navigation';
 
 function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail, avatarUrl, onReady, route, onNavigate }) {
   const chat = useDocChat(userId);
-  const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth > 768);
+  const [sidebarOpen, setSidebarOpen] = useState(() => {
+    if (window.innerWidth <= 768) return false;
+    try {
+      const stored = window.localStorage.getItem('docchat-sidebar-open');
+      if (stored !== null) return stored === 'true';
+    } catch { /* storage unavailable: fall through to default */ }
+    return true;
+  });
+  useEffect(() => {
+    if (window.innerWidth <= 768) return;
+    try {
+      window.localStorage.setItem('docchat-sidebar-open', String(sidebarOpen));
+    } catch { /* storage unavailable: state still works for the session */ }
+  }, [sidebarOpen]);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   // Source viewer split: percentage of the main workspace, draggable
   // divider, clamped so neither panel becomes unusable.
