@@ -2577,3 +2577,148 @@
   .fullscreen-chat.proposed-layout .document-selector,
   .fullscreen-chat.proposed-layout .document-selector.closing { animation: none; }
 }
+
+/* Documents dropdown visual refinement. */
+.fullscreen-chat.proposed-layout .document-selector {
+  width: min(356px, calc(100vw - 32px));
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--dropdown);
+  box-shadow: 0 12px 32px color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+.fullscreen-chat.proposed-layout .document-selector .sources-popover-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.fullscreen-chat.proposed-layout .document-selector .sources-popover-heading {
+  min-width: 0;
+}
+.fullscreen-chat.proposed-layout .document-selector .sources-popover-head strong {
+  display: block;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--foreground);
+}
+.fullscreen-chat.proposed-layout .document-selector .sources-popover-head small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted-foreground);
+}
+.fullscreen-chat.proposed-layout .document-selector .sources-popover-close {
+  flex: none;
+  margin: -2px -2px 0 0;
+}
+.fullscreen-chat.proposed-layout .document-selector .sources-search {
+  height: 36px;
+  margin: 0 0 10px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+}
+.fullscreen-chat.proposed-layout .document-selector .sources-search:focus-within {
+  border-color: var(--primary);
+  outline: 2px solid color-mix(in srgb, var(--primary) 35%, transparent);
+  outline-offset: 0;
+}
+.fullscreen-chat.proposed-layout .document-selector .sources-search input {
+  font-size: 13px;
+  color: var(--foreground);
+}
+.fullscreen-chat.proposed-layout .document-selector .sources-select-all {
+  padding: 2px 6px 8px;
+  font-size: 12px;
+}
+.fullscreen-chat.proposed-layout .document-selector .sources-list {
+  gap: 2px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.fullscreen-chat.proposed-layout .document-selector .sources-item {
+  min-height: 36px;
+  padding: 7px 6px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 7px;
+  background: transparent;
+  font-size: 13px;
+  color: var(--foreground);
+}
+.fullscreen-chat.proposed-layout .document-selector .sources-item:hover {
+  background: var(--sidebar-hover);
+}
+.fullscreen-chat.proposed-layout .document-selector .sources-item.selected {
+  background: transparent;
+}
+.fullscreen-chat.proposed-layout .document-selector .sources-item input[type='checkbox'] {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+.fullscreen-chat.proposed-layout .document-selector .sources-item-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: var(--foreground);
+}
+.fullscreen-chat.proposed-layout .document-selector .doc-status {
+  flex: none;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.fullscreen-chat.proposed-layout .document-selector .doc-status svg {
+  width: 12px;
+  height: 12px;
+}
+.fullscreen-chat.proposed-layout .document-selector .sources-footer {
+  padding: 10px 6px 0;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.fullscreen-chat.proposed-layout .document-selector .sources-footer button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.fullscreen-chat.proposed-layout .document-selector .sources-footer button:hover:not(:disabled) {
+  color: var(--primary-hover);
+  text-decoration: underline;
+}
+.fullscreen-chat.proposed-layout .document-selector .sources-footer button:disabled {
+  color: var(--muted-foreground);
+  cursor: not-allowed;
+}
+@media (max-width: 640px) {
+  .fullscreen-chat.proposed-layout .document-selector {
+    left: 0;
+    right: 0;
+    width: 100%;
+  }
+}

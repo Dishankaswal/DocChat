@@ -38,7 +38,8 @@ describe('unified document selector', () => {
     const onSelectFiles = vi.fn();
     renderComposer({ selectedFiles: ['f1'], onSelectFiles });
     fireEvent.click(screen.getByRole('button', { name: /Documents, 1 of 5/ }));
-    expect(screen.getByText(/1,254 tokens/)).toBeTruthy();
+    expect(screen.getByText(/, 1,254 tokens/)).toBeTruthy();
+    expect(screen.getAllByTitle(/Resume\.pdf · 1,254 tokens/)).toBeTruthy();
     expect(screen.getAllByText('Indexed').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Not indexed').length).toBeGreaterThan(0);
     const selectAll = screen.getByLabelText('Select all visible documents');
@@ -54,9 +55,8 @@ describe('unified document selector', () => {
     expect(onSelectFiles).toHaveBeenCalledWith([]);
   });
 
-  it('manage documents navigates, Escape closes and refocuses trigger', () => {
-    const onOpenDocuments = vi.fn();
-    renderComposer({ onOpenDocuments });
+  it('no manage documents link in dropdown, Escape closes and refocuses trigger', () => {
+    renderComposer();
     const trigger = screen.getByRole('button', { name: /Documents, 0 of 5/ });
     expect(trigger.querySelector('.sources-count').className).not.toContain('active');
     fireEvent.click(trigger);
@@ -64,8 +64,8 @@ describe('unified document selector', () => {
     expect(screen.queryByRole('dialog', { name: 'Select documents' })).toBeNull();
     expect(document.activeElement).toBe(trigger);
     fireEvent.click(trigger);
-    fireEvent.click(screen.getByRole('button', { name: 'Manage documents' }));
-    expect(onOpenDocuments).toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Manage documents' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Close document selector' })).toBeTruthy();
   });
 
   it('empty, loading and error states are distinct', () => {
@@ -88,7 +88,7 @@ describe('unified document selector', () => {
   it('selector CSS uses tokens, popover dimensions and mobile fallback', () => {
     const css = readFileSync('src/styles/workspace.css', 'utf8');
     expect(css).toContain('.document-selector');
-    expect(css).toContain('width: min(420px, calc(100vw - 32px))');
+    expect(css).toContain('width: min(356px, calc(100vw - 32px))');
     expect(css).toContain('max-height: 300px');
     expect(css).toContain('background: var(--primary)');
     expect(css).toContain('@media (max-width: 640px)');
@@ -191,5 +191,30 @@ describe('documents dropdown dismissal', () => {
     expect(css).toContain('max-width: calc(100vw - 32px)');
     expect(css).toContain('.document-selector.closing');
     expect(css).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.fullscreen-chat\.proposed-layout \.document-selector/);
+  });
+});
+
+describe('documents dropdown visual refinement', () => {
+  it('icon-free aligned rows, footer count and blue clear, heading single line', () => {
+    const { container } = renderComposer({ selectedFiles: ['f1'] });
+    fireEvent.click(screen.getByRole('button', { name: /Documents, 1 of 5/ }));
+    const panelEl = container.querySelector('#composer-documents-panel');
+    expect(panelEl.querySelector('.doc-file-icon')).toBeNull();
+    expect(panelEl.querySelector('.sources-popover-head strong').textContent).toBe('Select documents');
+    expect(panelEl.querySelector('.sources-popover-head small').textContent).toBe('Choose documents for this conversation.');
+    const row = panelEl.querySelector('.sources-item');
+    expect(row.querySelector('input[type="checkbox"]')).toBeTruthy();
+    expect(row.querySelector('.sources-item-name').textContent).toContain('Resume.pdf');
+    expect(row.querySelector('.doc-status').textContent).toContain('Indexed');
+    const footer = panelEl.querySelector('.sources-footer');
+    expect(footer.textContent).toContain('1 of 5 selected');
+    expect(footer.querySelector('button').textContent).toBe('Clear selection');
+    const css = readFileSync('src/styles/workspace.css', 'utf8');
+    const block = css.slice(css.indexOf('Documents dropdown visual refinement'));
+    expect(block).toContain('width: min(356px, calc(100vw - 32px))');
+    expect(block).toContain('white-space: nowrap');
+    expect(block).toContain('background: transparent');
+    expect(block).toContain('border: 1px solid var(--border)');
+    expect(block).toContain('color: var(--primary)');
   });
 });

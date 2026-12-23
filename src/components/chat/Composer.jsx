@@ -47,7 +47,7 @@ const Composer = forwardRef(function Composer(
     files = [], selectedFiles = [], indexedIds = [], indexingId = null,
     wouldExceedLimit = () => false, uploadProgress = '',
     filesLoading = false, filesError = '', onRetryLoad,
-    onToggleFile, onSelectFiles, onUploadFile, onOpenDocuments,
+    onToggleFile, onSelectFiles, onUploadFile,
   },
   textareaRef
 ) {
@@ -213,11 +213,8 @@ const Composer = forwardRef(function Composer(
           {(open || closing) && (
             <div id="composer-documents-panel" ref={panelRef} aria-hidden={closing || undefined} className={`sources-popover document-selector${closing ? ' closing' : ''}`} role="dialog" aria-label="Select documents">
               <div className="sources-popover-head">
-                <span><strong>Select documents</strong><small>Choose documents for this conversation.</small></span>
-                <span className="sources-popover-actions">
-                  <button type="button" onClick={() => { close(); onOpenDocuments?.(); }}>Manage documents</button>
-                  <button type="button" className="sources-popover-close" aria-label="Close document selector" title="Close" onClick={() => close(true)}>{ICONS.x}</button>
-                </span>
+                <span className="sources-popover-heading"><strong>Select documents</strong><small>Choose documents for this conversation.</small></span>
+                <button type="button" className="sources-popover-close" aria-label="Close document selector" title="Close" onClick={() => close(true)}>{ICONS.x}</button>
               </div>
               <div className="sources-search">
                 <span aria-hidden="true">{ICONS.search}</span>
@@ -261,11 +258,13 @@ const Composer = forwardRef(function Composer(
                       </div>
                     ) : visible.map((file) => {
                       const isSelected = selectedFiles.includes(file.id);
-                      const { kind, icon } = fileIcon(file);
                       const status = documentStatus(file, indexedIds, indexingId);
                       const [statusIcon, statusLabel, statusTitle] = STATUS[status];
+                      const tokenTitle = Number.isFinite(file.token_estimate)
+                        ? `${file.file_name} · ${file.token_estimate.toLocaleString()} tokens`
+                        : file.file_name;
                       return (
-                        <label key={file.id} className={`sources-item${isSelected ? ' selected' : ''}`}>
+                        <label key={file.id} className={`sources-item${isSelected ? ' selected' : ''}`} title={tokenTitle}>
                           <input
                             type="checkbox"
                             aria-label={`Select document ${file.file_name}`}
@@ -273,14 +272,8 @@ const Composer = forwardRef(function Composer(
                             disabled={!isSelected && wouldExceedLimit(file.id)}
                             onChange={() => onToggleFile?.(file.id)}
                           />
-                          <span className={`doc-file-icon ${kind}`} aria-hidden="true">{icon}</span>
-                          <span className="sources-item-text">
-                            <span className="sources-item-name" title={file.file_name}>{file.file_name}</span>
-                            <small>
-                              {Number.isFinite(file.token_estimate) ? `${file.token_estimate.toLocaleString()} tokens · ` : ''}
-                              <span className={`doc-status ${status}`} title={statusTitle}>{statusIcon}{statusLabel}</span>
-                            </small>
-                          </span>
+                          <span className="sources-item-name" title={tokenTitle}>{file.file_name}{Number.isFinite(file.token_estimate) && <span className="sr-only">, {file.token_estimate.toLocaleString()} tokens</span>}</span>
+                          <span className={`doc-status ${status}`} title={statusTitle}>{statusIcon}{statusLabel}</span>
                         </label>
                       );
                     })}
