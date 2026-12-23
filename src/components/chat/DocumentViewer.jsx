@@ -3,203 +3,264 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { docChatRepository } from '../../data/docchatRepository';
 import { restoreFlattenedMarkdown, safeMarkdownComponents } from '../../utils/safeMarkdown.jsx';
+import { excerptHighlights } from '../../utils/pdfHighlight.js';
 
-const ZOOMS = [50, 75, 100, 125, 150, 200];
-
-const excerptIconProps = {
-  viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75,
-  strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
+const ZOOMS = [75, 100, 125, 150, 200];
+const iconProps = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
+const I = {
+  file: <svg {...iconProps}><path d="M15 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M15 3v5h5" /></svg>,
+  copy: <svg {...iconProps} data-icon="copy"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>,
+  check: <svg {...iconProps} data-icon="check"><path d="M20 6 9 17l-5-5" /></svg>,
+  warn: <svg {...iconProps}><path d="M15 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M15 3v5h5M12 11v4m0 3h.01" /></svg>,
+  chevL: <svg {...iconProps}><path d="m15 6-6 6 6 6" /></svg>,
+  chevR: <svg {...iconProps}><path d="m9 6 6 6-6 6" /></svg>,
+  chevD: <svg {...iconProps}><path d="m6 9 6 6 6-6" /></svg>,
 };
-const ExcerptCopyIcon = () => (
-  <svg {...excerptIconProps} data-icon="copy">
-    <rect x="9" y="9" width="13" height="13" rx="2" />
-    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-  </svg>
-);
-const ExcerptCheckIcon = () => (
-  <svg {...excerptIconProps} data-icon="check"><path d="M20 6 9 17l-5-5" /></svg>
-);
+function formatBytes(n) {
+  if (!Number.isFinite(n)) return null;
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
 
 function DocumentViewer({ file, citation, onClose }) {
-  const totalPages = file?.page_count || null;
   const citedPage = citation?.pageNumber ?? citation?.page_number ?? 1;
   const citationKey = `${citation?.documentId ?? ''}:${citation?.chunkIndex ?? citation?.chunk_index ?? ''}:${citedPage}`;
   const [pageState, setPageState] = useState({ key: citationKey, page: citedPage });
   const page = pageState.key === citationKey ? pageState.page : citedPage;
   const setPage = (next) => setPageState({ key: citationKey, page: next });
-  const [zoom, setZoom] = useState(100);
-  const [signedState, setSignedState] = useState({ fileId: null, url: null, error: false });
-  const signedUrl = signedState.fileId === file?.id ? signedState.url : null;
-  const status = !file?.storage_path
-    ? 'unavailable'
-    : signedState.fileId !== file?.id
-      ? 'loading'
-      : signedState.error
-        ? 'error'
-        : signedUrl
-          ? 'ready'
-          : 'unavailable';
+  const [zoom, setZoom] = useState('fit');
+  const [attempt, setAttempt] = useState(0);
+  const [signed, setSigned] = useState({ fileId: null, url: null, error: false });
+  const [pdfState, setPdfState] = useState({ fileId: null, status: 'idle', total: null, highlights: [] });
+  const [imageUrl, setImageUrl] = useState(null);
+  const canvasRef = useRef(null);
+  const stageRef = useRef(null);
+  const pdfRef = useRef(null);
   const [excerptCopy, setExcerptCopy] = useState({ content: null, state: 'idle' });
-  const excerptCopyState =
-    excerptCopy.content === citation?.content ? excerptCopy.state : 'idle';
-  const setExcerptCopyState = (state) =>
-    setExcerptCopy({ content: citation?.content, state });
-  const excerptCopyTimerRef = useRef(null);
-  useEffect(() => () => clearTimeout(excerptCopyTimerRef.current), []);
+  const excerptCopyState = excerptCopy.content === citation?.content ? excerptCopy.state : 'idle';
+  const timerRef = useRef(null);
+  useEffect(() => () => clearTimeout(timerRef.current), []);
 
-  // The viewer stays mounted across citation changes (no remount, so
-  // chat scroll and composer are untouched); page state above is
-  // keyed by citation so it follows the cited page.
+  const isPdf = file?.file_type === 'application/pdf' || /\.pdf$/i.test(file?.file_name || '');
+  const isImage = /^image\//.test(file?.file_type || '');
+  const totalPages = pdfState.fileId === file?.id && pdfState.total ? pdfState.total : file?.page_count || null;
+  const signedUrl = signed.fileId === file?.id ? signed.url : null;
 
   useEffect(() => {
     let cancelled = false;
     if (!file?.storage_path) return undefined;
     const fileId = file.id;
     docChatRepository.createSignedDocumentUrl(file.storage_path)
-      .then((url) => {
-        if (!cancelled) setSignedState({ fileId, url, error: false });
-      })
-      .catch(() => {
-        if (!cancelled) setSignedState({ fileId, url: null, error: true });
-      });
+      .then((url) => { if (!cancelled) setSigned({ fileId, url, error: !url }); })
+      .catch(() => { if (!cancelled) setSigned({ fileId, url: null, error: true }); });
     return () => { cancelled = true; };
-  }, [file?.id, file?.storage_path]);
+  }, [file?.id, file?.storage_path, attempt]);
+
+  // Embedded rendering: the signed Supabase URL cannot be framed
+  // (CSP frame-src allows only the CAPTCHA origin, which produced the
+  // browser broken-document icon). Fetch the bytes instead
+  // (connect-src already allows Supabase) and render with PDF.js on
+  // canvas, keeping the private bucket and signed-URL access model.
+  useEffect(() => {
+    if (!signedUrl || !isPdf) return undefined;
+    let cancelled = false;
+    let task;
+    const fileId = file.id;
+    (async () => {
+      try {
+        const [pdfjs, worker] = await Promise.all([
+          import('pdfjs-dist'),
+          import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+        ]);
+        pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
+        const res = await fetch(signedUrl);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.arrayBuffer();
+        if (cancelled) return;
+        task = pdfjs.getDocument({ data, standardFontDataUrl: '/pdfjs/standard_fonts/', cMapUrl: '/pdfjs/cmaps/', cMapPacked: true });
+        const pdf = await task.promise;
+        if (cancelled) { pdf.destroy(); return; }
+        pdfRef.current = pdf;
+        setPdfState({ fileId, status: 'ready', total: pdf.numPages, highlights: [] });
+      } catch {
+        if (!cancelled) setPdfState({ fileId, status: 'error', total: null, highlights: [] });
+      }
+    })();
+    return () => { cancelled = true; task?.destroy?.(); pdfRef.current?.destroy?.(); pdfRef.current = null; };
+  }, [signedUrl, isPdf, file?.id]);
+
+  useEffect(() => {
+    if (!signedUrl || !isImage) return undefined;
+    let cancelled = false; let objectUrl;
+    fetch(signedUrl).then((r) => { if (!r.ok) throw new Error(); return r.blob(); })
+      .then((blob) => { if (!cancelled) { objectUrl = URL.createObjectURL(blob); setImageUrl(objectUrl); } })
+      .catch(() => { if (!cancelled) setPdfState({ fileId: file.id, status: 'error', total: null, highlights: [] }); });
+    return () => { cancelled = true; if (objectUrl) URL.revokeObjectURL(objectUrl); setImageUrl(null); };
+  }, [signedUrl, isImage, file?.id]);
+
+  useEffect(() => {
+    const pdf = pdfRef.current;
+    if (!pdf || pdfState.status !== 'ready' || !canvasRef.current) return undefined;
+    let cancelled = false; let renderTask;
+    (async () => {
+      try {
+        const pdfPage = await pdf.getPage(Math.min(page, pdf.numPages));
+        const base = pdfPage.getViewport({ scale: 1 });
+        const stageWidth = stageRef.current?.clientWidth ? stageRef.current.clientWidth - 32 : base.width;
+        const scale = zoom === 'fit' ? Math.max(0.25, stageWidth / base.width) : zoom / 100;
+        const viewport = pdfPage.getViewport({ scale });
+        const canvas = canvasRef.current;
+        if (!canvas || cancelled) return;
+        const ratio = window.devicePixelRatio || 1;
+        canvas.width = Math.floor(viewport.width * ratio);
+        canvas.height = Math.floor(viewport.height * ratio);
+        canvas.style.width = `${viewport.width}px`;
+        canvas.style.height = `${viewport.height}px`;
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        renderTask = pdfPage.render({ canvasContext: ctx, viewport });
+        await renderTask.promise;
+        if (cancelled) return;
+        if (page === citedPage && citation?.content) {
+          const text = await pdfPage.getTextContent();
+          const unit = pdfPage.getViewport({ scale: 1 });
+          // Item transforms are in unscaled page space; y grows upward
+          // there, so convert against the unscaled viewport height.
+          const items = text.items.map((it) => ({ ...it, transform: [...it.transform.slice(0, 4), it.transform[4], unit.height - it.transform[5]] }));
+          if (!cancelled) setPdfState((s) => ({ ...s, highlights: excerptHighlights(items, citation.content, unit) }));
+        } else if (!cancelled) {
+          setPdfState((s) => (s.highlights.length ? { ...s, highlights: [] } : s));
+        }
+      } catch (err) {
+        if (!cancelled && err?.name !== 'RenderingCancelledException') {
+          setPdfState((s) => ({ ...s, status: 'error' }));
+        }
+      }
+    })();
+    return () => { cancelled = true; renderTask?.cancel?.(); };
+  }, [pdfState.status, page, zoom, citedPage, citation?.content]);
 
   if (!file) return null;
   const clampPage = (next) => {
-    const value = Number.isFinite(next) ? Math.round(next) : 1;
-    setPage(Math.max(1, totalPages ? Math.min(value, totalPages) : value));
+    const v = Number.isFinite(next) ? Math.round(next) : 1;
+    setPage(Math.max(1, totalPages ? Math.min(v, totalPages) : v));
   };
-  const viewerSrc = signedUrl
-    ? `${signedUrl}#page=${page}&zoom=${zoom}`
-    : null;
+  const stepZoom = (dir) => {
+    const current = zoom === 'fit' ? 100 : zoom;
+    const idx = ZOOMS.reduce((best, z, i) => (Math.abs(z - current) < Math.abs(ZOOMS[best] - current) ? i : best), 0);
+    setZoom(ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, idx + dir))]);
+  };
   const excerpt = citation?.content?.trim();
   const section = citation ? (citation.chunkIndex ?? citation.chunk_index) : null;
-  const sectionLabel = citation?.pageNumber || citation?.page_number
-    ? `Page ${citedPage}${section !== null && section !== undefined ? `, section ${section + 1}` : ''}`
-    : section !== null && section !== undefined
-      ? `Section ${section + 1}`
-      : null;
-  // Partial when persistence flagged truncation, or a legacy excerpt
-  // sits exactly at the old hard cap and ends mid-sentence.
-  const excerptPartial = Boolean(
-    excerpt &&
-      (citation?.truncated ||
-        (excerpt.length >= 2000 && !/[.!?…]["')\]]?$/.test(excerpt)))
-  );
-  const isPaginated =
-    Boolean(file.storage_path) &&
-    (file.file_type === 'application/pdf' ||
-      /\.pdf$/i.test(file.file_name || '') ||
-      Number.isInteger(file.page_count));
+  const excerptPartial = Boolean(excerpt && (citation?.truncated || (excerpt.length >= 2000 && !/[.!?…]["')\]]?$/.test(excerpt))));
+  const status = !file.storage_path ? 'unavailable'
+    : signed.error || (pdfState.fileId === file.id && pdfState.status === 'error') ? 'error'
+    : isPdf ? (pdfState.fileId === file.id && pdfState.status !== 'idle' ? pdfState.status : 'loading')
+    : isImage ? (imageUrl ? 'ready' : 'loading')
+    : 'unavailable';
+  const meta = [isPdf ? 'PDF' : file.file_type, formatBytes(file.file_size), totalPages ? `${totalPages} pages` : null].filter(Boolean).join(' · ');
 
   return (
     <aside className="document-viewer" aria-label={`Document viewer ${file.file_name}`}>
       <div className="document-viewer-header">
-        <span className="document-viewer-title" title={file.file_name}>
-          <span aria-hidden="true">▤</span> {file.file_name}
+        <span className="document-viewer-fileicon" aria-hidden="true">{I.file}</span>
+        <span className="document-viewer-titlewrap">
+          <span className="document-viewer-title" title={file.file_name}>{file.file_name}</span>
+          {meta && <small className="document-viewer-filemeta">{meta}</small>}
         </span>
         <span className="document-viewer-header-actions">
-          {signedUrl && (
-            <a href={signedUrl} target="_blank" rel="noreferrer" aria-label="Open document in new tab" title="Open in new tab">↗</a>
-          )}
+          {signedUrl && <a className="document-viewer-open" href={signedUrl} target="_blank" rel="noreferrer" aria-label="Open document in new tab">Open PDF</a>}
           <button type="button" onClick={onClose} aria-label="Close document viewer" title="Close viewer">×</button>
         </span>
       </div>
 
-      {isPaginated && (
-      <div className="document-viewer-toolbar">
-        <button type="button" aria-label="Previous page" disabled={page <= 1} onClick={() => clampPage(page - 1)}>‹</button>
-        <label className="document-viewer-page">
-          <input
-            aria-label="Page number"
-            type="number"
-            min="1"
-            max={totalPages || undefined}
-            value={page}
-            onChange={(e) => clampPage(Number(e.target.value))}
-          />
-          <span>/ {totalPages || '–'}</span>
-        </label>
-        <button type="button" aria-label="Next page" disabled={totalPages ? page >= totalPages : false} onClick={() => clampPage(page + 1)}>›</button>
-        <span className="document-viewer-toolbar-sep" aria-hidden="true" />
-        <button type="button" aria-label="Zoom out" disabled={zoom <= ZOOMS[0]} onClick={() => setZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)])}>−</button>
-        <select aria-label="Zoom level" value={zoom} onChange={(e) => setZoom(Number(e.target.value))}>
-          {ZOOMS.map((z) => <option key={z} value={z}>{z}%</option>)}
-        </select>
-        <button type="button" aria-label="Zoom in" disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => setZoom(ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + 1)])}>+</button>
-      </div>
-      )}
-
-      <div className="document-viewer-scroll">
-        <h2 className="document-viewer-heading">Source preview</h2>
-        <p className="document-viewer-meta">
-          Extracted content{sectionLabel ? ` · ${sectionLabel}` : ''}
-        </p>
-
-        {excerpt ? (
-          <div className="document-viewer-excerpt">
-            <div className="document-viewer-excerpt-head">
-              <strong>
-                Cited excerpt{citation?.pageNumber || citation?.page_number ? ` · page ${citedPage}` : section !== null && section !== undefined ? ` · section ${section + 1}` : ''}
-              </strong>
-              <button
-                type="button"
-                className={`excerpt-copy-btn copy-feedback-btn${excerptCopyState === 'copied' ? ' copied' : ''}`}
-                aria-label={excerptCopyState === 'copied' ? 'Excerpt copied' : 'Copy cited excerpt'}
-                title={excerptCopyState === 'idle' ? 'Copy excerpt' : undefined}
-                data-tooltip={excerptCopyState === 'copied' ? 'Copied' : excerptCopyState === 'failed' ? 'Could not copy' : undefined}
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(excerpt);
-                    setExcerptCopyState('copied');
-                  } catch {
-                    setExcerptCopyState('failed');
-                  }
-                  clearTimeout(excerptCopyTimerRef.current);
-                  excerptCopyTimerRef.current = setTimeout(() => setExcerptCopyState('idle'), 2000);
-                }}
-              >
-                {excerptCopyState === 'copied' ? <ExcerptCheckIcon /> : <ExcerptCopyIcon />}
-              </button>
-            </div>
+      {excerpt && (
+        <details className="document-viewer-excerpt" open>
+          <summary>
+            <strong>Cited excerpt{citation?.pageNumber || citation?.page_number ? ` · page ${citedPage}` : section !== null && section !== undefined ? ` · section ${section + 1}` : ''}</strong>
+            <span className="document-viewer-excerpt-chevron" aria-hidden="true">{I.chevD}</span>
+          </summary>
+          <div className="document-viewer-excerpt-scroll">
             <div className="document-viewer-excerpt-body">
               <ReactMarkdown remarkPlugins={[remarkGfm]} components={safeMarkdownComponents}>
                 {restoreFlattenedMarkdown(excerpt)}
               </ReactMarkdown>
             </div>
-            {excerptPartial && (
-              <p className="document-viewer-partial">
-                This is a partial excerpt. Only part of the cited section is stored.
-              </p>
-            )}
+            {excerptPartial && <p className="document-viewer-partial">This is a partial excerpt. Only part of the cited section is stored.</p>}
+            <button
+              type="button"
+              className={`excerpt-copy-btn copy-feedback-btn${excerptCopyState === 'copied' ? ' copied' : ''}`}
+              aria-label={excerptCopyState === 'copied' ? 'Excerpt copied' : 'Copy cited excerpt'}
+              title={excerptCopyState === 'idle' ? 'Copy excerpt' : undefined}
+              data-tooltip={excerptCopyState === 'copied' ? 'Copied' : excerptCopyState === 'failed' ? 'Could not copy' : undefined}
+              onClick={async () => {
+                try { await navigator.clipboard.writeText(excerpt); setExcerptCopy({ content: citation?.content, state: 'copied' }); }
+                catch { setExcerptCopy({ content: citation?.content, state: 'failed' }); }
+                clearTimeout(timerRef.current);
+                timerRef.current = setTimeout(() => setExcerptCopy({ content: citation?.content, state: 'idle' }), 2000);
+              }}
+            >{excerptCopyState === 'copied' ? I.check : I.copy}</button>
           </div>
-        ) : null}
+        </details>
+      )}
 
-        <div className="document-viewer-body">
-          {status === 'loading' && <p className="document-viewer-note" role="status">Loading document…</p>}
-          {status === 'unavailable' && (
-            <p className="document-viewer-note">
-              {excerpt
-                ? 'The original file is not stored for this document, so only the cited excerpt above can be shown.'
-                : 'This source is unavailable: neither the original file nor a cited excerpt is stored for it.'}
-            </p>
-          )}
-          {status === 'error' && (
-            <p className="document-viewer-note" role="alert">Could not load the original file. Try closing and reopening the viewer.</p>
-          )}
-          {status === 'ready' && viewerSrc && (
-            <iframe
-              key={`${page}-${zoom}`}
-              title={`${file.file_name} page ${page}`}
-              src={viewerSrc}
-              className="document-viewer-frame"
-            />
-          )}
+      {isPdf && file.storage_path && (
+        <div className="document-viewer-toolbar">
+          <button type="button" className="pdf-tool-btn" aria-label="Previous page" disabled={page <= 1} onClick={() => clampPage(page - 1)}>{I.chevL}</button>
+          <label className="document-viewer-page">
+            <input aria-label="Page number" type="number" min="1" max={totalPages || undefined} value={page} onChange={(e) => clampPage(Number(e.target.value))} />
+            <span>/ {totalPages || '–'}</span>
+          </label>
+          <button type="button" className="pdf-tool-btn" aria-label="Next page" disabled={totalPages ? page >= totalPages : false} onClick={() => clampPage(page + 1)}>{I.chevR}</button>
+          <span className="document-viewer-toolbar-sep" aria-hidden="true" />
+          <span className="pdf-zoom-controls">
+            <button type="button" className="pdf-tool-btn" aria-label="Zoom out" disabled={zoom === ZOOMS[0]} onClick={() => stepZoom(-1)}>−</button>
+            <span className="pdf-zoom-selectwrap">
+              <select className="pdf-zoom-select" aria-label="Zoom level" value={zoom} onChange={(e) => setZoom(e.target.value === 'fit' ? 'fit' : Number(e.target.value))}>
+                {ZOOMS.map((z) => <option key={z} value={z}>{z}%</option>)}
+                <option value="fit">Fit width</option>
+              </select>
+              <span className="pdf-zoom-chevron" aria-hidden="true">{I.chevD}</span>
+            </span>
+            <button type="button" className="pdf-tool-btn" aria-label="Zoom in" disabled={zoom === ZOOMS[ZOOMS.length - 1]} onClick={() => stepZoom(1)}>+</button>
+          </span>
         </div>
+      )}
+
+      <div className="document-viewer-scroll" ref={stageRef}>
+        <h2 className="sr-only">Source preview</h2>
+        {status === 'loading' && (
+          <div className="pdf-skeleton" role="status" aria-label="Loading document preview">
+            <span /><span /><span /><span />
+          </div>
+        )}
+        {status === 'unavailable' && (
+          <p className="document-viewer-note">{excerpt
+            ? 'The original file is not stored for this document, so only the cited excerpt above can be shown.'
+            : 'This source is unavailable: neither the original file nor a cited excerpt is stored for it.'}</p>
+        )}
+        {status === 'error' && (
+          <div className="pdf-error" role="alert">
+            <span className="pdf-error-icon" aria-hidden="true">{I.warn}</span>
+            <strong>Unable to load document preview</strong>
+            <span className="pdf-error-actions">
+              <button type="button" onClick={() => setAttempt((a) => a + 1)}>Retry</button>
+              {signedUrl && <a href={signedUrl} target="_blank" rel="noreferrer">Open PDF</a>}
+            </span>
+          </div>
+        )}
+        {isPdf && status !== 'error' && status !== 'unavailable' && (
+          <div className="pdf-page-wrap" style={{ visibility: status === 'ready' ? 'visible' : 'hidden' }}>
+            <canvas ref={canvasRef} className="pdf-page-canvas" aria-label={`${file.file_name} page ${page}`} />
+            {pdfState.highlights.map((h, i) => (
+              <span key={i} className="pdf-highlight" aria-hidden="true" style={{ left: `${h.left}%`, top: `${h.top}%`, width: `${h.width}%`, height: `${h.height}%` }} />
+            ))}
+          </div>
+        )}
+        {isImage && imageUrl && <img className="document-viewer-image" src={imageUrl} alt={file.file_name} />}
       </div>
     </aside>
   );
 }
-
 export default DocumentViewer;
