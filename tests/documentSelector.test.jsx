@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createRef } from 'react';
+import { createRef, useState } from 'react';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -216,5 +216,96 @@ describe('documents dropdown visual refinement', () => {
     expect(block).toContain('background: transparent');
     expect(block).toContain('border: 1px solid var(--border)');
     expect(block).toContain('color: var(--primary)');
+  });
+});
+
+describe('selector clearance above the chips row', () => {
+  // Composer top edge in viewport coordinates; chips appearing move
+  // it up because the composer is anchored to the bottom.
+  let wrapTop = 600;
+  const originalRect = HTMLElement.prototype.getBoundingClientRect;
+  const mockRects = () => {
+    HTMLElement.prototype.getBoundingClientRect = function rect() {
+      if (this.classList?.contains('input-wrapper')) {
+        return { left: 280, top: wrapTop, width: 642, height: 768 - wrapTop - 40, right: 922, bottom: 728 };
+      }
+      if (this.classList?.contains('documents-btn')) {
+        return { left: 330, top: 686, width: 150, height: 32, right: 480, bottom: 718 };
+      }
+      return originalRect.call(this);
+    };
+  };
+  afterEach(() => { HTMLElement.prototype.getBoundingClientRect = originalRect; wrapTop = 600; });
+
+  const Harness = () => {
+    const [selectedFiles, setSelectedFiles] = useState(['f1', 'f2']);
+    return (
+      <Composer ref={createRef()} input="" loading={false} failedQuestion=""
+        onInput={vi.fn()} onSend={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()}
+        files={files} selectedFiles={selectedFiles} indexedIds={['f1', 'f2']}
+        wouldExceedLimit={() => false}
+        onToggleFile={(id) => setSelectedFiles((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))}
+        onSelectFiles={setSelectedFiles} onUploadFile={vi.fn()} />
+    );
+  };
+
+  it('anchors above the composer so chip remove icons stay clickable, and removal keeps it open with counts in sync', () => {
+    mockRects();
+    const { container } = render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: /Documents, 2 of 5/ }));
+    const panelEl = container.querySelector('#composer-documents-panel');
+    // jsdom viewport is 1024x768. Panel bottom edge sits 10px above
+    // the composer top (600), clear of the chips row inside it, and
+    // not down at the Documents button (top 686) as before.
+    expect(panelEl.style.bottom).toBe('178px');
+    expect(panelEl.style.left).toBe('330px');
+    expect(panelEl.style.maxHeight).toBe('520px');
+    const remove = screen.getByRole('button', { name: 'Remove Resume.pdf from selection' });
+    fireEvent.mouseDown(remove);
+    fireEvent.click(remove);
+    expect(container.querySelector('#composer-documents-panel')).toBe(panelEl);
+    expect(panelEl.className).not.toContain('closing');
+    expect(screen.queryByRole('button', { name: 'Remove Resume.pdf from selection' })).toBeNull();
+    expect(screen.getByRole('button', { name: /Documents, 1 of 5/ }).textContent).toContain('1/5');
+    expect(panelEl.querySelector('.sources-footer').textContent).toContain('1 of 5 selected');
+    expect(screen.getByLabelText('Select document Resume.pdf').checked).toBe(false);
+    expect(screen.getByLabelText('Select document lion.png').checked).toBe(true);
+    // Removing a chip does not move the panel.
+    expect(panelEl.style.bottom).toBe('178px');
+  });
+
+  it('panel bottom clears the chips row in a stateful select-while-open flow', () => {
+    mockRects();
+    wrapTop = 634;
+    const Stateful = () => {
+      const [selectedFiles, setSelectedFiles] = useState([]);
+      return (
+        <Composer ref={createRef()} input="" loading={false} failedQuestion=""
+          onInput={vi.fn()} onSend={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()}
+          files={files} selectedFiles={selectedFiles} indexedIds={['f1', 'f2']}
+          wouldExceedLimit={() => false}
+          onToggleFile={(id) => {
+            wrapTop = selectedFiles.includes(id) ? 634 : 600;
+            setSelectedFiles((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+          }}
+          onSelectFiles={setSelectedFiles} onUploadFile={vi.fn()} />
+      );
+    };
+    const { container } = render(<Stateful />);
+    fireEvent.click(screen.getByRole('button', { name: /Documents, 0 of 5/ }));
+    const panelEl = container.querySelector('#composer-documents-panel');
+    expect(panelEl.style.bottom).toBe('144px');
+    fireEvent.click(screen.getByLabelText('Select document Resume.pdf'));
+    expect(screen.getByRole('button', { name: 'Remove Resume.pdf from selection' })).toBeTruthy();
+    expect(panelEl.style.bottom).toBe('178px');
+    expect(panelEl.className).not.toContain('closing');
+    // Removing the chip shrinks the composer but the panel stays put.
+    const remove = screen.getByRole('button', { name: 'Remove Resume.pdf from selection' });
+    fireEvent.mouseDown(remove);
+    fireEvent.click(remove);
+    expect(panelEl.style.bottom).toBe('178px');
+    expect(panelEl.className).not.toContain('closing');
+    expect(screen.getByRole('button', { name: /Documents, 0 of 5/ }).textContent).toContain('0/5');
+    expect(panelEl.querySelector('.sources-footer').textContent).toContain('0 of 5 selected');
   });
 });
