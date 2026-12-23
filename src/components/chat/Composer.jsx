@@ -84,18 +84,29 @@ const Composer = forwardRef(function Composer(
     window.clearTimeout(closeTimerRef.current);
     closeTimerRef.current = window.setTimeout(() => setClosing(false), 180);
   };
+  // Anchor the panel above the whole composer in viewport
+  // coordinates, not above the Documents button: anchoring to the
+  // button put the panel over the textarea and the selected-document
+  // chips row, covering each chip's remove icon while open. Sitting
+  // above the composer keeps the chips clickable, and fixed
+  // coordinates keep the panel still while chips come and go.
+  const anchorPanel = (keepClearance = false) => {
+    const trigger = triggerRef.current?.getBoundingClientRect();
+    const wrap = wrapRef.current?.getBoundingClientRect();
+    if (!trigger?.width || !wrap?.width) return;
+    const bottom = window.innerHeight - wrap.top + 10;
+    setPanelStyle((prev) => ({
+      position: 'fixed',
+      left: Math.max(16, Math.min(trigger.left, window.innerWidth - 372)),
+      // While open the panel only ever moves up, if chips appearing
+      // or wrapping grow the composer into it. It never drops back
+      // down when chips are removed, so it cannot shake.
+      bottom: keepClearance && prev ? Math.max(prev.bottom, bottom) : bottom,
+      maxHeight: Math.max(160, Math.min(520, wrap.top - 26)),
+    }));
+  };
   const openPanel = () => {
-    // Anchor the panel to the trigger in viewport coordinates so
-    // chips appearing/disappearing (which grow the composer) cannot
-    // move or shake the open selector.
-    const rect = triggerRef.current?.getBoundingClientRect();
-    if (rect && rect.width) {
-      setPanelStyle({
-        position: 'fixed',
-        left: Math.max(16, Math.min(rect.left, window.innerWidth - 372)),
-        bottom: window.innerHeight - rect.top + 10,
-      });
-    }
+    anchorPanel();
     window.clearTimeout(closeTimerRef.current);
     setClosing(false);
     openRef.current = true;
@@ -127,6 +138,12 @@ const Composer = forwardRef(function Composer(
   }, [open]);
 
   const selected = files.filter((f) => selectedFiles.includes(f.id));
+  // Chips appearing or wrapping grow the composer upwards; lift the
+  // open panel just enough to stay clear of the chips row.
+  useLayoutEffect(() => {
+    if (open) anchorPanel(true);
+    // anchorPanel reads refs only; re-run when selection size changes.
+  }, [open, selected.length]);
   const visible = files.filter((f) => f.file_name.toLowerCase().includes(query.trim().toLowerCase()));
   const visibleSelected = visible.filter((f) => selectedFiles.includes(f.id)).length;
   const allVisibleSelected = visible.length > 0 && visibleSelected === visible.length;
