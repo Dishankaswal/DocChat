@@ -2722,3 +2722,74 @@
     width: 100%;
   }
 }
+
+/* UI finishing: PDF viewer, transitions, signature cursor. */
+.fullscreen-chat.proposed-layout .document-viewer-header { display: flex; align-items: center; gap: 10px; padding: 12px 14px; }
+.fullscreen-chat.proposed-layout .document-viewer-fileicon { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 8px; background: var(--pdf-icon-bg, var(--sidebar-hover)); color: var(--pdf-icon-fg, var(--primary)); }
+.fullscreen-chat.proposed-layout .document-viewer-fileicon svg { width: 18px; height: 18px; }
+.fullscreen-chat.proposed-layout .document-viewer-titlewrap { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fullscreen-chat.proposed-layout .document-viewer-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--foreground); }
+.fullscreen-chat.proposed-layout .document-viewer-filemeta { font-size: 11px; color: var(--muted-foreground); }
+.fullscreen-chat.proposed-layout .document-viewer-header-actions { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.fullscreen-chat.proposed-layout .document-viewer-open { padding: 6px 10px; border: 1px solid var(--border); border-radius: 7px; font-size: 12px; font-weight: 500; color: var(--foreground); text-decoration: none; }
+.fullscreen-chat.proposed-layout .document-viewer-open:hover { background: var(--sidebar-hover); }
+.fullscreen-chat.proposed-layout .document-viewer-excerpt { flex: none; margin: 12px 14px 0; padding: 0; border-left: 3px solid #D6A400; background: #FFF1AB; color: #202938; border-radius: 8px; }
+.fullscreen-chat.proposed-layout .document-viewer-excerpt summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; cursor: pointer; list-style: none; }
+.fullscreen-chat.proposed-layout .document-viewer-excerpt summary::-webkit-details-marker { display: none; }
+.fullscreen-chat.proposed-layout .document-viewer-excerpt summary strong { color: #202938; font-size: 12px; }
+.fullscreen-chat.proposed-layout .document-viewer-excerpt-chevron svg { width: 14px; height: 14px; display: block; transition: transform 180ms ease; }
+.fullscreen-chat.proposed-layout .document-viewer-excerpt[open ] .document-viewer-excerpt-chevron svg { transform: rotate(180deg); }
+.fullscreen-chat.proposed-layout .document-viewer-excerpt-scroll { position: relative; max-height: 168px; overflow-y: auto; padding: 0 36px 10px 12px; }
+.fullscreen-chat.proposed-layout .document-viewer-excerpt-body, .fullscreen-chat.proposed-layout .document-viewer-excerpt-body p, .fullscreen-chat.proposed-layout .document-viewer-excerpt-body strong, .fullscreen-chat.proposed-layout .document-viewer-excerpt-body li { color: #202938; font-size: 12.5px; }
+.fullscreen-chat.proposed-layout .document-viewer-excerpt .excerpt-copy-btn { position: absolute; top: 0; right: 6px; color: #202938; }
+.fullscreen-chat.proposed-layout .document-viewer-toolbar { display: flex; align-items: center; gap: 6px; padding: 10px 14px; }
+.fullscreen-chat.proposed-layout .pdf-tool-btn { width: 32px; height: 32px; flex: none; display: grid; place-items: center; padding: 0; border: 1px solid var(--border); border-radius: 7px; background: var(--background); color: var(--foreground); font-size: 16px; }
+.fullscreen-chat.proposed-layout .pdf-tool-btn svg { width: 15px; height: 15px; }
+.fullscreen-chat.proposed-layout .pdf-tool-btn:hover:not(:disabled) { background: var(--sidebar-hover); }
+.fullscreen-chat.proposed-layout .pdf-tool-btn:disabled { opacity: .45; }
+.fullscreen-chat.proposed-layout .document-viewer-page { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted-foreground); }
+.fullscreen-chat.proposed-layout .document-viewer-page input { width: 44px; height: 32px; padding: 0 6px; border: 1px solid var(--border); border-radius: 7px; background: var(--background); color: var(--foreground); font: inherit; text-align: center; }
+.fullscreen-chat.proposed-layout .document-viewer-toolbar-sep { width: 1px; height: 20px; margin: 0 4px; background: var(--border); }
+.fullscreen-chat.proposed-layout .pdf-zoom-controls { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.fullscreen-chat.proposed-layout .pdf-zoom-selectwrap { position: relative; display: inline-flex; }
+.fullscreen-chat.proposed-layout .pdf-zoom-select { width: 76px; height: 32px; padding: 0 22px 0 9px; border: 1px solid var(--border); border-radius: 7px; background: var(--background); color: var(--foreground); font: inherit; font-size: 12px; appearance: none; }
+.fullscreen-chat.proposed-layout .pdf-zoom-chevron { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); pointer-events: none; color: var(--muted-foreground); }
+.fullscreen-chat.proposed-layout .pdf-zoom-chevron svg { width: 13px; height: 13px; display: block; }
+.fullscreen-chat.proposed-layout .pdf-tool-btn:focus-visible, .fullscreen-chat.proposed-layout .pdf-zoom-select:focus-visible, .fullscreen-chat.proposed-layout .document-viewer-page input:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.fullscreen-chat.proposed-layout .document-viewer-scroll { padding: 14px; overflow: auto; background: var(--sidebar-hover); }
+.fullscreen-chat.proposed-layout .pdf-page-wrap { position: relative; width: fit-content; max-width: none; margin: 0 auto; box-shadow: 0 2px 14px rgb(0 0 0 / .16); background: #fff; }
+.fullscreen-chat.proposed-layout .pdf-page-canvas { display: block; background: #fff; }
+.fullscreen-chat.proposed-layout .pdf-highlight { position: absolute; background: #FFF1AB; opacity: .55; mix-blend-mode: multiply; pointer-events: none; }
+.fullscreen-chat.proposed-layout .pdf-skeleton { display: flex; flex-direction: column; gap: 14px; width: min(100%, 520px); aspect-ratio: 1 / 1.3; margin: 0 auto; padding: 36px; border-radius: 6px; background: var(--background); }
+.fullscreen-chat.proposed-layout .pdf-skeleton span { height: 14px; border-radius: 4px; background: var(--sidebar-hover); animation: pdf-skeleton-pulse 1.2s ease-in-out infinite; }
+.fullscreen-chat.proposed-layout .pdf-skeleton span:nth-child(2) { width: 86%; } .fullscreen-chat.proposed-layout .pdf-skeleton span:nth-child(3) { width: 72%; } .fullscreen-chat.proposed-layout .pdf-skeleton span:nth-child(4) { width: 58%; }
+@keyframes pdf-skeleton-pulse { 50% { opacity: .45; } }
+.fullscreen-chat.proposed-layout .pdf-error { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 48px 20px; text-align: center; color: var(--foreground); font-size: 13px; }
+.fullscreen-chat.proposed-layout .pdf-error-icon svg { width: 36px; height: 36px; color: var(--muted-foreground); }
+.fullscreen-chat.proposed-layout .pdf-error-actions { display: inline-flex; gap: 8px; }
+.fullscreen-chat.proposed-layout .pdf-error-actions button, .fullscreen-chat.proposed-layout .pdf-error-actions a { padding: 7px 14px; border: 1px solid var(--border); border-radius: 7px; background: var(--background); color: var(--foreground); font: inherit; font-size: 12px; font-weight: 500; text-decoration: none; }
+.fullscreen-chat.proposed-layout .document-viewer-image { max-width: 100%; display: block; margin: 0 auto; border-radius: 6px; }
+
+/* Restrained transitions (mount-only, no replay on state updates). */
+@keyframes ui-page-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes ui-chip-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+@keyframes ui-menu-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.fullscreen-chat.proposed-layout .documents-workspace, .fullscreen-chat.proposed-layout .app-panel-scroll { animation: ui-page-in 200ms ease-out; }
+.fullscreen-chat.proposed-layout .chat-empty-state { animation: ui-page-in 220ms ease-out; }
+.fullscreen-chat.proposed-layout .selected-doc-chip { animation: ui-chip-in 120ms ease-out; }
+.fullscreen-chat.proposed-layout .account-popover, .fullscreen-chat.proposed-layout .documents-row-menu { animation: ui-menu-in 150ms ease-out; }
+.fullscreen-chat.proposed-layout .chat-workspace.viewer-open .document-viewer { transition: flex-basis 220ms ease, width 220ms ease; animation-duration: 220ms; }
+.fullscreen-chat.proposed-layout, .fullscreen-chat.proposed-layout .minimalist-sidebar, .fullscreen-chat.proposed-layout .chat-workspace { transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease; }
+
+/* Signature cursor in the workspace (same asset as landing). */
+@media (hover: hover) and (pointer: fine) {
+  .fullscreen-chat.proposed-layout { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M5 3l14 7-6.2 1.8L9.5 18z' fill='%232563EB' stroke='%23FFFFFF' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") 5 3, auto; }
+  .fullscreen-chat.proposed-layout a, .fullscreen-chat.proposed-layout button:not(:disabled), .fullscreen-chat.proposed-layout label, .fullscreen-chat.proposed-layout select, .fullscreen-chat.proposed-layout summary, .fullscreen-chat.proposed-layout [role='button'], .fullscreen-chat.proposed-layout [role='menuitem'] { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M5 3l14 7-6.2 1.8L9.5 18z' fill='%232563EB' stroke='%23FFFFFF' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") 5 3, pointer; }
+  .fullscreen-chat.proposed-layout input[type='text'], .fullscreen-chat.proposed-layout input[type='search'], .fullscreen-chat.proposed-layout input[type='number'], .fullscreen-chat.proposed-layout textarea { cursor: text; }
+  .fullscreen-chat.proposed-layout button:disabled { cursor: not-allowed; }
+  .fullscreen-chat.proposed-layout .viewer-divider, .fullscreen-chat.proposed-layout .sidebar-resize-handle { cursor: ew-resize; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fullscreen-chat.proposed-layout .documents-workspace, .fullscreen-chat.proposed-layout .app-panel-scroll, .fullscreen-chat.proposed-layout .chat-empty-state, .fullscreen-chat.proposed-layout .selected-doc-chip, .fullscreen-chat.proposed-layout .account-popover, .fullscreen-chat.proposed-layout .documents-row-menu, .fullscreen-chat.proposed-layout .pdf-skeleton span { animation: none; }
+  .fullscreen-chat.proposed-layout, .fullscreen-chat.proposed-layout .chat-workspace.viewer-open .document-viewer { transition: none; }
+}

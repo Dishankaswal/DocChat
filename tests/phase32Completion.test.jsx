@@ -222,7 +222,7 @@ describe('excerpt markdown and truncation', () => {
     expect(body.textContent).not.toContain('###');
     expect(document.querySelector('mark')).toBeNull();
     expect(screen.getByText('Source preview')).toBeTruthy();
-    expect(screen.getByText(/Extracted content · Section 1/)).toBeTruthy();
+    expect(screen.getByText(/Cited excerpt · section 1/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Close document viewer' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Copy cited excerpt' })).toBeTruthy();
   });

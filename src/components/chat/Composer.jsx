@@ -54,6 +54,7 @@ const Composer = forwardRef(function Composer(
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   const [query, setQuery] = useState('');
+  const [panelStyle, setPanelStyle] = useState(null);
   const wrapRef = useRef(null);
   const panelRef = useRef(null);
   const triggerRef = useRef(null);
@@ -84,6 +85,17 @@ const Composer = forwardRef(function Composer(
     closeTimerRef.current = window.setTimeout(() => setClosing(false), 180);
   };
   const openPanel = () => {
+    // Anchor the panel to the trigger in viewport coordinates so
+    // chips appearing/disappearing (which grow the composer) cannot
+    // move or shake the open selector.
+    const rect = triggerRef.current?.getBoundingClientRect();
+    if (rect && rect.width) {
+      setPanelStyle({
+        position: 'fixed',
+        left: Math.max(16, Math.min(rect.left, window.innerWidth - 372)),
+        bottom: window.innerHeight - rect.top + 10,
+      });
+    }
     window.clearTimeout(closeTimerRef.current);
     setClosing(false);
     openRef.current = true;
@@ -103,6 +115,9 @@ const Composer = forwardRef(function Composer(
     const onDoc = (e) => {
       if (panelRef.current?.contains(e.target)) return;
       if (triggerRef.current?.contains(e.target)) return;
+      // Removing a document via its chip is part of selection, not
+      // an outside click: the selector stays open.
+      if (e.target.closest?.('.selected-doc-chips')) return;
       close();
     };
     const onKey = (e) => { if (e.key === 'Escape') close(true); };
@@ -211,7 +226,7 @@ const Composer = forwardRef(function Composer(
             )}
           </div>
           {(open || closing) && (
-            <div id="composer-documents-panel" ref={panelRef} aria-hidden={closing || undefined} className={`sources-popover document-selector${closing ? ' closing' : ''}`} role="dialog" aria-label="Select documents">
+            <div id="composer-documents-panel" ref={panelRef} style={panelStyle || undefined} aria-hidden={closing || undefined} className={`sources-popover document-selector${closing ? ' closing' : ''}`} role="dialog" aria-label="Select documents">
               <div className="sources-popover-head">
                 <span className="sources-popover-heading"><strong>Select documents</strong><small>Choose documents for this conversation.</small></span>
                 <button type="button" className="sources-popover-close" aria-label="Close document selector" title="Close" onClick={() => close(true)}>{ICONS.x}</button>

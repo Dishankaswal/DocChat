@@ -1,8 +1,18 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import { cpSync } from 'node:fs';
+
+// Self-host PDF.js standard fonts/CMaps (CSP forbids CDNs).
+const pdfjsAssets = {
+  name: 'pdfjs-assets',
+  generateBundle() {
+    cpSync('node_modules/pdfjs-dist/standard_fonts', 'dist/pdfjs/standard_fonts', { recursive: true });
+    cpSync('node_modules/pdfjs-dist/cmaps', 'dist/pdfjs/cmaps', { recursive: true });
+  },
+};
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), pdfjsAssets],
   build: {
     // Split stable vendor code so app updates do not bust the whole
     // cache on free-tier bandwidth.

@@ -56,6 +56,7 @@ describe('design system', () => {
     expect(Object.keys(pkg.dependencies).sort()).toEqual([
       '@google/genai',
       '@supabase/supabase-js',
+      'pdfjs-dist',
       'react',
       'react-dom',
       'react-markdown',

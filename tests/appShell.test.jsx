@@ -280,12 +280,13 @@ describe('document viewer', () => {
   it('opens cited PDF via signed url with page, zoom and highlighted excerpt', async () => {
     const repo = await import('../src/data/docchatRepository.js');
     const spy = vi.spyOn(repo.docChatRepository, 'createSignedDocumentUrl')
-      .mockResolvedValue('https://example.test/signed/paper.pdf?token=abc');
+      .mockResolvedValue('https://example.test/signed/paper.pdf?token=<redacted>');
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
     const { default: DocumentViewer } = await import('../src/components/chat/DocumentViewer.jsx');
     const onClose = vi.fn();
     render(
       <DocumentViewer
-        file={{ id: 'f9', file_name: 'Research paper.pdf', page_count: 12, storage_path: 'u1/paper.pdf' }}
+        file={{ id: 'f9', file_name: 'Research paper.pdf', file_type: 'application/pdf', page_count: 12, storage_path: 'u1/paper.pdf' }}
         citation={{ documentId: 'f9', fileName: 'Research paper.pdf', pageNumber: 3, content: 'Retrieval augmented generation combines search with generation.' }}
         onClose={onClose}
       />
@@ -293,17 +294,19 @@ describe('document viewer', () => {
     expect(screen.getByText('Research paper.pdf')).toBeTruthy();
     expect(screen.getByText(/Cited excerpt/)).toBeTruthy();
     expect(document.querySelector('.document-viewer-excerpt-body').textContent).toContain('Retrieval augmented');
-    const frame = await screen.findByTitle('Research paper.pdf page 3');
     expect(spy).toHaveBeenCalledWith('u1/paper.pdf');
-    expect(frame.getAttribute('src')).toContain('#page=3&zoom=100');
+    // No framed embed (CSP blocks it); PDF.js canvas + error fallback.
+    expect(document.querySelector('iframe')).toBeNull();
+    expect(await screen.findByText('Unable to load document preview')).toBeTruthy();
+    expect(screen.getByLabelText('Page number').value).toBe('3');
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    expect(screen.getByTitle('Research paper.pdf page 4').getAttribute('src')).toContain('#page=4');
+    expect(screen.getByLabelText('Page number').value).toBe('4');
     fireEvent.change(screen.getByLabelText('Zoom level'), { target: { value: '150' } });
-    expect(screen.getByTitle('Research paper.pdf page 4').getAttribute('src')).toContain('zoom=150');
+    expect(screen.getByLabelText('Zoom level').value).toBe('150');
     expect(screen.getByRole('link', { name: 'Open document in new tab' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Close document viewer' }));
     expect(onClose).toHaveBeenCalled();
-    spy.mockRestore();
+    spy.mockRestore(); fetchSpy.mockRestore();
   });
 
   it('shows excerpt only when original is not stored', async () => {
