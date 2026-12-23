@@ -540,7 +540,6 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
           uploadProgress={chat.uploadProgress}
           onToggleFile={chat.toggleFileSelection}
           onUploadFile={chat.uploadFile}
-          onOpenDocuments={() => goView('documents')}
           indexedIds={chat.indexedIds}
           indexingId={chat.indexingId}
           filesLoading={chat.initialLoading}
