@@ -16,8 +16,9 @@ vi.mock('../src/supabaseClient.js', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },
 }));
 
-const now = new Date(2026, 11, 22, 12);
-const daysAgo = (days) => new Date(2026, 11, 22 - days, 12).toISOString();
+const now = new Date();
+now.setHours(12, 0, 0, 0);
+const daysAgo = (days) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - days, 12).toISOString();
 const chats = [
   { id: 'today', title: 'Today chat', updated_at: daysAgo(0) },
   { id: 'yesterday', title: 'Yesterday chat', updated_at: daysAgo(1) },
