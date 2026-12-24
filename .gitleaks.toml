@@ -7,6 +7,6 @@ useDefault = true
 # was revoked on 2026-12-21 by rotating signing keys and revoking the
 # previous HS256 key. Allowlist only those commits so full-history
 # scans stay green without hiding any new secret.
-[[allowlist]]
+[allowlist]
 description = "Revoked legacy Supabase key in pre-rotation history"
 commits = ["2f1dbe2", "ff2770a"]

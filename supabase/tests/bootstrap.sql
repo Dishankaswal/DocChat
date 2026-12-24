@@ -1,6 +1,7 @@
 -- Minimal Supabase stand-ins so migrations run on plain Postgres+pgvector in CI.
 create extension if not exists pgcrypto;
-create extension if not exists vector;
+create schema if not exists extensions;
+create extension if not exists vector with schema extensions;
 create schema if not exists auth;
 create schema if not exists storage;
 create table if not exists auth.users (id uuid primary key);
