@@ -196,6 +196,9 @@ try {
       await selectorSequence(page, theme, 'new');
       await sidebarSequence(page, theme, false);
       await page.goto(`${base}/app/chat/fixture-chat`);
+      await page.getByRole('button', { name: /Documents, 0 of 3/ }).waitFor();
+      await selectorSequence(page, theme, 'conversation-no-pdf');
+      await page.locator('.sources-section summary').first().click();
       await page.locator('.citation-chip').first().click();
       const canvas = page.locator('.pdf-page-canvas');
       await canvas.waitFor();
@@ -228,6 +231,7 @@ try {
       check(near(await stage.evaluate((el) => el.scrollTop), scroll), `${theme}: PDF scroll preserved`);
       await page.screenshot({ path: `${output}/${theme}-pdf.png` });
       await page.reload();
+      await page.locator('.sources-section summary').first().click();
       await page.locator('.citation-chip').first().click();
       await pause(page);
       check(await page.locator('html').getAttribute('data-theme') === theme, `${theme}: theme survives refresh`);
