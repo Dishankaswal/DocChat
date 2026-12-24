@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Fixed
+
+- Source viewer header no longer clips at narrow panel widths: the
+  filename truncates while Open PDF and the close button stay fully
+  visible, and the PDF toolbar wraps as whole control groups
+  instead of cutting controls off.
+
 ### Changed
 
 - Light theme is now the default for first-time visitors on every

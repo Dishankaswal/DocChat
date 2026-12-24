@@ -3059,3 +3059,93 @@
   background: var(--background);
   color: var(--foreground);
 }
+
+/* Source viewer header and toolbar containment: the filename is
+   the only flexible element, so Open PDF and the close button can
+   never be pushed past the panel edge at any viewer width. The
+   toolbar groups wrap as whole units instead of clipping. */
+.fullscreen-chat.proposed-layout .document-viewer {
+  container-type: inline-size;
+  max-width: 100%;
+}
+@media (min-width: 769px) {
+  .fullscreen-chat.proposed-layout .chat-workspace.viewer-open .document-viewer {
+    max-width: calc(100% - 5px);
+  }
+}
+.fullscreen-chat.proposed-layout .document-viewer-header {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.fullscreen-chat.proposed-layout .document-viewer-titlewrap {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+}
+.fullscreen-chat.proposed-layout .document-viewer-header-actions {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+.fullscreen-chat.proposed-layout .document-viewer-close {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 18px;
+  line-height: 1;
+}
+.fullscreen-chat.proposed-layout .document-viewer-close:hover {
+  background: var(--sidebar-hover);
+  color: var(--foreground);
+}
+.fullscreen-chat.proposed-layout .document-viewer-toolbar {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  flex-wrap: wrap;
+}
+.fullscreen-chat.proposed-layout .document-viewer-page,
+.fullscreen-chat.proposed-layout .pdf-zoom-controls {
+  flex: none;
+}
+@container (max-width: 430px) {
+  .fullscreen-chat.proposed-layout .document-viewer-header {
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .fullscreen-chat.proposed-layout .document-viewer-fileicon {
+    width: 30px;
+    height: 30px;
+  }
+  .fullscreen-chat.proposed-layout .document-viewer-open {
+    padding: 6px 8px;
+  }
+  .fullscreen-chat.proposed-layout .document-viewer-toolbar {
+    gap: 4px;
+    padding: 8px 12px;
+  }
+  .fullscreen-chat.proposed-layout .document-viewer-toolbar-sep {
+    display: none;
+  }
+  .fullscreen-chat.proposed-layout .document-viewer-page input {
+    width: 40px;
+  }
+  .fullscreen-chat.proposed-layout .pdf-zoom-select {
+    width: 84px;
+  }
+}
+@container (max-width: 345px) {
+  .fullscreen-chat.proposed-layout .document-viewer-fileicon {
+    display: none;
+  }
+  .fullscreen-chat.proposed-layout .pdf-zoom-controls {
+    margin-left: 0;
+  }
+}

@@ -349,7 +349,7 @@ function DocumentViewer({ file, citation, onClose, panelResizing = false }) {
         </span>
         <span className="document-viewer-header-actions">
           {signedUrl && <a className="document-viewer-open" href={signedUrl} target="_blank" rel="noreferrer" aria-label="Open document in new tab"><span>Open PDF</span>{I.external}</a>}
-          <button type="button" onClick={onClose} aria-label="Close document viewer" title="Close viewer">×</button>
+          <button type="button" className="document-viewer-close" onClick={onClose} aria-label="Close document viewer" title="Close viewer">×</button>
         </span>
       </div>
 
