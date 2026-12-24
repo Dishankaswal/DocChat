@@ -4,6 +4,11 @@
 
 ### Fixed
 
+- Open PDF in the source viewer header is no longer clipped by a
+  legacy fixed-width header-action rule, and the source panel
+  divider has a wider hit area with pointer capture so dragging
+  resizes reliably on the My Documents route.
+
 - Source viewer header no longer clips at narrow panel widths: the
   filename truncates while Open PDF and the close button stay fully
   visible, and the PDF toolbar wraps as whole control groups

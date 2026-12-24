@@ -171,6 +171,35 @@ describe('source viewer width', () => {
     expect(localStorage.getItem('docchat-viewer-width-pct')).toBe('50');
   });
 
+  it('divider drag resizes on the My Documents route and Open PDF is not fixed at 34px', async () => {
+    localStorage.setItem('docchat-viewer-width-pct', '44');
+    window.history.replaceState(null, '', '/app/documents?document=f1');
+    render(<App />);
+    const divider = await screen.findByRole('separator', { name: 'Resize source viewer' });
+    expect(divider.getAttribute('aria-valuenow')).toBe('44');
+    HTMLElement.prototype.getBoundingClientRect = function rect() {
+      if (this.classList?.contains('chat-workspace')) {
+        return { left: 0, top: 0, width: 1000, height: 768, right: 1000, bottom: 768 };
+      }
+      return originalRect.call(this);
+    };
+    const workspace = document.querySelector('.chat-workspace');
+    pointer(divider, 'pointerdown', { clientX: 560 });
+    pointer(window, 'pointermove', { clientX: 640 });
+    expect(workspace.style.getPropertyValue('--viewer-width')).toBe('36%');
+    expect(divider.getAttribute('aria-valuenow')).toBe('36');
+    pointer(window, 'pointerup', {});
+    expect(localStorage.getItem('docchat-viewer-width-pct')).toBe('36');
+    // Legacy 34px header-action width must be reset for Open PDF,
+    // and the divider hit area must clear the panel edge.
+    expect(workspaceCss).toMatch(
+      /\.document-viewer-header-actions \.document-viewer-open \{\s*width: auto;\s*min-width: max-content;/
+    );
+    expect(workspaceCss).toMatch(
+      /\.viewer-divider \{\s*position: relative;\s*z-index: 30;\s*flex: 0 0 12px;/
+    );
+  });
+
   it('pdf fit re-render is debounced and skipped while dragging', () => {
     const src = readFileSync('src/components/chat/DocumentViewer.jsx', 'utf8');
     expect(src).toContain('panelResizing');

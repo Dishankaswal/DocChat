@@ -128,6 +128,9 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
     // every pointer move; the final width is committed and
     // persisted once, on release.
     let latest = viewerWidthPct;
+    // Capture the pointer so moves keep reaching the drag even when
+    // the cursor crosses the PDF canvas or the documents table.
+    try { divider?.setPointerCapture?.(event.pointerId); } catch { /* capture unsupported */ }
     setViewerDragging(true);
     const move = (e) => {
       const rect = workspaceRef.current?.getBoundingClientRect();
