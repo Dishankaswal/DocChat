@@ -19,7 +19,8 @@
  * Semantic theme tokens (shadcn/ui naming pattern). Components must
  * read these variables, never hardcode palette values. Light is the
  * default; [data-theme='dark'] is set before first paint by
- * public/theme-init.js from the Light/Dark/System preference.
+ * public/theme-init.js: light by default, dark only when the
+ * user explicitly chooses it; the OS setting is never followed.
  */
 :root,
 :root[data-theme='light'] {
@@ -377,4 +378,41 @@ html:has(.public-shell) {
 @media (prefers-reduced-motion: reduce) {
   .page-enter, .page-leaving { animation: none; }
   .page-leaving-wrap { display: none; }
+}
+
+/* Theme switching: light is the default on every surface and dark
+   is an explicit choice, so toggling crossfades the shared surface
+   colours over 200ms instead of snapping. Palettes and the
+   signature cursor are unchanged. */
+html,
+body,
+.public-shell,
+.lp-nav,
+.si-page,
+.gd-page,
+.loading-screen,
+.app-shell-skeleton,
+.app-shell-skeleton-sidebar,
+.app-shell-skeleton-main,
+.fullscreen-chat.proposed-layout,
+.fullscreen-chat.proposed-layout .minimalist-sidebar,
+.fullscreen-chat.proposed-layout .chat-workspace,
+.fullscreen-chat.proposed-layout .document-viewer {
+  transition:
+    background-color 200ms ease,
+    color 200ms ease,
+    border-color 200ms ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  html,
+  body,
+  .public-shell,
+  .lp-nav,
+  .si-page,
+  .gd-page,
+  .loading-screen,
+  .app-shell-skeleton,
+  .fullscreen-chat.proposed-layout {
+    transition: none;
+  }
 }

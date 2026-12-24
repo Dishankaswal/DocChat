@@ -335,8 +335,8 @@ function LandingPage({ onSignIn, onGetStarted, onDemo, animateEnter = false, foc
   useCursorRipple(rootRef);
 
   const toggleTheme = () => {
-    // Same shared preference as the app: explicit light/dark choice,
-    // persisted, and System remains available in Settings.
+    // Same shared preference as the app: light by default, explicit
+    // dark choice persisted across landing, auth and the app.
     const next = theme === 'dark' ? 'light' : 'dark';
     setThemePreference(next);
     setTheme(next);

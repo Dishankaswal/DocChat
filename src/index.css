@@ -3646,21 +3646,20 @@ body { background: #f7f7f8; color: #1a1a1a; }
   .anything-layout .composer-attach-btn { width: 34px; height: 34px; flex-basis: 34px; }
   .anything-layout .input-wrapper .send-btn { width: 36px; height: 36px; flex-basis: 36px; }
 }
-@media (prefers-color-scheme: light) {
-  .anything-layout {
-    --chat-bg: #ffffff;
-    --chat-text: #18181b;
-    --chat-muted: #62626b;
-    --chat-raised: #f1f1f4;
-    --chat-raised-hover: #e6e6eb;
-    --chat-border: #d9d9df;
-  }
-  .anything-layout .code-block-pre { background: #17171a; }
-  .anything-layout .sources-popover { background: #ffffff; color: var(--chat-text); }
-  .anything-layout .sources-search { background: var(--chat-raised); }
-  .anything-layout .sources-item { color: var(--chat-text); }
-  .anything-layout .sources-item:hover { background: var(--chat-raised); }
+/* Light chat tokens follow the chosen theme, never the OS. */
+:root[data-theme='light'] .anything-layout {
+  --chat-bg: #ffffff;
+  --chat-text: #18181b;
+  --chat-muted: #62626b;
+  --chat-raised: #f1f1f4;
+  --chat-raised-hover: #e6e6eb;
+  --chat-border: #d9d9df;
 }
+:root[data-theme='light'] .anything-layout .code-block-pre { background: #17171a; }
+:root[data-theme='light'] .anything-layout .sources-popover { background: #ffffff; color: var(--chat-text); }
+:root[data-theme='light'] .anything-layout .sources-search { background: var(--chat-raised); }
+:root[data-theme='light'] .anything-layout .sources-item { color: var(--chat-text); }
+:root[data-theme='light'] .anything-layout .sources-item:hover { background: var(--chat-raised); }
 @media (prefers-reduced-motion: reduce) {
   .anything-layout .chat-messages-area { scroll-behavior: auto; }
   .anything-layout .status-spinner { animation: none; }

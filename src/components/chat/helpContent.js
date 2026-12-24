@@ -105,8 +105,8 @@ export const HELP_ARTICLES = [
     category: 'account',
     question: 'How do I change the appearance?',
     answer:
-      'Open Settings and choose Light, Dark or System under Appearance in the General tab. System follows your device setting. The appearance toggle at the bottom of the sidebar switches between light and dark quickly. Your choice is saved on this device.',
-    keywords: 'appearance theme light dark system mode settings toggle',
+      'DocChat starts in light mode. Open Settings and choose Light or Dark under Appearance in the General tab, or use the appearance toggle at the bottom of the sidebar. Your choice is saved on this device.',
+    keywords: 'appearance theme light dark mode settings toggle',
   },
   {
     id: 'manage-account',

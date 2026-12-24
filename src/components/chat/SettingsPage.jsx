@@ -38,9 +38,6 @@ const ICONS = {
   moon: (
     <svg {...iconProps} data-icon="moon"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>
   ),
-  monitor: (
-    <svg {...iconProps} data-icon="monitor"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg>
-  ),
   circleCheck: (
     <svg {...iconProps} data-icon="circle-check"><circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" /></svg>
   ),
@@ -70,12 +67,11 @@ const TABS = [
 const APPEARANCES = [
   { value: 'light', label: 'Light', icon: ICONS.sun },
   { value: 'dark', label: 'Dark', icon: ICONS.moon },
-  { value: 'system', label: 'System', icon: ICONS.monitor },
 ];
 
 // Miniature DocChat workspace drawn with CSS: sidebar with logo and
 // navigation lines, main area with a message and a composer with a
-// blue send button. System shows a split light/dark preview.
+// blue send button.
 function ThemePreview({ variant }) {
   const pane = (mode) => (
     <span className={`settings-preview-pane preview-${mode}`}>
@@ -94,14 +90,6 @@ function ThemePreview({ variant }) {
       </span>
     </span>
   );
-  if (variant === 'system') {
-    return (
-      <span className="settings-preview settings-preview-system" aria-hidden="true">
-        {pane('light')}
-        {pane('dark')}
-      </span>
-    );
-  }
   return (
     <span className="settings-preview" aria-hidden="true">
       {pane(variant)}
@@ -113,8 +101,8 @@ function AppearanceSection() {
   const [preference, setPreference] = useState(() => storedThemePreference());
   const cardRefs = useRef([]);
 
-  // Stay in sync when the sidebar toggle or account menu changes the
-  // shared preference, and when the OS theme flips under System.
+  // Stay in sync when the sidebar toggle changes the shared
+  // preference. Light is the default; dark is explicit only.
   useEffect(() => {
     const sync = () => setPreference(storedThemePreference());
     window.addEventListener(THEME_CHANGE_EVENT, sync);
