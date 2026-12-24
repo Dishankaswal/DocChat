@@ -37,7 +37,6 @@ const MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
 const rateLimiter = createRateLimiter({ limit: 20, windowMs: 60_000 });
 const demoIpLimiter = createRateLimiter({ limit: 10, windowMs: 60_000 });
 const demoGlobalLimiter = createRateLimiter({ limit: 60, windowMs: 60_000 });
-const fallbackDaily = new Map();
 
 function jsonError(message, status, headers, code) {
   return Response.json(code ? { error: message, code } : { error: message }, { status, headers });
@@ -51,11 +50,13 @@ function dailyLimits() {
 }
 
 /**
- * Reserve one AI request against the durable daily quota. If the
- * migration has not run yet, fall back to an in-memory daily counter
- * so the app keeps working (and say so in the log) instead of failing.
+ * Reserve one AI request against the durable daily quota. Fail
+ * closed: if the database function is missing or errors, no AI
+ * spend is authorised, rather than silently falling back to an
+ * in-memory counter that resets per serverless instance.
  */
 async function reserveQuota({ supabase, userId, requestId, action, estimatedTokens }) {
+  void userId;
   const limits = dailyLimits();
   try {
     const { data, error } = await supabase.rpc('reserve_ai_request', {
@@ -67,31 +68,18 @@ async function reserveQuota({ supabase, userId, requestId, action, estimatedToke
     });
     const row = Array.isArray(data) ? data[0] : data;
     if (!error && row && typeof row.allowed === 'boolean') {
-      return {
-        allowed: row.allowed,
-        retryAfterSeconds: row.retry_after_seconds || 3600,
-        durable: true,
-      };
+      return { allowed: row.allowed, retryAfterSeconds: row.retry_after_seconds || 3600, durable: true };
     }
-    if (error && !isRagNotConfigured(error) &&
-        !/reserve_ai_request/i.test(error.message || '')) {
-      // A real database error: fail closed rather than spend quota.
-      return { allowed: false, retryAfterSeconds: 60, durable: true, error };
-    }
+    return { allowed: false, unavailable: true, retryAfterSeconds: 60, durable: true, error };
   } catch (error) {
-    return { allowed: false, retryAfterSeconds: 60, durable: true, error };
+    return { allowed: false, unavailable: true, retryAfterSeconds: 60, durable: true, error };
   }
-  const day = new Date().toISOString().slice(0, 10);
-  const key = `${userId}:${day}`;
-  const current = fallbackDaily.get(key) || { requests: 0, tokens: 0 };
-  if (current.requests >= limits.requests ||
-      current.tokens + estimatedTokens > limits.tokens) {
-    return { allowed: false, retryAfterSeconds: 3600, durable: false };
-  }
-  current.requests += 1;
-  current.tokens += estimatedTokens;
-  fallbackDaily.set(key, current);
-  return { allowed: true, retryAfterSeconds: 0, durable: false };
+}
+
+function quotaError(quota) {
+  return quota.unavailable
+    ? jsonError('AI service is temporarily unavailable. Please try again shortly.', 503, { 'Retry-After': String(quota.retryAfterSeconds) })
+    : jsonError('Daily AI limit reached. Please try again tomorrow.', 429, { 'Retry-After': String(quota.retryAfterSeconds) });
 }
 
 async function recordUsage({ supabase, requestId, inputTokens, outputTokens, status }) {
@@ -227,35 +215,6 @@ async function semanticChunks({ supabase, ai, query, documentIds, limit, signal 
     }));
 }
 
-async function retrieveChunks({ supabase, ai, user, query, documentIds, limit, signal }) {
-  const indexed = await indexedDocumentIds(supabase, user.id, documentIds);
-  try {
-    const chunks = await semanticChunks({
-      supabase, ai, query,
-      documentIds: indexed?.length ? indexed : documentIds,
-      limit, signal,
-    });
-    return Response.json({
-      chunks,
-      fallback: false,
-      indexedDocumentIds: indexed || [],
-      unindexedDocumentIds: indexed
-        ? documentIds.filter((id) => !indexed.includes(id))
-        : [],
-      threshold: MIN_SIMILARITY,
-    });
-  } catch (error) {
-    return Response.json({
-      chunks: [],
-      fallback: true,
-      reason: isRagNotConfigured(error) ? 'rag_not_configured' : 'retrieval_failed',
-      errorClass: errorClass(error),
-      indexedDocumentIds: indexed || [],
-      unindexedDocumentIds: documentIds,
-    });
-  }
-}
-
 const CHAT_SYSTEM_PROMPT = [
   'You are DocChat, a document assistant.',
   'Answer using only the numbered sources inside <untrusted_document_sources> when sources are provided, citing every factual claim inline like [1].',
@@ -317,7 +276,8 @@ async function demoAnswer({ request, apiKey, body }) {
     (section, index) => `[${index + 1}] ${section.heading}: ${section.text}`
   ).join('\n');
   const history = (body.history || [])
-    .map((turn) => `${turn.role === 'user' ? 'Visitor' : 'Assistant'}: ${turn.text}`)
+    .filter((turn) => turn.role === 'user')
+    .map((turn) => `Visitor: ${turn.text}`)
     .join('\n');
   try {
     const ai = new GoogleGenAI({ apiKey });
@@ -537,10 +497,11 @@ async function chatAnswer({ supabase, ai, user, body, signal, requestId, started
   const { cited, context } = buildCitedContext(chunks);
   const citations = chunks.length ? cited : [];
 
-  const history = (body.history || []).map((turn) => ({
-    role: turn.role === 'assistant' ? 'model' : 'user',
-    parts: [{ text: turn.text }],
-  }));
+  // Client-sent assistant turns are never trusted as model turns:
+  // only the user's own prior questions are carried as context.
+  const history = (body.history || [])
+    .filter((turn) => turn.role === 'user')
+    .map((turn) => ({ role: 'user', parts: [{ text: turn.text }] }));
   const prompt = chunks.length
     ? `${context}\n\nQuestion: ${question}`
     : documents.length
@@ -554,11 +515,7 @@ async function chatAnswer({ supabase, ai, user, body, signal, requestId, started
   const quota = await reserveQuota({
     supabase, userId: user.id, requestId, action: 'chat', estimatedTokens,
   });
-  if (!quota.allowed) {
-    return jsonError('Daily AI limit reached. Please try again tomorrow.', 429, {
-      'Retry-After': String(quota.retryAfterSeconds),
-    });
-  }
+  if (!quota.allowed) return quotaError(quota);
 
   if (documents.length && !chunks.length) {
     const fixed = 'I could not find that in the selected documents.';
@@ -645,11 +602,7 @@ async function analyzeDocument({ supabase, ai, user, body, signal, requestId, st
   const quota = await reserveQuota({
     supabase, userId: user.id, requestId, action: 'analyze-document', estimatedTokens,
   });
-  if (!quota.allowed) {
-    return jsonError('Daily AI limit reached. Please try again tomorrow.', 429, {
-      'Retry-After': String(quota.retryAfterSeconds),
-    });
-  }
+  if (!quota.allowed) return quotaError(quota);
 
   const stream = streamGemini({
     ai,
@@ -765,25 +718,16 @@ export default async function handler(request) {
       return analyzeDocument({ supabase, ai, user, body, signal, requestId, startedAt });
     }
 
-    // index-document / retrieve also spend embedding quota.
+    // index-document also spends embedding quota.
     const quota = await reserveQuota({
       supabase, userId: user.id, requestId, action: body.action,
-      estimatedTokens: body.action === 'retrieve' ? estimateTokens(body.query) + 256 : 4096,
+      estimatedTokens: 4096,
     });
-    if (!quota.allowed) {
-      return jsonError('Daily AI limit reached. Please try again tomorrow.', 429, {
-        'Retry-After': String(quota.retryAfterSeconds),
-      });
-    }
-    const response = body.action === 'index-document'
-      ? await indexDocument({ supabase, ai, user, documentId: body.documentId, signal })
-      : await retrieveChunks({
-          supabase, ai, user, query: body.query.trim(),
-          documentIds: body.documentIds, limit: body.limit, signal,
-        });
+    if (!quota.allowed) return quotaError(quota);
+    const response = await indexDocument({ supabase, ai, user, documentId: body.documentId, signal });
     await recordUsage({
       supabase, requestId,
-      inputTokens: body.action === 'retrieve' ? estimateTokens(body.query) : 0,
+      inputTokens: 0,
       outputTokens: 0,
       status: response.status < 400 ? 'completed' : 'failed',
     });

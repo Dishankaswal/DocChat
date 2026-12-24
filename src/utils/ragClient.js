@@ -1,5 +1,4 @@
 import { fetchFunction } from './authHeaders';
-import { mergeRetrievalResults, retrieveLocally } from '../../shared/rag.mjs';
 
 async function callFunction(payload) {
   const response = await fetchFunction('/.netlify/functions/gemini', payload);
@@ -28,39 +27,3 @@ export async function indexDocument(documentId) {
   }
 }
 
-/**
- * Retrieve cited source sections for a question. Semantic results are
- * merged with local ranking for any selected document that has no
- * stored chunks yet, so a mixed selection never silently drops the
- * unindexed documents. Returns { chunks, mode } where mode is
- * 'semantic' | 'mixed' | 'local' | 'none'.
- */
-export async function retrieveSources(query, documents) {
-  if (!documents.length) return { chunks: [], mode: 'none' };
-  try {
-    const data = await callFunction({
-      action: 'retrieve',
-      query,
-      documentIds: documents.map((document) => document.id),
-    });
-    if (!data.fallback) {
-      const unindexed = documents.filter((doc) =>
-        (data.unindexedDocumentIds || []).includes(doc.id)
-      );
-      const local = unindexed.length ? retrieveLocally(query, unindexed) : [];
-      const chunks = mergeRetrievalResults(data.chunks || [], local);
-      const mode = local.length && data.chunks?.length
-        ? 'mixed'
-        : local.length
-          ? 'local'
-          : chunks.length
-            ? 'semantic'
-            : 'none';
-      return { chunks, mode };
-    }
-  } catch {
-    // Fall through to local retrieval below.
-  }
-  const chunks = retrieveLocally(query, documents);
-  return { chunks, mode: chunks.length ? 'local' : 'none' };
-}

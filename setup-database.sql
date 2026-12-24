@@ -20,24 +20,28 @@ CREATE INDEX IF NOT EXISTS idx_file_uploads_created_at ON file_uploads(created_a
 ALTER TABLE file_uploads ENABLE ROW LEVEL SECURITY;
 
 -- Create policy: Users can only see their own files
+DROP POLICY IF EXISTS "Users can view their own files" ON file_uploads;
 CREATE POLICY "Users can view their own files"
   ON file_uploads
   FOR SELECT
   USING (auth.uid() = user_id);
 
 -- Create policy: Users can insert their own files
+DROP POLICY IF EXISTS "Users can insert their own files" ON file_uploads;
 CREATE POLICY "Users can insert their own files"
   ON file_uploads
   FOR INSERT
   WITH CHECK (auth.uid() = user_id);
 
 -- Create policy: Users can delete their own files
+DROP POLICY IF EXISTS "Users can delete their own files" ON file_uploads;
 CREATE POLICY "Users can delete their own files"
   ON file_uploads
   FOR DELETE
   USING (auth.uid() = user_id);
 
 -- Create policy: Users can update their own files (index metadata)
+DROP POLICY IF EXISTS "Users can update their own files" ON file_uploads;
 CREATE POLICY "Users can update their own files"
   ON file_uploads
   FOR UPDATE

@@ -1,5 +1,18 @@
 # Changelog
 
+
+## Unreleased
+
+### Fixed
+- Account deletion now checks every storage and row cleanup result and pages through all stored originals before deleting the user.
+- AI quota reservation fails closed with 503 when the durable quota function is unavailable, instead of using an in-memory fallback.
+- Client-sent assistant history is no longer promoted to model turns.
+- Removed the unused retrieve action and client helper.
+- CI now applies all migrations twice to real Postgres 16 with pgvector and runs two-user/anonymous RLS isolation checks; migrations have unique version timestamps.
+- AI usage records older than 90 days are purged; Settings can export documents, chats and messages as JSON; manual live-eval script added.
+- Text files and text-based PDFs are stored verbatim (PDF.js text layer with page markers) instead of AI-written extraction; images and scanned PDFs use AI extraction labelled AI-extracted. Text summaries are no longer citable source text.
+- Uploads surface original-storage failures and clean up orphan originals; failed or processing documents cannot be selected; opening a chat no longer re-saves it, pending saves queue, and failed new-chat saves roll back.
+
 ## Unreleased
 
 ### Fixed

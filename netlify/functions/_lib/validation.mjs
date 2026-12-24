@@ -97,7 +97,7 @@ const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Validate the non-generation actions (index-document / retrieve).
+ * Validate the non-generation action (index-document).
  * Returns an error string, or null when the request is well-formed.
  * Ownership is still enforced by Row Level Security in Postgres; this
  * only rejects malformed or oversized input before any work is done.
@@ -110,28 +110,6 @@ export function validateRagRequest(body) {
   if (body.action === 'index-document') {
     if (!UUID_PATTERN.test(body.documentId || '')) {
       return 'Invalid document id';
-    }
-    return null;
-  }
-
-  if (body.action === 'retrieve') {
-    if (typeof body.query !== 'string' || !body.query.trim()) {
-      return 'Query is required';
-    }
-    if (body.query.length > 2000) return 'Query is too long';
-    if (
-      !Array.isArray(body.documentIds) ||
-      body.documentIds.length === 0 ||
-      body.documentIds.length > 20 ||
-      !body.documentIds.every((id) => UUID_PATTERN.test(id || ''))
-    ) {
-      return 'Invalid document selection';
-    }
-    if (
-      body.limit !== undefined &&
-      (!Number.isInteger(body.limit) || body.limit < 1 || body.limit > 20)
-    ) {
-      return 'Invalid result limit';
     }
     return null;
   }

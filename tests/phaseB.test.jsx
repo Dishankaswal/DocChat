@@ -17,7 +17,7 @@ import PrivacyNotice from '../src/components/PrivacyNotice.jsx';
 vi.mock('../src/supabaseClient.js', () => ({ default: { auth: {}, from: vi.fn(), rpc: vi.fn() } }));
 
 const migration = readFileSync(
-  'supabase/migrations/20261221_audit_phase_b.sql',
+  'supabase/migrations/20261221000400_audit_phase_b.sql',
   'utf8'
 );
 const ci = readFileSync('.github/workflows/ci.yml', 'utf8');

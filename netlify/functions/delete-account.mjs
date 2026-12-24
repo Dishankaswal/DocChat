@@ -51,15 +51,23 @@ export default async function handler(request) {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   try {
-    // Storage originals first (list owner folder, remove in batches).
-    const { data: objects } = await admin.storage.from('documents').list(user.id, { limit: 1000 });
-    if (objects?.length)
-      await admin.storage.from('documents').remove(objects.map((o) => `${user.id}/${o.name}`));
+    // Storage originals first. Page through every object and check
+    // every result: supabase-js returns errors instead of throwing,
+    // and the auth user must survive if any cleanup step fails.
+    for (;;) {
+      const { data: objects, error: listError } = await admin.storage
+        .from('documents').list(user.id, { limit: 1000, offset: 0 });
+      if (listError) throw listError;
+      if (!objects?.length) break;
+      const { error: removeError } = await admin.storage.from('documents')
+        .remove(objects.map((o) => `${user.id}/${o.name}`));
+      if (removeError) throw removeError;
+    }
     // Explicit row cleanup; do not rely on FK cascades being set.
-    await admin.from('document_chunks').delete().eq('user_id', user.id);
-    await admin.from('chats').delete().eq('user_id', user.id);
-    await admin.from('file_uploads').delete().eq('user_id', user.id);
-    await admin.from('ai_usage').delete().eq('user_id', user.id);
+    for (const table of ['document_chunks', 'chats', 'file_uploads', 'ai_usage']) {
+      const { error: rowError } = await admin.from(table).delete().eq('user_id', user.id);
+      if (rowError) throw rowError;
+    }
     const { error: deleteError } = await admin.auth.admin.deleteUser(user.id);
     if (deleteError) throw deleteError;
   } catch {
