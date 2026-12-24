@@ -3244,3 +3244,100 @@
 .fullscreen-chat.proposed-layout .documents-table-wrap::-webkit-scrollbar-track {
   background: transparent;
 }
+
+/* Single-line source dividers: the 12px/10px elements are only
+   invisible hit areas. One continuous 1px neutral line is drawn
+   centred in the hit area, turning 2px DocChat blue on hover,
+   focus and drag. The viewer's legacy left border is removed so
+   the line can never double up, and layout width is unchanged. */
+.fullscreen-chat.proposed-layout .chat-workspace.viewer-open .document-viewer {
+  border-left: 0;
+}
+.fullscreen-chat.proposed-layout .viewer-divider {
+  background: transparent;
+  cursor: col-resize;
+}
+.fullscreen-chat.proposed-layout .viewer-divider::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  transform: translateX(-50%);
+  background: var(--border);
+  transition: background-color 140ms ease, width 140ms ease;
+}
+.fullscreen-chat.proposed-layout .viewer-divider:hover,
+.fullscreen-chat.proposed-layout .viewer-divider:focus-visible {
+  background: transparent;
+  outline: none;
+}
+.fullscreen-chat.proposed-layout .viewer-divider:hover::after,
+.fullscreen-chat.proposed-layout .viewer-divider:focus-visible::after,
+.fullscreen-chat.proposed-layout .chat-workspace.viewer-dragging .viewer-divider::after {
+  width: 2px;
+  background: var(--primary);
+}
+.fullscreen-chat.proposed-layout .chat-workspace.viewer-dragging,
+.fullscreen-chat.proposed-layout .chat-workspace.viewer-dragging * {
+  cursor: col-resize !important;
+}
+.fullscreen-chat.proposed-layout .excerpt-divider {
+  cursor: row-resize;
+}
+.fullscreen-chat.proposed-layout .excerpt-divider::after {
+  left: 0;
+  right: 0;
+  width: auto;
+  height: 1px;
+  border-radius: 0;
+  background: var(--border);
+  transform: translateY(-50%);
+  transition: background-color 140ms ease, height 140ms ease;
+}
+.fullscreen-chat.proposed-layout .excerpt-divider:hover::after,
+.fullscreen-chat.proposed-layout .excerpt-divider:focus-visible::after,
+.fullscreen-chat.proposed-layout .document-viewer.excerpt-dragging .excerpt-divider::after {
+  height: 2px;
+  background: var(--primary);
+}
+.fullscreen-chat.proposed-layout .document-viewer.excerpt-dragging,
+.fullscreen-chat.proposed-layout .document-viewer.excerpt-dragging * {
+  cursor: row-resize !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  .fullscreen-chat.proposed-layout .viewer-divider {
+    cursor: col-resize;
+  }
+  .fullscreen-chat.proposed-layout .excerpt-divider {
+    cursor: row-resize;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fullscreen-chat.proposed-layout .viewer-divider::after,
+  .fullscreen-chat.proposed-layout .excerpt-divider::after {
+    transition: none;
+  }
+}
+/* Cited page control in the excerpt heading: clearly distinct
+   from the toolbar's currently viewed page. */
+.fullscreen-chat.proposed-layout .cited-page-btn {
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--link);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.fullscreen-chat.proposed-layout .cited-page-btn:hover {
+  color: var(--primary-hover, var(--link));
+}
+.fullscreen-chat.proposed-layout .cited-page-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+  border-radius: 3px;
+}

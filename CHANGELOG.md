@@ -4,6 +4,11 @@
 
 ### Fixed
 
+- Source panel and excerpt dividers are now a single continuous
+  1px neutral line inside an invisible hit area, turning blue on
+  hover, focus and drag, with no duplicate border. The cited page
+  number in the excerpt heading is clickable and returns to that
+  page, distinguished from the currently viewed page.
 - Sidebar account row is centred with equal margins and vertically
   aligned avatar, name, token usage and chevron, with the avatar
   centred in the collapsed rail; workspace scrollbars now share one

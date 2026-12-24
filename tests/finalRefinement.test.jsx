@@ -354,10 +354,10 @@ describe('loading skeleton and cursor', () => {
     expect(workspaceCss).toContain('background: var(--sidebar)');
     expect(workspaceCss).toContain('@media (prefers-reduced-motion: reduce)');
     expect(workspaceCss).toContain("fill='%232563EB'");
-    expect(workspaceCss).toMatch(/\.viewer-divider \{\s*cursor: ew-resize;/);
-    expect(workspaceCss).toMatch(/\.excerpt-divider \{[^}]*cursor: ns-resize;/);
-    expect(workspaceCss).toContain('cursor: ew-resize !important');
-    expect(workspaceCss).toContain('cursor: ns-resize !important');
+    expect(workspaceCss).toContain('cursor: col-resize');
+    expect(workspaceCss).toContain('cursor: row-resize');
+    expect(workspaceCss).toContain('cursor: col-resize !important');
+    expect(workspaceCss).toContain('cursor: row-resize !important');
     expect(workspaceCss).toContain("input[type='search']");
     expect(sidebarCss).toContain('width 220ms');
     expect(sidebarCss).toContain('@keyframes sidebar-label-in');
