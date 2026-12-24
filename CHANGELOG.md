@@ -1,5 +1,14 @@
 # Changelog
 
+
+## Unreleased
+
+### Fixed
+- Account deletion now checks every storage and row cleanup result and pages through all stored originals before deleting the user.
+- AI quota reservation fails closed with 503 when the durable quota function is unavailable, instead of using an in-memory fallback.
+- Client-sent assistant history is no longer promoted to model turns.
+- Removed the unused retrieve action and client helper.
+
 ## Unreleased
 
 ### Fixed
