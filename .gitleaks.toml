@@ -9,4 +9,4 @@ useDefault = true
 # scans stay green without hiding any new secret.
 [allowlist]
 description = "Revoked legacy Supabase key in pre-rotation history"
-commits = ["2f1dbe2", "ff2770a"]
+commits = ["2f1dbe2e9e91fe6a1d22614f9dace366e7999b57", "ff2770a6fedeffba1cebe8434f5e2b372dcfbb71"]
