@@ -8,6 +8,7 @@
 - AI quota reservation fails closed with 503 when the durable quota function is unavailable, instead of using an in-memory fallback.
 - Client-sent assistant history is no longer promoted to model turns.
 - Removed the unused retrieve action and client helper.
+- Text files and text-based PDFs are stored verbatim (PDF.js text layer with page markers) instead of AI-written extraction; images and scanned PDFs use AI extraction labelled AI-extracted. Text summaries are no longer citable source text.
 - Uploads surface original-storage failures and clean up orphan originals; failed or processing documents cannot be selected; opening a chat no longer re-saves it, pending saves queue, and failed new-chat saves roll back.
 
 ## Unreleased
