@@ -258,7 +258,7 @@ describe('selector clearance above the chips row', () => {
     // the composer top (600), clear of the chips row inside it, and
     // not down at the Documents button (top 686) as before.
     expect(panelEl.style.bottom).toBe('178px');
-    expect(panelEl.style.left).toBe('330px');
+    expect(panelEl.style.left).toBe('280px');
     expect(panelEl.style.maxHeight).toBe('520px');
     const remove = screen.getByRole('button', { name: 'Remove Resume.pdf from selection' });
     fireEvent.mouseDown(remove);

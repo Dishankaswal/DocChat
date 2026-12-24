@@ -303,7 +303,7 @@ describe('document viewer', () => {
     expect(screen.getByLabelText('Page number').value).toBe('4');
     fireEvent.change(screen.getByLabelText('Zoom level'), { target: { value: '150' } });
     expect(screen.getByLabelText('Zoom level').value).toBe('150');
-    expect(screen.getByRole('link', { name: 'Open document in new tab' })).toBeTruthy();
+    expect(screen.getAllByRole('link', { name: 'Open document in new tab' })).toHaveLength(2);
     fireEvent.click(screen.getByRole('button', { name: 'Close document viewer' }));
     expect(onClose).toHaveBeenCalled();
     spy.mockRestore(); fetchSpy.mockRestore();

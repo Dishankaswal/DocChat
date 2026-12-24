@@ -1,0 +1,319 @@
+// @vitest-environment jsdom
+import { createRef } from 'react';
+import { readFileSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+
+const authState = vi.hoisted(() => ({ session: null, pending: false }));
+
+vi.mock('../src/supabaseClient.js', () => ({
+  default: {
+    auth: {
+      getSession: () => (authState.pending
+        ? new Promise(() => {})
+        : Promise.resolve({ data: { session: authState.session } })),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }),
+      signOut: vi.fn(async () => {}),
+    },
+  },
+}));
+vi.mock('../src/data/docchatRepository.js', () => ({
+  docChatRepository: {
+    fetchFiles: async () => [{
+      id: 'f1', file_name: 'lease.pdf', file_type: 'application/pdf',
+      storage_path: null, page_count: null, token_estimate: 10,
+    }],
+    fetchChats: async () => [
+      { id: 'c1', title: 'Lease questions', updated_at: new Date().toISOString() },
+    ],
+    loadChat: async () => ({
+      messages: [
+        { role: 'user', content: 'When does it end?' },
+        {
+          role: 'assistant',
+          content: 'Lease answer [1].',
+          citations: [{
+            citation: 1, documentId: 'f1', fileName: 'lease.pdf',
+            chunkIndex: 0, content: 'Lease excerpt.',
+          }],
+        },
+      ],
+      selectedFiles: [],
+    }),
+    saveChat: async () => 'c1',
+    createSignedDocumentUrl: async () => 'https://example.test/lease.pdf',
+  },
+  blankCitationsForDocument: (messages) => messages,
+  fileTokenEstimate: () => 0,
+}));
+
+import App from '../src/App.jsx';
+import Composer from '../src/components/chat/Composer.jsx';
+import DocumentViewer from '../src/components/chat/DocumentViewer.jsx';
+
+const workspaceCss = readFileSync('src/styles/workspace.css', 'utf8');
+const sidebarCss = readFileSync('src/styles/sidebar.css', 'utf8');
+const session = {
+  user: {
+    id: 'u1',
+    email: 'dishank@example.com',
+    user_metadata: { full_name: 'Dishank Aswal' },
+  },
+};
+const originalRect = HTMLElement.prototype.getBoundingClientRect;
+const pointer = (target, type, init) => fireEvent(
+  target,
+  new window.MouseEvent(type, { bubbles: true, cancelable: true, ...init })
+);
+
+beforeEach(() => {
+  localStorage.clear();
+  authState.session = session;
+  authState.pending = false;
+  window.scrollTo = vi.fn();
+  window.HTMLElement.prototype.scrollIntoView = vi.fn();
+});
+afterEach(() => {
+  cleanup();
+  HTMLElement.prototype.getBoundingClientRect = originalRect;
+  vi.restoreAllMocks();
+});
+
+describe('selector left anchor', () => {
+  const files = [
+    { id: 'f1', file_name: 'Resume.pdf', file_type: 'application/pdf', token_estimate: 10 },
+    { id: 'f2', file_name: 'lion.png', file_type: 'image/png', token_estimate: 20 },
+  ];
+  let wrapLeft = 280;
+  let wrapTop = 600;
+  const mockRects = () => {
+    HTMLElement.prototype.getBoundingClientRect = function rect() {
+      if (this.classList?.contains('input-wrapper')) {
+        return { left: wrapLeft, top: wrapTop, width: 642, height: 128, right: wrapLeft + 642, bottom: 728 };
+      }
+      if (this.classList?.contains('documents-btn')) {
+        return { left: 330, top: 686, width: 150, height: 32, right: 480, bottom: 718 };
+      }
+      return originalRect.call(this);
+    };
+  };
+  const renderComposer = () => render(
+    <Composer ref={createRef()} input="" loading={false} failedQuestion=""
+      onInput={vi.fn()} onSend={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()}
+      files={files} selectedFiles={['f1']} indexedIds={['f1']}
+      wouldExceedLimit={() => false} onToggleFile={vi.fn()}
+      onSelectFiles={vi.fn()} onUploadFile={vi.fn()} />
+  );
+
+  it('aligns to the composer wrap left edge, clamped to the viewport', () => {
+    wrapLeft = 280; wrapTop = 600;
+    mockRects();
+    const { container } = renderComposer();
+    fireEvent.click(screen.getByRole('button', { name: /Documents, 1 of 2/ }));
+    const panel = container.querySelector('#composer-documents-panel');
+    // Wrap left (280), not the Documents button left (330).
+    expect(panel.style.left).toBe('280px');
+    expect(panel.style.bottom).toBe('178px');
+    // Chips wrapping to another row lift the panel; it never drops.
+    wrapTop = 564;
+    fireEvent(window, new Event('resize'));
+    expect(panel.style.bottom).toBe('214px');
+    wrapTop = 600;
+    fireEvent(window, new Event('resize'));
+    expect(panel.style.bottom).toBe('214px');
+    // A wrap near the right edge clamps inside the 1024px viewport.
+    wrapLeft = 900;
+    fireEvent(window, new Event('resize'));
+    expect(panel.style.left).toBe('652px');
+  });
+
+  it('document list scrolls independently of the panel chrome', () => {
+    expect(workspaceCss).toMatch(
+      /\.document-selector \.sources-list \{\s*flex: 1 1 auto;\s*min-height: 0;\s*overflow-y: auto;/
+    );
+    expect(workspaceCss).toContain('overscroll-behavior: contain');
+  });
+});
+
+describe('source viewer width', () => {
+  it('restores persisted width, keyboard persists, drag commits on release', async () => {
+    localStorage.setItem('docchat-viewer-width-pct', '45');
+    window.history.replaceState(null, '', '/app/chat/c1');
+    render(<App />);
+    expect(await screen.findByText(/Lease answer/)).toBeTruthy();
+    fireEvent.click(document.querySelector('.citation-chip'));
+    const divider = await screen.findByRole('separator', { name: 'Resize source viewer' });
+    expect(divider.getAttribute('aria-valuenow')).toBe('45');
+
+    fireEvent.keyDown(divider, { key: 'ArrowLeft' });
+    expect(divider.getAttribute('aria-valuenow')).toBe('47');
+    expect(localStorage.getItem('docchat-viewer-width-pct')).toBe('47');
+    fireEvent.keyDown(divider, { key: 'ArrowRight', shiftKey: true });
+    expect(divider.getAttribute('aria-valuenow')).toBe('42');
+    expect(localStorage.getItem('docchat-viewer-width-pct')).toBe('42');
+
+    HTMLElement.prototype.getBoundingClientRect = function rect() {
+      if (this.classList?.contains('chat-workspace')) {
+        return { left: 0, top: 0, width: 1000, height: 768, right: 1000, bottom: 768 };
+      }
+      return originalRect.call(this);
+    };
+    const workspace = document.querySelector('.chat-workspace');
+    pointer(divider, 'pointerdown', { clientX: 580 });
+    pointer(window, 'pointermove', { clientX: 500 });
+    // CSS variable and aria update directly during the drag; the
+    // committed/persisted width only changes on release.
+    expect(workspace.style.getPropertyValue('--viewer-width')).toBe('50%');
+    expect(divider.getAttribute('aria-valuenow')).toBe('50');
+    expect(localStorage.getItem('docchat-viewer-width-pct')).toBe('42');
+    pointer(window, 'pointerup', {});
+    expect(divider.getAttribute('aria-valuenow')).toBe('50');
+    expect(localStorage.getItem('docchat-viewer-width-pct')).toBe('50');
+  });
+
+  it('pdf fit re-render is debounced and skipped while dragging', () => {
+    const src = readFileSync('src/components/chat/DocumentViewer.jsx', 'utf8');
+    expect(src).toContain('panelResizing');
+    expect(src).toContain('ResizeObserver');
+    expect(src).toContain('}, 120);');
+    expect(src).toContain('pendingFitRef');
+    // Excerpt height is not a PDF render dependency.
+    expect(src).not.toMatch(/renderTick\][^\n]*excerptHeight/);
+    expect(src).toMatch(/\[pdfState\.status, page, zoom, citedPage, citation\?\.content, renderTick\]/);
+  });
+});
+
+describe('excerpt divider', () => {
+  const file = { id: 'f1', file_name: 'notes.md', file_type: 'text/markdown', storage_path: null, page_count: null };
+  const citation = { documentId: 'f1', chunkIndex: 0, content: 'Rent is due monthly. '.repeat(20) };
+
+  it('restores height, drag and keyboard resize, collapse keeps preference', () => {
+    localStorage.setItem('docchat-excerpt-height', '200');
+    const { container } = render(
+      <DocumentViewer file={file} citation={citation} onClose={vi.fn()} />
+    );
+    const divider = screen.getByRole('separator', { name: 'Resize cited excerpt' });
+    const scroll = container.querySelector('.document-viewer-excerpt-scroll');
+    expect(divider.getAttribute('aria-orientation')).toBe('horizontal');
+    expect(divider.getAttribute('aria-valuemin')).toBe('72');
+    expect(divider.getAttribute('aria-valuenow')).toBe('200');
+    expect(scroll.style.height).toBe('200px');
+    // Complete excerpt and copy control are preserved.
+    expect(container.querySelector('.document-viewer-excerpt-body').textContent)
+      .toContain('Rent is due monthly.');
+    expect(screen.getByRole('button', { name: 'Copy cited excerpt' })).toBeTruthy();
+
+    fireEvent.keyDown(divider, { key: 'ArrowDown' });
+    expect(divider.getAttribute('aria-valuenow')).toBe('216');
+    expect(localStorage.getItem('docchat-excerpt-height')).toBe('216');
+    fireEvent.keyDown(divider, { key: 'ArrowUp', shiftKey: true });
+    expect(divider.getAttribute('aria-valuenow')).toBe('176');
+
+    pointer(divider, 'pointerdown', { clientY: 100 });
+    pointer(window, 'pointermove', { clientY: 140 });
+    expect(scroll.style.height).toBe('216px');
+    expect(localStorage.getItem('docchat-excerpt-height')).toBe('176');
+    pointer(window, 'pointerup', {});
+    expect(localStorage.getItem('docchat-excerpt-height')).toBe('216');
+
+    const summary = container.querySelector('.document-viewer-excerpt summary');
+    fireEvent.click(summary);
+    expect(container.querySelector('.document-viewer-excerpt').open).toBe(false);
+    expect(screen.queryByRole('separator', { name: 'Resize cited excerpt' })).toBeNull();
+    fireEvent.click(summary);
+    expect(container.querySelector('.document-viewer-excerpt').open).toBe(true);
+    expect(screen.getByRole('separator', { name: 'Resize cited excerpt' })
+      .getAttribute('aria-valuenow')).toBe('216');
+    expect(container.querySelector('.document-viewer-excerpt-scroll').style.height)
+      .toBe('216px');
+  });
+
+  it('excerpt surface is neutral and theme-aware in both themes', () => {
+    const finalBlock = workspaceCss.slice(workspaceCss.indexOf('Final desktop refinement'));
+    expect(finalBlock).toContain('background: var(--excerpt-surface)');
+    expect(finalBlock).toContain('color: var(--foreground)');
+    expect(finalBlock).toContain('background: var(--citation-bg)');
+    expect(workspaceCss).not.toContain('background: #FFF1AB; color:');
+    expect(workspaceCss).not.toContain('#202938');
+    // Only the PDF page highlight keeps the yellow.
+    expect(workspaceCss).toContain('.pdf-highlight { position: absolute; background: #FFF1AB;');
+    expect(finalBlock).toMatch(/\.document-viewer-scroll \{[^}]*min-height: 180px;/);
+    expect(finalBlock).toMatch(/\.document-viewer-excerpt-scroll \{[^}]*min-height: 72px;/);
+  });
+});
+
+describe('open pdf and toolbar', () => {
+  it('single-line icon action in header and error state, page nav resets scroll', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+    const { container } = render(
+      <DocumentViewer
+        file={{
+          id: 'f9', file_name: 'A very long research paper filename that should truncate.pdf',
+          file_type: 'application/pdf', page_count: 12, storage_path: 'u1/paper.pdf',
+        }}
+        citation={{ documentId: 'f9', pageNumber: 3, content: 'Cited text.' }}
+        onClose={vi.fn()}
+      />
+    );
+    expect(await screen.findByText('Unable to load document preview')).toBeTruthy();
+    const links = screen.getAllByRole('link', { name: 'Open document in new tab' });
+    expect(links).toHaveLength(2);
+    links.forEach((link) => {
+      expect(link.className).toContain('document-viewer-open');
+      expect(link.textContent).toContain('Open PDF');
+      expect(link.querySelector('[data-icon="external-link"]')).toBeTruthy();
+    });
+    expect(screen.getByLabelText('Zoom level').value).toBe('fit');
+    expect(screen.getByText('Fit width')).toBeTruthy();
+    // Cited page is preserved on open; manual navigation resets scroll.
+    expect(screen.getByLabelText('Page number').value).toBe('3');
+    const stage = container.querySelector('.document-viewer-scroll');
+    stage.scrollTop = 120;
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(screen.getByLabelText('Page number').value).toBe('4');
+    expect(stage.scrollTop).toBe(0);
+  });
+
+  it('nowrap action, truncating filename and readable fit-width CSS', () => {
+    const finalBlock = workspaceCss.slice(workspaceCss.indexOf('Final desktop refinement'));
+    expect(finalBlock).toMatch(/\.document-viewer-open,[^}]*white-space: nowrap;/s);
+    expect(finalBlock).toMatch(/\.document-viewer-open,[^}]*display: inline-flex;/s);
+    expect(finalBlock).toMatch(/\.document-viewer-titlewrap \{\s*flex: 1 1 auto;\s*min-width: 0;/);
+    expect(finalBlock).toMatch(/\.document-viewer-header-actions \{\s*flex: none;/);
+    expect(finalBlock).toContain('.pdf-zoom-select {\n  width: 92px;');
+    expect(finalBlock).toMatch(/\.document-viewer-toolbar \{\s*flex: none;/);
+  });
+});
+
+describe('loading skeleton and cursor', () => {
+  it('refresh shows a sized shell skeleton with restored sidebar width', () => {
+    authState.pending = true;
+    localStorage.setItem('docchat-sidebar-width', '300');
+    window.history.replaceState(null, '', '/app');
+    const { container } = render(<App />);
+    const skeleton = screen.getByRole('status', { name: 'Loading DocChat' });
+    expect(skeleton.className).toContain('app-shell-skeleton');
+    expect(skeleton.style.getPropertyValue('--skeleton-sidebar-width')).toBe('300px');
+    expect(container.querySelector('.app-shell-skeleton-sidebar')).toBeTruthy();
+    expect(container.querySelector('.app-shell-skeleton-main')).toBeTruthy();
+    expect(container.querySelector('.app-shell-skeleton-composer')).toBeTruthy();
+    expect(screen.queryByText('Loading...')).toBeNull();
+  });
+
+  it('skeleton, theme pre-paint, cursor and sidebar fade CSS', () => {
+    const indexHtml = readFileSync('index.html', 'utf8');
+    expect(indexHtml).toContain('/theme-init.js');
+    expect(workspaceCss).toContain('.app-shell-skeleton-sidebar');
+    expect(workspaceCss).toContain('background: var(--sidebar)');
+    expect(workspaceCss).toContain('@media (prefers-reduced-motion: reduce)');
+    expect(workspaceCss).toContain("fill='%232563EB'");
+    expect(workspaceCss).toMatch(/\.viewer-divider \{\s*cursor: ew-resize;/);
+    expect(workspaceCss).toMatch(/\.excerpt-divider \{[^}]*cursor: ns-resize;/);
+    expect(workspaceCss).toContain('cursor: ew-resize !important');
+    expect(workspaceCss).toContain('cursor: ns-resize !important');
+    expect(workspaceCss).toContain("input[type='search']");
+    expect(sidebarCss).toContain('width 220ms');
+    expect(sidebarCss).toContain('@keyframes sidebar-label-in');
+    expect(sidebarCss).toContain('.sidebar-label');
+  });
+});

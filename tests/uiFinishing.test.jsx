@@ -56,11 +56,13 @@ describe('pdf viewer finishing', () => {
     expect(out[0].left).toBeCloseTo(11.76, 1);
   });
   it('zoom control dimensions, highlight colours, cursor and transitions in CSS', () => {
-    expect(css).toContain('.pdf-zoom-select { width: 76px; height: 32px;');
+    expect(css).toContain('.pdf-zoom-select { width: 92px;');
     expect(css).toContain('.pdf-tool-btn { width: 32px; height: 32px;');
-    expect(css).toContain('background: #FFF1AB');
-    expect(css).toContain('border-left: 3px solid #D6A400');
-    expect(css).toContain('color: #202938');
+    // PDF page highlights keep their colour; the excerpt surface
+    // itself is neutral and theme-aware.
+    expect(css).toContain('.pdf-highlight { position: absolute; background: #FFF1AB;');
+    expect(css).toContain('background: var(--excerpt-surface)');
+    expect(css).not.toContain('background: #FFF1AB; color: #202938');
     expect(css).toContain('ui-page-in 200ms');
     expect(css).toContain('ui-chip-in 120ms');
     expect(css).toContain('ui-menu-in 150ms');

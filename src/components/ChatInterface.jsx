@@ -93,49 +93,73 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
   }, []);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   // Source viewer split: percentage of the main workspace, draggable
-  // divider, clamped so neither panel becomes unusable.
-  const [viewerWidthPct, setViewerWidthPct] = useState(39);
+  // divider, clamped so neither panel becomes unusable. The chosen
+  // width is restored on refresh.
+  const [viewerWidthPct, setViewerWidthPct] = useState(() => {
+    try {
+      const stored = Number(window.localStorage.getItem('docchat-viewer-width-pct'));
+      if (Number.isFinite(stored) && stored > 0) {
+        return Math.max(25, Math.min(60, stored));
+      }
+    } catch { /* storage unavailable: fall through to default */ }
+    return 39;
+  });
   const [viewerDragging, setViewerDragging] = useState(false);
   const workspaceRef = useRef(null);
   const clampViewerPct = useCallback((pct) => {
+    if (!Number.isFinite(pct)) return 39;
     const width = workspaceRef.current?.clientWidth || 0;
     if (!width) return Math.max(25, Math.min(60, pct));
     const minPct = (320 / width) * 100;
     const maxPct = ((width - 360) / width) * 100;
     return Math.max(minPct, Math.min(Math.max(minPct, maxPct), pct));
   }, []);
+  const persistViewerPct = useCallback((pct) => {
+    try {
+      window.localStorage.setItem('docchat-viewer-width-pct', String(Math.round(pct * 10) / 10));
+    } catch { /* storage unavailable: state still works for the session */ }
+  }, []);
   const onDividerPointerDown = useCallback((event) => {
     event.preventDefault();
+    const divider = event.currentTarget;
+    // During the drag the width lives only in the workspace CSS
+    // variable, updated directly on the DOM node. React state (and
+    // therefore the chat and PDF subtrees) does not re-render on
+    // every pointer move; the final width is committed and
+    // persisted once, on release.
+    let latest = viewerWidthPct;
     setViewerDragging(true);
     const move = (e) => {
       const rect = workspaceRef.current?.getBoundingClientRect();
       if (!rect?.width) return;
-      setViewerWidthPct(clampViewerPct(((rect.right - e.clientX) / rect.width) * 100));
+      latest = clampViewerPct(((rect.right - e.clientX) / rect.width) * 100);
+      workspaceRef.current.style.setProperty('--viewer-width', `${latest}%`);
+      divider?.setAttribute('aria-valuenow', String(Math.round(latest)));
     };
     const up = () => {
       setViewerDragging(false);
+      setViewerWidthPct(latest);
+      persistViewerPct(latest);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
-  }, [clampViewerPct]);
+    window.addEventListener('pointercancel', up);
+  }, [clampViewerPct, persistViewerPct, viewerWidthPct]);
   const onDividerKeyDown = useCallback((event) => {
     const step = event.shiftKey ? 5 : 2;
-    if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      setViewerWidthPct((pct) => clampViewerPct(pct + step));
-    } else if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      setViewerWidthPct((pct) => clampViewerPct(pct - step));
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      setViewerWidthPct(clampViewerPct(25));
-    } else if (event.key === 'End') {
-      event.preventDefault();
-      setViewerWidthPct(clampViewerPct(60));
-    }
-  }, [clampViewerPct]);
+    let next = null;
+    if (event.key === 'ArrowLeft') next = clampViewerPct(viewerWidthPct + step);
+    else if (event.key === 'ArrowRight') next = clampViewerPct(viewerWidthPct - step);
+    else if (event.key === 'Home') next = clampViewerPct(25);
+    else if (event.key === 'End') next = clampViewerPct(60);
+    if (next === null) return;
+    event.preventDefault();
+    setViewerWidthPct(next);
+    persistViewerPct(next);
+  }, [clampViewerPct, persistViewerPct, viewerWidthPct]);
   const [renamingHeader, setRenamingHeader] = useState(false);
   const [headerRenameValue, setHeaderRenameValue] = useState('');
   const topbarRef = useRef(null);
@@ -568,6 +592,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
             file={viewer.file}
             citation={viewer.citation}
             onClose={closeViewer}
+            panelResizing={viewerDragging}
           />
         </>
       )}

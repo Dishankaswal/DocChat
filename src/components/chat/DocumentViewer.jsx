@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { docChatRepository } from '../../data/docchatRepository';
@@ -15,7 +15,12 @@ const I = {
   chevL: <svg {...iconProps}><path d="m15 6-6 6 6 6" /></svg>,
   chevR: <svg {...iconProps}><path d="m9 6 6 6-6 6" /></svg>,
   chevD: <svg {...iconProps}><path d="m6 9 6 6 6-6" /></svg>,
+  external: <svg {...iconProps} data-icon="external-link"><path d="M15 3h6v6" /><path d="M10 14 21 3" /><path d="M21 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5" /></svg>,
 };
+
+const EXCERPT_MIN_HEIGHT = 72;
+const EXCERPT_DEFAULT_HEIGHT = 168;
+const PDF_MIN_HEIGHT = 180;
 function formatBytes(n) {
   if (!Number.isFinite(n)) return null;
   if (n < 1024) return `${n} B`;
@@ -23,7 +28,7 @@ function formatBytes(n) {
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
-function DocumentViewer({ file, citation, onClose }) {
+function DocumentViewer({ file, citation, onClose, panelResizing = false }) {
   const citedPage = citation?.pageNumber ?? citation?.page_number ?? 1;
   const citationKey = `${citation?.documentId ?? ''}:${citation?.chunkIndex ?? citation?.chunk_index ?? ''}:${citedPage}`;
   const [pageState, setPageState] = useState({ key: citationKey, page: citedPage });
@@ -37,15 +42,74 @@ function DocumentViewer({ file, citation, onClose }) {
   const canvasRef = useRef(null);
   const stageRef = useRef(null);
   const pdfRef = useRef(null);
+  const viewerRef = useRef(null);
+  const headerRef = useRef(null);
+  const toolbarRef = useRef(null);
+  const excerptScrollRef = useRef(null);
+  // Excerpt/PDF split: the excerpt scroll height is the user's
+  // preferred split, restored on refresh and kept while collapsed.
+  const [excerptOpen, setExcerptOpen] = useState(true);
+  const [excerptHeight, setExcerptHeight] = useState(() => {
+    try {
+      const stored = Number(window.localStorage.getItem('docchat-excerpt-height'));
+      if (Number.isFinite(stored) && stored > 0) {
+        return Math.max(EXCERPT_MIN_HEIGHT, Math.min(560, Math.round(stored)));
+      }
+    } catch { /* storage unavailable: fall through to default */ }
+    return EXCERPT_DEFAULT_HEIGHT;
+  });
+  const [excerptDragging, setExcerptDragging] = useState(false);
+  const [excerptMax, setExcerptMax] = useState(480);
+  const [renderTick, setRenderTick] = useState(0);
+  const panelResizingRef = useRef(panelResizing);
+  const zoomRef = useRef(zoom);
+  const stageWidthRef = useRef(0);
+  const pendingFitRef = useRef(false);
+  const fitTimerRef = useRef(null);
   const [excerptCopy, setExcerptCopy] = useState({ content: null, state: 'idle' });
   const excerptCopyState = excerptCopy.content === citation?.content ? excerptCopy.state : 'idle';
   const timerRef = useRef(null);
-  useEffect(() => () => clearTimeout(timerRef.current), []);
+  useEffect(() => () => {
+    clearTimeout(timerRef.current);
+    clearTimeout(fitTimerRef.current);
+  }, []);
 
   const isPdf = file?.file_type === 'application/pdf' || /\.pdf$/i.test(file?.file_name || '');
   const isImage = /^image\//.test(file?.file_type || '');
   const totalPages = pdfState.fileId === file?.id && pdfState.total ? pdfState.total : file?.page_count || null;
   const signedUrl = signed.fileId === file?.id ? signed.url : null;
+
+  // Measured outside render for the divider's aria range: the
+  // largest excerpt that leaves header, heading, toolbar and a
+  // usable PDF area visible.
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!viewer) return undefined;
+    const update = () => {
+      if (!viewer.clientHeight) return;
+      const summary = viewer.querySelector('.document-viewer-excerpt summary');
+      const reserved = (headerRef.current?.offsetHeight || 0)
+        + (summary?.offsetHeight || 0)
+        + (toolbarRef.current?.offsetHeight || 0)
+        + PDF_MIN_HEIGHT + 34;
+      const next = Math.max(
+        EXCERPT_MIN_HEIGHT,
+        Math.min(560, viewer.clientHeight - reserved)
+      );
+      setExcerptMax((prev) => (prev === next ? prev : next));
+    };
+    update();
+    window.addEventListener('resize', update);
+    let observer;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(update);
+      observer.observe(viewer);
+    }
+    return () => {
+      window.removeEventListener('resize', update);
+      observer?.disconnect();
+    };
+  }, [file?.id, excerptOpen, isPdf]);
 
   useEffect(() => {
     let cancelled = false;
@@ -99,6 +163,47 @@ function DocumentViewer({ file, citation, onClose }) {
     return () => { cancelled = true; if (objectUrl) URL.revokeObjectURL(objectUrl); setImageUrl(null); };
   }, [signedUrl, isImage, file?.id]);
 
+  // A height preferred on a taller window is clamped to this one
+  // so the toolbar and PDF area stay reachable; storage keeps the
+  // original preference.
+  useEffect(() => {
+    if (viewerRef.current?.clientHeight && excerptHeight > excerptMax) {
+      setExcerptHeight(excerptMax);
+    }
+  }, [excerptMax, excerptHeight]);
+
+  // Fit-width rendering follows the stage width, but never during a
+  // panel drag: width changes are noted while dragging and the page
+  // re-renders once, about 120ms after the resize settles. Height
+  // changes (excerpt split) do not re-render the PDF at all.
+  const scheduleFitRender = useCallback(() => {
+    if (zoomRef.current !== 'fit') return;
+    clearTimeout(fitTimerRef.current);
+    fitTimerRef.current = setTimeout(() => {
+      pendingFitRef.current = false;
+      setRenderTick((tick) => tick + 1);
+    }, 120);
+  }, []);
+  useEffect(() => { zoomRef.current = zoom; }, [zoom]);
+  useEffect(() => {
+    panelResizingRef.current = panelResizing;
+    if (!panelResizing && pendingFitRef.current) scheduleFitRender();
+  }, [panelResizing, scheduleFitRender]);
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || typeof ResizeObserver === 'undefined') return undefined;
+    stageWidthRef.current = stage.clientWidth;
+    const observer = new ResizeObserver(() => {
+      const width = stage.clientWidth;
+      if (Math.abs(width - stageWidthRef.current) < 1) return;
+      stageWidthRef.current = width;
+      pendingFitRef.current = true;
+      if (!panelResizingRef.current) scheduleFitRender();
+    });
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [scheduleFitRender, file?.id]);
+
   useEffect(() => {
     const pdf = pdfRef.current;
     if (!pdf || pdfState.status !== 'ready' || !canvasRef.current) return undefined;
@@ -139,12 +244,85 @@ function DocumentViewer({ file, citation, onClose }) {
       }
     })();
     return () => { cancelled = true; renderTask?.cancel?.(); };
-  }, [pdfState.status, page, zoom, citedPage, citation?.content]);
+  }, [pdfState.status, page, zoom, citedPage, citation?.content, renderTick]);
 
   if (!file) return null;
   const clampPage = (next) => {
     const v = Number.isFinite(next) ? Math.round(next) : 1;
     setPage(Math.max(1, totalPages ? Math.min(v, totalPages) : v));
+    // Manual navigation starts the new page at the top. Opening a
+    // citation does not go through here, so the cited page and its
+    // position are preserved.
+    if (stageRef.current) {
+      stageRef.current.scrollTop = 0;
+      stageRef.current.scrollLeft = 0;
+    }
+  };
+  // Largest excerpt that still leaves the header, excerpt heading,
+  // toolbar, divider and a usable PDF area on screen.
+  const excerptMaxHeight = () => {
+    const viewer = viewerRef.current;
+    if (!viewer?.clientHeight) return 480;
+    const summary = viewer.querySelector('.document-viewer-excerpt summary');
+    const reserved = (headerRef.current?.offsetHeight || 0)
+      + (summary?.offsetHeight || 0)
+      + (toolbarRef.current?.offsetHeight || 0)
+      + PDF_MIN_HEIGHT + 34;
+    return Math.max(EXCERPT_MIN_HEIGHT, Math.min(560, viewer.clientHeight - reserved));
+  };
+  const clampExcerptHeight = (height) => (Number.isFinite(height)
+    ? Math.round(Math.max(EXCERPT_MIN_HEIGHT, Math.min(excerptMaxHeight(), height)))
+    : excerptHeight);
+  const persistExcerptHeight = (height) => {
+    try {
+      window.localStorage.setItem('docchat-excerpt-height', String(height));
+    } catch { /* storage unavailable: state still works for the session */ }
+  };
+  const commitExcerptHeight = (height) => {
+    const next = clampExcerptHeight(height);
+    setExcerptHeight(next);
+    persistExcerptHeight(next);
+    return next;
+  };
+  const onExcerptDividerPointerDown = (event) => {
+    event.preventDefault();
+    const divider = event.currentTarget;
+    const startY = event.clientY;
+    const startHeight = excerptHeight;
+    // Like the panel divider, the height is written straight to the
+    // excerpt scroll node during the drag and committed to state
+    // (and storage) once on release, so neither scroll area
+    // re-renders mid-drag and the PDF is never reloaded.
+    let latest = startHeight;
+    setExcerptDragging(true);
+    const move = (e) => {
+      latest = clampExcerptHeight(startHeight + e.clientY - startY);
+      if (excerptScrollRef.current) {
+        excerptScrollRef.current.style.height = `${latest}px`;
+      }
+      divider?.setAttribute('aria-valuenow', String(latest));
+    };
+    const up = () => {
+      setExcerptDragging(false);
+      commitExcerptHeight(latest);
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+  };
+  const onExcerptDividerKeyDown = (event) => {
+    const step = event.shiftKey ? 40 : 16;
+    let next = null;
+    if (event.key === 'ArrowDown') next = excerptHeight + step;
+    else if (event.key === 'ArrowUp') next = excerptHeight - step;
+    else if (event.key === 'Home') next = EXCERPT_MIN_HEIGHT;
+    else if (event.key === 'End') next = excerptMaxHeight();
+    if (next === null) return;
+    event.preventDefault();
+    commitExcerptHeight(next);
   };
   const stepZoom = (dir) => {
     const current = zoom === 'fit' ? 100 : zoom;
@@ -162,32 +340,46 @@ function DocumentViewer({ file, citation, onClose }) {
   const meta = [isPdf ? 'PDF' : file.file_type, formatBytes(file.file_size), totalPages ? `${totalPages} pages` : null].filter(Boolean).join(' · ');
 
   return (
-    <aside className="document-viewer" aria-label={`Document viewer ${file.file_name}`}>
-      <div className="document-viewer-header">
+    <aside ref={viewerRef} className={`document-viewer${excerptDragging ? ' excerpt-dragging' : ''}`} aria-label={`Document viewer ${file.file_name}`}>
+      <div className="document-viewer-header" ref={headerRef}>
         <span className="document-viewer-fileicon" aria-hidden="true">{I.file}</span>
         <span className="document-viewer-titlewrap">
           <span className="document-viewer-title" title={file.file_name}>{file.file_name}</span>
           {meta && <small className="document-viewer-filemeta">{meta}</small>}
         </span>
         <span className="document-viewer-header-actions">
-          {signedUrl && <a className="document-viewer-open" href={signedUrl} target="_blank" rel="noreferrer" aria-label="Open document in new tab">Open PDF</a>}
+          {signedUrl && <a className="document-viewer-open" href={signedUrl} target="_blank" rel="noreferrer" aria-label="Open document in new tab"><span>Open PDF</span>{I.external}</a>}
           <button type="button" onClick={onClose} aria-label="Close document viewer" title="Close viewer">×</button>
         </span>
       </div>
 
       {excerpt && (
-        <details className="document-viewer-excerpt" open>
-          <summary>
+        <details
+          className="document-viewer-excerpt"
+          open={excerptOpen}
+        >
+          <summary
+            onClick={(e) => {
+              e.preventDefault();
+              setExcerptOpen((open) => !open);
+            }}
+          >
             <strong>Cited excerpt{citation?.pageNumber || citation?.page_number ? ` · page ${citedPage}` : section !== null && section !== undefined ? ` · section ${section + 1}` : ''}</strong>
             <span className="document-viewer-excerpt-chevron" aria-hidden="true">{I.chevD}</span>
           </summary>
-          <div className="document-viewer-excerpt-scroll">
+          <div className="document-viewer-excerpt-content">
+          <div
+            className="document-viewer-excerpt-scroll"
+            ref={excerptScrollRef}
+            style={{ height: `${excerptHeight}px` }}
+          >
             <div className="document-viewer-excerpt-body">
               <ReactMarkdown remarkPlugins={[remarkGfm]} components={safeMarkdownComponents}>
                 {restoreFlattenedMarkdown(excerpt)}
               </ReactMarkdown>
             </div>
             {excerptPartial && <p className="document-viewer-partial">This is a partial excerpt. Only part of the cited section is stored.</p>}
+          </div>
             <button
               type="button"
               className={`excerpt-copy-btn copy-feedback-btn${excerptCopyState === 'copied' ? ' copied' : ''}`}
@@ -205,8 +397,23 @@ function DocumentViewer({ file, citation, onClose }) {
         </details>
       )}
 
+      {excerpt && excerptOpen && (
+        <div
+          className="excerpt-divider"
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Resize cited excerpt"
+          aria-valuemin={EXCERPT_MIN_HEIGHT}
+          aria-valuemax={Math.max(excerptHeight, excerptMax)}
+          aria-valuenow={excerptHeight}
+          tabIndex={0}
+          onPointerDown={onExcerptDividerPointerDown}
+          onKeyDown={onExcerptDividerKeyDown}
+        />
+      )}
+
       {isPdf && file.storage_path && (
-        <div className="document-viewer-toolbar">
+        <div className="document-viewer-toolbar" ref={toolbarRef}>
           <button type="button" className="pdf-tool-btn" aria-label="Previous page" disabled={page <= 1} onClick={() => clampPage(page - 1)}>{I.chevL}</button>
           <label className="document-viewer-page">
             <input aria-label="Page number" type="number" min="1" max={totalPages || undefined} value={page} onChange={(e) => clampPage(Number(e.target.value))} />
@@ -246,7 +453,7 @@ function DocumentViewer({ file, citation, onClose }) {
             <strong>Unable to load document preview</strong>
             <span className="pdf-error-actions">
               <button type="button" onClick={() => setAttempt((a) => a + 1)}>Retry</button>
-              {signedUrl && <a href={signedUrl} target="_blank" rel="noreferrer">Open PDF</a>}
+              {signedUrl && <a className="document-viewer-open" href={signedUrl} target="_blank" rel="noreferrer" aria-label="Open document in new tab"><span>Open PDF</span>{I.external}</a>}
             </span>
           </div>
         )}
