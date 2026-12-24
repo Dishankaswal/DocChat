@@ -309,3 +309,66 @@ describe('selector clearance above the chips row', () => {
     expect(panelEl.querySelector('.sources-footer').textContent).toContain('0 of 5 selected');
   });
 });
+
+describe('composer stability while selecting', () => {
+  it('reserves the chips strip when nothing is selected so height never changes', () => {
+    const { container, rerender } = renderComposer({ selectedFiles: [] });
+    const strip = container.querySelector('.selected-doc-chips');
+    expect(strip).toBeTruthy();
+    expect(strip.getAttribute('aria-hidden')).toBe('true');
+    rerender(
+      <Composer ref={createRef()} input="" loading={false} failedQuestion=""
+        onInput={vi.fn()} onSend={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()}
+        files={files} selectedFiles={['f1', 'f2', 'f3', 'f4', 'f5']} indexedIds={['f1', 'f2']}
+        wouldExceedLimit={() => false} onToggleFile={vi.fn()} onSelectFiles={vi.fn()}
+        onUploadFile={vi.fn()} />
+    );
+    // Same node, now populated: no mount/unmount height change.
+    expect(container.querySelector('.selected-doc-chips')).toBe(strip);
+    expect(strip.getAttribute('aria-hidden')).toBeNull();
+    const css = readFileSync('src/styles/workspace.css', 'utf8');
+    expect(css).toMatch(/\.selected-doc-chips \{\s*\n\s*height: 26px;/);
+    expect(css).toContain('flex-wrap: nowrap');
+    expect(css).toContain('overflow-x: auto');
+  });
+
+  it('selecting and deselecting every document keeps the panel, search and scroll', () => {
+    const Stateful = () => {
+      const [selectedFiles, setSelectedFiles] = useState([]);
+      return (
+        <Composer ref={createRef()} input="" loading={false} failedQuestion=""
+          onInput={vi.fn()} onSend={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()}
+          files={files} selectedFiles={selectedFiles} indexedIds={['f1', 'f2']}
+          wouldExceedLimit={() => false}
+          onToggleFile={(id) => setSelectedFiles((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))}
+          onSelectFiles={setSelectedFiles} onUploadFile={vi.fn()} />
+      );
+    };
+    const { container } = render(<Stateful />);
+    fireEvent.click(screen.getByRole('button', { name: /Documents, 0 of 5/ }));
+    const panel = container.querySelector('#composer-documents-panel');
+    const list = panel.querySelector('.sources-list');
+    list.scrollTop = 40;
+    fireEvent.change(screen.getByLabelText('Search documents'), { target: { value: 'p' } });
+    for (const name of ['Resume.pdf', 'lion.png', 'cover.pdf']) {
+      fireEvent.click(screen.getByLabelText(`Select document ${name}`));
+      expect(container.querySelector('#composer-documents-panel')).toBe(panel);
+      expect(panel.className).not.toContain('closing');
+    }
+    expect(screen.getByLabelText('Search documents').value).toBe('p');
+    expect(panel.querySelector('.sources-list')).toBe(list);
+    expect(list.scrollTop).toBe(40);
+    // Only the footer counter remains; no redundant header counter.
+    expect(panel.querySelector('.sources-select-all').textContent).not.toMatch(/\d+ selected/);
+    expect(panel.querySelector('.sources-footer').textContent).toContain('3 of 5 selected');
+    fireEvent.change(screen.getByLabelText('Search documents'), { target: { value: '' } });
+    for (const name of ['Resume.pdf', 'lion.png', 'notes.md', 'cover.pdf', 'data.csv']) {
+      const box = screen.getByLabelText(`Select document ${name}`);
+      if (!box.checked) fireEvent.click(box);
+    }
+    expect(panel.querySelector('.sources-footer').textContent).toContain('5 of 5 selected');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+    expect(panel.className).not.toContain('closing');
+    expect(panel.querySelector('.sources-footer').textContent).toContain('0 of 5 selected');
+  });
+});

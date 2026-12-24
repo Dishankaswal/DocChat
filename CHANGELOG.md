@@ -4,6 +4,11 @@
 
 ### Fixed
 
+- Selecting or removing documents no longer shifts the composer or
+  the welcome content: the selected-document chips strip is a
+  reserved fixed-height row that scrolls horizontally instead of
+  mounting, unmounting or wrapping. The document selector also
+  drops its redundant header counter, keeping the footer counter.
 - Open PDF in the source viewer header is no longer clipped by a
   legacy fixed-width header-action rule, and the source panel
   divider has a wider hit area with pointer capture so dragging

@@ -194,8 +194,17 @@ const Composer = forwardRef(function Composer(
       )}
       <div className="chat-input-area">
         <div className="input-wrapper" ref={wrapRef}>
-          {selected.length > 0 && (
-            <div className="selected-doc-chips" aria-label="Selected documents">
+          {/* The chips strip is always mounted at a fixed height:
+              mounting it only when a document is selected grew the
+              composer and shifted the welcome content vertically.
+              Reserving exactly one chip row keeps the composer, the
+              selector gap and everything around them stationary. */}
+          <div
+            className="selected-doc-chips"
+            aria-label={selected.length ? 'Selected documents' : undefined}
+            aria-hidden={selected.length ? undefined : true}
+          >
+            {selected.length > 0 && (<>
               {selected.slice(0, MAX_VISIBLE_CHIPS).map((file) => {
                 const { kind, icon } = fileIcon(file);
                 return (
@@ -211,8 +220,8 @@ const Composer = forwardRef(function Composer(
                   +{selected.length - MAX_VISIBLE_CHIPS} more
                 </button>
               )}
-            </div>
-          )}
+            </>)}
+          </div>
           <textarea
             aria-label="Ask a question about your documents"
             aria-keyshortcuts="Meta+/ Control+/"
@@ -300,7 +309,6 @@ const Composer = forwardRef(function Composer(
                       <input ref={selectAllRef} type="checkbox" aria-label="Select all visible documents" checked={allVisibleSelected} disabled={!visible.length} onChange={toggleAllVisible} />
                       Select all visible
                     </label>
-                    <span aria-live="polite">{selected.length} selected</span>
                   </div>
                   <div className="sources-list">
                     {visible.length === 0 ? (
