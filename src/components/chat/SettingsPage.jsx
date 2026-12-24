@@ -6,6 +6,7 @@
 // account deletion call the existing auth operations.
 import { useEffect, useRef, useState } from 'react';
 import { authRepository } from '../../data/authRepository';
+import { docChatRepository } from '../../data/docchatRepository';
 import {
   THEME_CHANGE_EVENT,
   setThemePreference,
@@ -396,6 +397,25 @@ function DataPrivacySection({ onAccountDeleted, deleteAccount }) {
     <section aria-labelledby="settings-data-heading">
       <h2 id="settings-data-heading" className="settings-section-heading">Data &amp; privacy</h2>
       <p className="settings-section-desc">Manage your personal data and account.</p>
+      <div className="settings-card">
+        <div className="settings-row">
+          <div>
+            <p className="settings-row-label">Export your data</p>
+            <p className="settings-row-desc">
+              Download your documents text, chats and messages as JSON.
+              Documents and chats are kept until you delete them; AI usage
+              records are purged after 90 days.
+            </p>
+          </div>
+          <button type="button" className="settings-btn" onClick={async () => {
+            const data = await docChatRepository.exportUserData();
+            const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+            const link = document.createElement('a');
+            link.href = url; link.download = 'docchat-export.json'; link.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+          }}>Export data</button>
+        </div>
+      </div>
       <div className="settings-card settings-danger-zone">
         <h3 className="settings-danger-heading">
           <span className="settings-icon" aria-hidden="true">{ICONS.triangleAlert}</span>

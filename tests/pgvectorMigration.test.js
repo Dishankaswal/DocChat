@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const migrations = [
-  'supabase/migrations/20261221_document_chunks_pgvector.sql',
-  'supabase/migrations/20261221_audit_phase_a.sql',
+  'supabase/migrations/20261221000100_document_chunks_pgvector.sql',
+  'supabase/migrations/20261221000300_audit_phase_a.sql',
 ].map((path) => [path, readFileSync(path, 'utf8')]);
 
 describe('pgvector migrations', () => {

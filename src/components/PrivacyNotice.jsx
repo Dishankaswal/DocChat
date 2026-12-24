@@ -24,8 +24,9 @@ function PrivacyNotice({ className = '', animated = false }) {
         upload sensitive documents.
       </li>
       <li>
-        You can delete a document, or your whole account, at any
-        time.
+        Documents and chats are kept until you delete them. AI usage
+        records are purged after 90 days. You can export your data or
+        delete a document, or your whole account, at any time.
       </li>
     </ul>
   );

@@ -16,6 +16,8 @@ jobs:
         with:
           fetch-depth: 0
       - name: Secret scan (full history)
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest detect --source /repo --log-opts="--all" --redact -v
+      - name: Secret scan (pull request range)
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -34,3 +36,33 @@ jobs:
           # Dummy values only: the build must not need real credentials.
           VITE_SUPABASE_URL: https://example.supabase.co
           VITE_SUPABASE_KEY: ci-dummy-publishable-key
+
+  database-rls:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: docchat_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply bootstrap, setup and migrations twice (idempotency)
+        run: |
+          for round in 1 2; do
+            for f in supabase/tests/bootstrap.sql setup-database.sql setup-chats-table.sql supabase/migrations/*.sql; do
+              echo "== $f (round $round)"
+              psql -h localhost -U postgres -d docchat_test -v ON_ERROR_STOP=1 -q -f "$f"
+            done
+          done
+      - name: Two-user and anonymous isolation checks
+        run: psql -h localhost -U postgres -d docchat_test -v ON_ERROR_STOP=1 -f supabase/tests/rls_isolation.sql

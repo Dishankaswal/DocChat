@@ -19,7 +19,7 @@ schema, export the database (Dashboard → Database → Backups, or
    the account that owns it.
 2. Go to **SQL Editor → New query**.
 3. Paste the contents of
-   [`supabase/migrations/20261221_document_chunks_pgvector.sql`](../supabase/migrations/20261221_document_chunks_pgvector.sql)
+   [`supabase/migrations/20261221000100_document_chunks_pgvector.sql`](../supabase/migrations/20261221000100_document_chunks_pgvector.sql)
    and run it.
 4. Confirm it succeeded. The script is idempotent, so running it twice
    is safe.
@@ -83,7 +83,7 @@ model cannot output 768 dimensions, update `EMBEDDING_DIMENSIONS` in
 ## Phase A migration (chat integrity, quotas, threshold)
 
 After the pgvector migration, run
-`supabase/migrations/20261221_audit_phase_a.sql` in the SQL editor.
+`supabase/migrations/20261221000300_audit_phase_a.sql` in the SQL editor.
 It is idempotent and adds: atomic chat saving with message sequence,
 RLS ownership checks on both sides of chat_files/document_chunks,
 `indexed_at` / `index_truncated` / `chunk_count` on documents, a

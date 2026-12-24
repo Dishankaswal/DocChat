@@ -347,7 +347,28 @@ export function createDocChatRepository(client = supabase) {
     await blankSavedCitations(userId, fileId);
   }
 
+  async function exportUserData() {
+    const { data: { user }, error: userError } = await client.auth.getUser();
+    if (userError || !user) throw new Error('Not signed in');
+    const [files, chats] = await Promise.all([
+      client.from('file_uploads').select('id,file_name,file_type,file_size,extracted_info,created_at').eq('user_id', user.id),
+      client.from('chats').select('id,title,created_at,updated_at').eq('user_id', user.id),
+    ]);
+    if (files.error) throw files.error;
+    if (chats.error) throw chats.error;
+    const chatIds = (chats.data || []).map((c) => c.id);
+    let messages = [];
+    if (chatIds.length) {
+      const res = await client.from('chat_messages')
+        .select('chat_id,role,content,citations,sequence,created_at').in('chat_id', chatIds);
+      if (res.error) throw res.error;
+      messages = res.data || [];
+    }
+    return { exportedAt: new Date().toISOString(), documents: files.data || [], chats: chats.data || [], messages };
+  }
+
   return {
+    exportUserData,
     fetchFiles,
     fetchChats,
     saveChat,
