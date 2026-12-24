@@ -187,7 +187,7 @@ describe('documents dropdown dismissal', () => {
     const css = readFileSync('src/styles/workspace.css', 'utf8');
     expect(css).toContain('animation: document-selector-in 180ms ease-out');
     expect(css).toContain('animation: document-selector-out 180ms ease-in forwards');
-    expect(css).toContain('transform: translateY(6px)');
+    expect(css).toContain('transform: translateY(2px)');
     expect(css).toContain('max-width: calc(100vw - 32px)');
     expect(css).toContain('.document-selector.closing');
     expect(css).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.fullscreen-chat\.proposed-layout \.document-selector/);
@@ -254,11 +254,10 @@ describe('selector clearance above the chips row', () => {
     const { container } = render(<Harness />);
     fireEvent.click(screen.getByRole('button', { name: /Documents, 2 of 5/ }));
     const panelEl = container.querySelector('#composer-documents-panel');
-    // jsdom viewport is 1024x768. Panel bottom edge sits 10px above
-    // the composer top (600), clear of the chips row inside it, and
-    // not down at the Documents button (top 686) as before.
-    expect(panelEl.style.bottom).toBe('178px');
-    expect(panelEl.style.left).toBe('280px');
+    // The position comes from the wrapper, not a cached viewport offset.
+    expect(panelEl.parentElement).toBe(container.querySelector('.input-wrapper'));
+    expect(panelEl.style.bottom).toBe('');
+    expect(panelEl.style.left).toBe('');
     expect(panelEl.style.maxHeight).toBe('520px');
     const remove = screen.getByRole('button', { name: 'Remove Resume.pdf from selection' });
     fireEvent.mouseDown(remove);
@@ -270,8 +269,8 @@ describe('selector clearance above the chips row', () => {
     expect(panelEl.querySelector('.sources-footer').textContent).toContain('1 of 5 selected');
     expect(screen.getByLabelText('Select document Resume.pdf').checked).toBe(false);
     expect(screen.getByLabelText('Select document lion.png').checked).toBe(true);
-    // Removing a chip does not move the panel.
-    expect(panelEl.style.bottom).toBe('178px');
+    // The same relative anchor remains active as the composer collapses.
+    expect(panelEl.parentElement).toBe(container.querySelector('.input-wrapper'));
   });
 
   it('panel bottom clears the chips row in a stateful select-while-open flow', () => {
@@ -294,16 +293,16 @@ describe('selector clearance above the chips row', () => {
     const { container } = render(<Stateful />);
     fireEvent.click(screen.getByRole('button', { name: /Documents, 0 of 5/ }));
     const panelEl = container.querySelector('#composer-documents-panel');
-    expect(panelEl.style.bottom).toBe('144px');
+    expect(panelEl.parentElement).toBe(container.querySelector('.input-wrapper'));
     fireEvent.click(screen.getByLabelText('Select document Resume.pdf'));
     expect(screen.getByRole('button', { name: 'Remove Resume.pdf from selection' })).toBeTruthy();
-    expect(panelEl.style.bottom).toBe('178px');
+    expect(panelEl.style.bottom).toBe('');
     expect(panelEl.className).not.toContain('closing');
-    // Removing the chip shrinks the composer but the panel stays put.
+    // Removing the chip shrinks the composer and the panel follows it.
     const remove = screen.getByRole('button', { name: 'Remove Resume.pdf from selection' });
     fireEvent.mouseDown(remove);
     fireEvent.click(remove);
-    expect(panelEl.style.bottom).toBe('178px');
+    expect(panelEl.style.bottom).toBe('');
     expect(panelEl.className).not.toContain('closing');
     expect(screen.getByRole('button', { name: /Documents, 0 of 5/ }).textContent).toContain('0/5');
     expect(panelEl.querySelector('.sources-footer').textContent).toContain('0 of 5 selected');
@@ -311,11 +310,12 @@ describe('selector clearance above the chips row', () => {
 });
 
 describe('composer stability while selecting', () => {
-  it('reserves the chips strip when nothing is selected so height never changes', () => {
+  it('collapses the mounted chips strip when empty and expands it only for selection', () => {
     const { container, rerender } = renderComposer({ selectedFiles: [] });
     const strip = container.querySelector('.selected-doc-chips');
     expect(strip).toBeTruthy();
     expect(strip.getAttribute('aria-hidden')).toBe('true');
+    expect(strip.classList.contains('has-selection')).toBe(false);
     rerender(
       <Composer ref={createRef()} input="" loading={false} failedQuestion=""
         onInput={vi.fn()} onSend={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()}
@@ -327,7 +327,10 @@ describe('composer stability while selecting', () => {
     expect(container.querySelector('.selected-doc-chips')).toBe(strip);
     expect(strip.getAttribute('aria-hidden')).toBeNull();
     const css = readFileSync('src/styles/workspace.css', 'utf8');
-    expect(css).toMatch(/\.selected-doc-chips \{\s*\n\s*height: 26px;/);
+    expect(strip.classList.contains('has-selection')).toBe(true);
+    expect(css).toMatch(/\.selected-doc-chips \{[^}]*height: 0;[^}]*margin-bottom: 0;/);
+    expect(css).toMatch(/\.selected-doc-chips\.has-selection \{[^}]*height: 26px;/);
+    expect(css).toContain('bottom: calc(100% + 10px)');
     expect(css).toContain('flex-wrap: nowrap');
     expect(css).toContain('overflow-x: auto');
   });

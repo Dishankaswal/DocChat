@@ -105,26 +105,24 @@ describe('selector left anchor', () => {
       onSelectFiles={vi.fn()} onUploadFile={vi.fn()} />
   );
 
-  it('aligns to the composer wrap left edge, clamped to the viewport', () => {
-    wrapLeft = 280; wrapTop = 600;
+  it('anchors to the composer without retaining obsolete viewport offsets', () => {
+    wrapLeft = 280; wrapTop = 400;
     mockRects();
     const { container } = renderComposer();
     fireEvent.click(screen.getByRole('button', { name: /Documents, 1 of 2/ }));
     const panel = container.querySelector('#composer-documents-panel');
-    // Wrap left (280), not the Documents button left (330).
-    expect(panel.style.left).toBe('280px');
-    expect(panel.style.bottom).toBe('178px');
-    // Chips wrapping to another row lift the panel; it never drops.
-    wrapTop = 564;
+    expect(panel.parentElement).toBe(container.querySelector('.input-wrapper'));
+    expect(panel.style.left).toBe('');
+    expect(panel.style.bottom).toBe('');
+    expect(panel.style.maxHeight).toBe('374px');
+    wrapTop = 364;
     fireEvent(window, new Event('resize'));
-    expect(panel.style.bottom).toBe('214px');
-    wrapTop = 600;
+    expect(panel.style.maxHeight).toBe('338px');
+    wrapTop = 400;
     fireEvent(window, new Event('resize'));
-    expect(panel.style.bottom).toBe('214px');
-    // A wrap near the right edge clamps inside the 1024px viewport.
-    wrapLeft = 900;
-    fireEvent(window, new Event('resize'));
-    expect(panel.style.left).toBe('652px');
+    expect(panel.style.maxHeight).toBe('374px');
+    expect(container.querySelector('#composer-documents-panel')).toBe(panel);
+    expect(workspaceCss).toContain('bottom: calc(100% + 10px)');
   });
 
   it('document list scrolls independently of the panel chrome', () => {
@@ -143,14 +141,14 @@ describe('source viewer width', () => {
     expect(await screen.findByText(/Lease answer/)).toBeTruthy();
     fireEvent.click(document.querySelector('.citation-chip'));
     const divider = await screen.findByRole('separator', { name: 'Resize source viewer' });
-    expect(divider.getAttribute('aria-valuenow')).toBe('45');
+    expect(divider.getAttribute('aria-valuenow')).toBe('355');
 
     fireEvent.keyDown(divider, { key: 'ArrowLeft' });
-    expect(divider.getAttribute('aria-valuenow')).toBe('47');
-    expect(localStorage.getItem('docchat-viewer-width-pct')).toBe('47');
+    expect(divider.getAttribute('aria-valuenow')).toBe('371');
+    expect(localStorage.getItem('docchat-viewer-width-px')).toBe('371');
     fireEvent.keyDown(divider, { key: 'ArrowRight', shiftKey: true });
-    expect(divider.getAttribute('aria-valuenow')).toBe('42');
-    expect(localStorage.getItem('docchat-viewer-width-pct')).toBe('42');
+    expect(divider.getAttribute('aria-valuenow')).toBe('331');
+    expect(localStorage.getItem('docchat-viewer-width-px')).toBe('331');
 
     HTMLElement.prototype.getBoundingClientRect = function rect() {
       if (this.classList?.contains('chat-workspace')) {
@@ -163,12 +161,39 @@ describe('source viewer width', () => {
     pointer(window, 'pointermove', { clientX: 500 });
     // CSS variable and aria update directly during the drag; the
     // committed/persisted width only changes on release.
-    expect(workspace.style.getPropertyValue('--viewer-width')).toBe('50%');
-    expect(divider.getAttribute('aria-valuenow')).toBe('50');
-    expect(localStorage.getItem('docchat-viewer-width-pct')).toBe('42');
+    expect(workspace.style.getPropertyValue('--viewer-width')).toBe('500px');
+    expect(divider.getAttribute('aria-valuenow')).toBe('500');
+    expect(localStorage.getItem('docchat-viewer-width-px')).toBe('331');
     pointer(window, 'pointerup', {});
-    expect(divider.getAttribute('aria-valuenow')).toBe('50');
-    expect(localStorage.getItem('docchat-viewer-width-pct')).toBe('50');
+    expect(workspace.style.getPropertyValue('--viewer-width')).toBe('500px');
+    expect(localStorage.getItem('docchat-viewer-width-px')).toBe('500');
+  });
+
+  it('preserves the preferred viewer width and mounted panel across rapid toggles', async () => {
+    localStorage.setItem('docchat-viewer-width-px', '480');
+    window.history.replaceState(null, '', '/app/chat/c1');
+    render(<App />);
+    expect(await screen.findByText(/Lease answer/)).toBeTruthy();
+    fireEvent.click(document.querySelector('.citation-chip'));
+    const divider = await screen.findByRole('separator', { name: 'Resize source viewer' });
+    const workspace = document.querySelector('.chat-workspace');
+    const panel = workspace.querySelector('.document-viewer');
+    const history = document.querySelector('.sidebar-content');
+    for (let i = 0; i < 3; i += 1) {
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+      expect(workspace.style.getPropertyValue('--viewer-width')).toBe('480px');
+      expect(workspace.querySelector('.document-viewer')).toBe(panel);
+      expect(document.querySelector('.sidebar-content')).toBe(history);
+      expect(history.getAttribute('aria-hidden')).toBe('true');
+      fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
+      expect(workspace.querySelector('.document-viewer')).toBe(panel);
+      expect(document.querySelector('.sidebar-content')).toBe(history);
+      expect(history.getAttribute('aria-hidden')).not.toBe('true');
+    }
+    pointer(divider, 'pointerdown', { clientX: 600 });
+    pointer(window, 'pointerup', {});
+    expect(localStorage.getItem('docchat-viewer-width-px')).toBe('480');
+    expect(workspace.style.getPropertyValue('--viewer-width')).toBe('480px');
   });
 
   it('divider drag resizes on the My Documents route and Open PDF is not fixed at 34px', async () => {
@@ -176,7 +201,7 @@ describe('source viewer width', () => {
     window.history.replaceState(null, '', '/app/documents?document=f1');
     render(<App />);
     const divider = await screen.findByRole('separator', { name: 'Resize source viewer' });
-    expect(divider.getAttribute('aria-valuenow')).toBe('44');
+    expect(divider.getAttribute('aria-valuenow')).toBe('347');
     HTMLElement.prototype.getBoundingClientRect = function rect() {
       if (this.classList?.contains('chat-workspace')) {
         return { left: 0, top: 0, width: 1000, height: 768, right: 1000, bottom: 768 };
@@ -186,10 +211,10 @@ describe('source viewer width', () => {
     const workspace = document.querySelector('.chat-workspace');
     pointer(divider, 'pointerdown', { clientX: 560 });
     pointer(window, 'pointermove', { clientX: 640 });
-    expect(workspace.style.getPropertyValue('--viewer-width')).toBe('36%');
-    expect(divider.getAttribute('aria-valuenow')).toBe('36');
+    expect(workspace.style.getPropertyValue('--viewer-width')).toBe('360px');
+    expect(divider.getAttribute('aria-valuenow')).toBe('360');
     pointer(window, 'pointerup', {});
-    expect(localStorage.getItem('docchat-viewer-width-pct')).toBe('36');
+    expect(localStorage.getItem('docchat-viewer-width-px')).toBe('360');
     // Legacy 34px header-action width must be reset for Open PDF,
     // and the divider hit area must clear the panel edge.
     expect(workspaceCss).toMatch(
@@ -359,8 +384,8 @@ describe('loading skeleton and cursor', () => {
     expect(workspaceCss).toContain('cursor: col-resize !important');
     expect(workspaceCss).toContain('cursor: row-resize !important');
     expect(workspaceCss).toContain("input[type='search']");
-    expect(sidebarCss).toContain('width 220ms');
-    expect(sidebarCss).toContain('@keyframes sidebar-label-in');
+    expect(sidebarCss).toContain('width 280ms');
+    expect(sidebarCss).toContain('transition: opacity 120ms ease, visibility 0s 120ms');
     expect(sidebarCss).toContain('.sidebar-label');
   });
 });

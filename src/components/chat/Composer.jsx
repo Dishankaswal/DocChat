@@ -54,7 +54,7 @@ const Composer = forwardRef(function Composer(
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   const [query, setQuery] = useState('');
-  const [panelStyle, setPanelStyle] = useState(null);
+  const [panelMaxHeight, setPanelMaxHeight] = useState(null);
   const wrapRef = useRef(null);
   const panelRef = useRef(null);
   const triggerRef = useRef(null);
@@ -84,31 +84,16 @@ const Composer = forwardRef(function Composer(
     window.clearTimeout(closeTimerRef.current);
     closeTimerRef.current = window.setTimeout(() => setClosing(false), 180);
   };
-  // Anchor the panel above the whole composer in viewport
-  // coordinates, not above the Documents button: anchoring to the
-  // button put the panel over the textarea and the selected-document
-  // chips row, covering each chip's remove icon while open. Sitting
-  // above the composer keeps the chips clickable, and fixed
-  // coordinates keep the panel still while chips come and go.
-  const anchorPanel = (keepClearance = false) => {
-    const wrap = wrapRef.current?.getBoundingClientRect();
-    if (!wrap?.width) return;
-    const bottom = window.innerHeight - wrap.top + 10;
-    setPanelStyle((prev) => ({
-      position: 'fixed',
-      // Left edge follows the composer wrap, not the Documents
-      // button inside it, clamped so the 356px panel stays inside
-      // the viewport with a 16px gutter on narrow windows.
-      left: Math.max(16, Math.min(wrap.left, window.innerWidth - 372)),
-      // While open the panel only ever moves up, if chips appearing
-      // or wrapping grow the composer into it. It never drops back
-      // down when chips are removed, so it cannot shake.
-      bottom: keepClearance && prev ? Math.max(prev.bottom, bottom) : bottom,
-      maxHeight: Math.max(160, Math.min(520, wrap.top - 26)),
-    }));
+  // The panel is positioned relative to the composer in CSS. It follows
+  // every animated height/width change without measuring viewport offsets
+  // or retaining a stale high-water mark. Only its available height needs
+  // measuring to keep the search and list inside the viewport.
+  const measurePanel = () => {
+    const top = wrapRef.current?.getBoundingClientRect().top;
+    if (Number.isFinite(top)) setPanelMaxHeight(Math.max(100, Math.min(520, top - 26)));
   };
   const openPanel = () => {
-    anchorPanel();
+    measurePanel();
     window.clearTimeout(closeTimerRef.current);
     setClosing(false);
     openRef.current = true;
@@ -140,30 +125,19 @@ const Composer = forwardRef(function Composer(
   }, [open]);
 
   const selected = files.filter((f) => selectedFiles.includes(f.id));
-  // Chips appearing or wrapping grow the composer upwards; lift the
-  // open panel just enough to stay clear of the chips row.
   useLayoutEffect(() => {
-    if (open) anchorPanel(true);
-    // anchorPanel reads refs only; re-run when selection size changes.
+    if (open) measurePanel();
   }, [open, selected.length]);
-  // Chips wrapping onto extra rows (or the window resizing) grow or
-  // move the composer without a selection change. Re-anchor with
-  // clearance kept, so the panel only ever lifts, never drops or
-  // shakes, and its left edge tracks the composer wrap.
   useEffect(() => {
     if (!open) return undefined;
-    const onResize = () => anchorPanel(true);
-    window.addEventListener('resize', onResize);
-    let observer;
-    if (typeof ResizeObserver !== 'undefined' && wrapRef.current) {
-      observer = new ResizeObserver(onResize);
-      observer.observe(wrapRef.current);
-    }
+    window.addEventListener('resize', measurePanel);
+    const observer = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(measurePanel) : null;
+    if (wrapRef.current) observer?.observe(wrapRef.current);
     return () => {
-      window.removeEventListener('resize', onResize);
+      window.removeEventListener('resize', measurePanel);
       observer?.disconnect();
     };
-    // anchorPanel reads refs only.
   }, [open]);
   const visible = files.filter((f) => f.file_name.toLowerCase().includes(query.trim().toLowerCase()));
   const visibleSelected = visible.filter((f) => selectedFiles.includes(f.id)).length;
@@ -194,13 +168,10 @@ const Composer = forwardRef(function Composer(
       )}
       <div className="chat-input-area">
         <div className="input-wrapper" ref={wrapRef}>
-          {/* The chips strip is always mounted at a fixed height:
-              mounting it only when a document is selected grew the
-              composer and shifted the welcome content vertically.
-              Reserving exactly one chip row keeps the composer, the
-              selector gap and everything around them stationary. */}
+          {/* Keep the strip mounted, but collapse its actual layout height
+              when empty. The composer and selector move together. */}
           <div
-            className="selected-doc-chips"
+            className={`selected-doc-chips${selected.length ? ' has-selection' : ''}`}
             aria-label={selected.length ? 'Selected documents' : undefined}
             aria-hidden={selected.length ? undefined : true}
           >
@@ -227,6 +198,7 @@ const Composer = forwardRef(function Composer(
             aria-keyshortcuts="Meta+/ Control+/"
             ref={textareaRef}
             value={input}
+            onFocus={() => { if (open) close(); }}
             onChange={(e) => { if (open) close(); onInput(e.target.value); }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSend(); }
@@ -273,7 +245,7 @@ const Composer = forwardRef(function Composer(
             )}
           </div>
           {(open || closing) && (
-            <div id="composer-documents-panel" ref={panelRef} style={panelStyle || undefined} aria-hidden={closing || undefined} className={`sources-popover document-selector${closing ? ' closing' : ''}`} role="dialog" aria-label="Select documents">
+            <div id="composer-documents-panel" ref={panelRef} style={panelMaxHeight == null ? undefined : { maxHeight: panelMaxHeight }} aria-hidden={closing || undefined} className={`sources-popover document-selector${closing ? ' closing' : ''}`} role="dialog" aria-label="Select documents">
               <div className="sources-popover-head">
                 <span className="sources-popover-heading"><strong>Select documents</strong><small>Choose documents for this conversation.</small></span>
                 <button type="button" className="sources-popover-close" aria-label="Close document selector" title="Close" onClick={() => close(true)}>{ICONS.x}</button>
@@ -282,7 +254,7 @@ const Composer = forwardRef(function Composer(
                 <span aria-hidden="true">{ICONS.search}</span>
                 <input
                   type="search" aria-label="Search documents" placeholder="Search documents..."
-                  value={query} onChange={(e) => setQuery(e.target.value)} autoFocus
+                  value={query} onChange={(e) => setQuery(e.target.value)}
                 />
                 {query && <button type="button" aria-label="Clear search" onClick={() => setQuery('')}>{ICONS.x}</button>}
               </div>

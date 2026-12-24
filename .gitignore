@@ -26,3 +26,6 @@ coverage/
 Thumbs.db
 
 
+
+# Real-browser regression artifacts
+workspace-browser-results/

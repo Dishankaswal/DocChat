@@ -1674,23 +1674,6 @@
   }
 }
 
-/* Sidebar labels and history fade back in as the 220ms width
-   transition expands; the sidebar itself never remounts. */
-@keyframes sidebar-label-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-.fullscreen-chat.proposed-layout .minimalist-sidebar:not(.collapsed) .sidebar-label,
-.fullscreen-chat.proposed-layout .minimalist-sidebar:not(.collapsed) .sidebar-content {
-  animation: sidebar-label-in 180ms ease-out;
-}
-@media (prefers-reduced-motion: reduce) {
-  .fullscreen-chat.proposed-layout .minimalist-sidebar:not(.collapsed) .sidebar-label,
-  .fullscreen-chat.proposed-layout .minimalist-sidebar:not(.collapsed) .sidebar-content {
-    animation: none;
-  }
-}
-
 /* Account row alignment: the hover container is centred in the
    sidebar with equal margins at every width, and avatar, name,
    token usage and chevron share one vertical centre line. The
@@ -1730,4 +1713,154 @@
     justify-content: flex-start;
     padding-inline: 9px;
   }
+}
+
+
+/* Desktop rail and expanded sidebar use one continuous flex layout.
+   Avoid intrinsic minimum widths, display toggles, fixed collapsed row
+   widths and centering jumps while the shared workspace reflows. */
+@media (min-width: 769px) {
+  .fullscreen-chat.proposed-layout .minimalist-sidebar,
+  .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed {
+    flex: 0 0 auto;
+    min-width: 0;
+    margin-left: 0;
+    padding-inline: 10px;
+    transition: width 280ms cubic-bezier(.2,.7,.2,1), background-color 200ms ease, color 200ms ease, border-color 200ms ease;
+  }
+  .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed {
+    width: 58px;
+  }
+  .fullscreen-chat.proposed-layout.sidebar-resizing .minimalist-sidebar {
+    transition: none;
+  }
+  .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-brand-row,
+  .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-brand-row {
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+    padding: 0 2px;
+    margin-bottom: 15px;
+  }
+  .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-brand {
+    min-width: 0;
+  }
+  .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-brand-text,
+  .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-brand-text {
+    display: flex;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-brand-name,
+  .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-brand-name {
+    display: block;
+  }
+  .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav-item,
+  .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-new-chat-btn,
+  .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-nav-item,
+  .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-new-chat-btn {
+    width: 100%;
+    min-width: 0;
+    margin-inline: 0;
+    justify-content: flex-start;
+    padding-inline: 10px;
+    gap: 10px;
+  }
+  .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav-icon {
+    transition: width 280ms ease, height 280ms ease, flex-basis 280ms ease;
+  }
+  .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav-icon svg {
+    transition: width 280ms ease, height 280ms ease;
+  }
+  .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-label,
+  .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-content {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 160ms ease 70ms, visibility 0s;
+  }
+  .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav-item .sidebar-label,
+  .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-new-chat-btn .sidebar-label {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-label,
+  .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-content,
+  .fullscreen-chat.proposed-layout.documents-mode .minimalist-sidebar.collapsed .sidebar-content {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 120ms ease, visibility 0s 120ms;
+  }
+  .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-content,
+  .fullscreen-chat.proposed-layout.documents-mode .minimalist-sidebar.collapsed .sidebar-content {
+    display: block;
+  }
+  .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account,
+  .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-account {
+    width: 100%;
+    min-height: 44px;
+    margin-inline: auto;
+    padding: 6px 3px;
+    gap: 8px;
+    justify-content: flex-start;
+    align-items: center;
+    transition: background-color 160ms ease;
+  }
+  .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account-text,
+  .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-account-text {
+    display: flex;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account-chevron,
+  .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-account-chevron {
+    display: grid;
+    width: 13px;
+    overflow: hidden;
+    transition: opacity 160ms ease, width 280ms cubic-bezier(.2,.7,.2,1), visibility 0s;
+  }
+  .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-account-chevron {
+    width: 0;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 120ms ease, width 280ms cubic-bezier(.2,.7,.2,1), visibility 0s 120ms;
+  }
+  .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account .user-name-sidebar {
+    font-size: calc(12px * var(--sidebar-type-scale, 1));
+  }
+  .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account-tokens {
+    font-size: calc(10px * var(--sidebar-type-scale, 1));
+  }
+  .fullscreen-chat.proposed-layout .minimalist-sidebar [data-tooltip]::after {
+    transition: opacity 100ms ease, transform 100ms ease;
+  }
+  .fullscreen-chat.proposed-layout.sidebar-resizing .minimalist-sidebar .sidebar-nav-icon,
+  .fullscreen-chat.proposed-layout.sidebar-resizing .minimalist-sidebar .sidebar-nav-icon svg {
+    transition: none;
+  }
+}
+@media (min-width: 769px) and (prefers-reduced-motion: reduce) {
+  .fullscreen-chat.proposed-layout .minimalist-sidebar,
+  .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed,
+  .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-label,
+  .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-label,
+  .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-content,
+  .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-content,
+  .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav-icon,
+  .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav-icon svg {
+    transition: none;
+  }
+}
+@media (min-width: 769px) {
+  .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account {
+    transition: background-color 160ms ease, gap 280ms cubic-bezier(.2,.7,.2,1);
+  }
+  .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-account {
+    gap: 0;
+  }
+}
+@media (min-width: 769px) and (prefers-reduced-motion: reduce) {
+  .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account,
+  .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account-chevron { transition: none; }
 }

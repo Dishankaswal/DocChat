@@ -66,3 +66,58 @@ jobs:
           done
       - name: Two-user and anonymous isolation checks
         run: psql -h localhost -U postgres -d docchat_test -v ON_ERROR_STOP=1 -f supabase/tests/rls_isolation.sql
+
+  workspace-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --ignore-scripts
+      # Pin the browser harness independently of production dependencies.
+      - run: |
+          npm install --prefix /tmp/docchat-playwright --no-package-lock --ignore-scripts playwright@1.56.1
+          ln -s /tmp/docchat-playwright/node_modules/playwright node_modules/playwright
+      - run: /tmp/docchat-playwright/node_modules/.bin/playwright install --with-deps chromium
+      - name: Record base workspace (comparison only)
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          VITE_SUPABASE_URL: https://example.supabase.co
+          VITE_SUPABASE_KEY: ci-dummy-publishable-key
+        run: |
+          git worktree add --detach /tmp/docchat-browser-base "$BASE_SHA"
+          ln -s "$PWD/node_modules" /tmp/docchat-browser-base/node_modules
+          (cd /tmp/docchat-browser-base && npm run dev -- --host 127.0.0.1 --port 5174 --strictPort) > /tmp/docchat-browser-base.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..50}; do
+            if curl -fsS http://127.0.0.1:5174/ >/dev/null; then break; fi
+            sleep 1
+          done
+          DOCCHAT_BROWSER_BASE=http://127.0.0.1:5174 DOCCHAT_BROWSER_OUTPUT=workspace-browser-results/before DOCCHAT_CAPTURE_ONLY=1 node scripts/workspace-browser.mjs
+      - name: Verify and record both themes
+        env:
+          VITE_SUPABASE_URL: https://example.supabase.co
+          VITE_SUPABASE_KEY: ci-dummy-publishable-key
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 5173 --strictPort > /tmp/docchat-browser.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..50}; do
+            if curl -fsS http://127.0.0.1:5173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          DOCCHAT_BROWSER_OUTPUT=workspace-browser-results/after node scripts/workspace-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: workspace-browser-evidence
+          path: workspace-browser-results/
+          if-no-files-found: warn
