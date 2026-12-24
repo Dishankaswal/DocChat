@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Greetings, gratitude and acknowledgements such as "great
+  perfect!" now get a natural reply without document retrieval,
+  irrelevant citations or an analysis indicator. Document questions
+  and contextual follow-ups keep the full cited RAG pipeline.
 - Source panel and excerpt dividers are now a single continuous
   1px neutral line inside an invisible hit area, turning blue on
   hover, focus and drag, with no duplicate border. The cited page
