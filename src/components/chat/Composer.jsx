@@ -91,13 +91,15 @@ const Composer = forwardRef(function Composer(
   // above the composer keeps the chips clickable, and fixed
   // coordinates keep the panel still while chips come and go.
   const anchorPanel = (keepClearance = false) => {
-    const trigger = triggerRef.current?.getBoundingClientRect();
     const wrap = wrapRef.current?.getBoundingClientRect();
-    if (!trigger?.width || !wrap?.width) return;
+    if (!wrap?.width) return;
     const bottom = window.innerHeight - wrap.top + 10;
     setPanelStyle((prev) => ({
       position: 'fixed',
-      left: Math.max(16, Math.min(trigger.left, window.innerWidth - 372)),
+      // Left edge follows the composer wrap, not the Documents
+      // button inside it, clamped so the 356px panel stays inside
+      // the viewport with a 16px gutter on narrow windows.
+      left: Math.max(16, Math.min(wrap.left, window.innerWidth - 372)),
       // While open the panel only ever moves up, if chips appearing
       // or wrapping grow the composer into it. It never drops back
       // down when chips are removed, so it cannot shake.
@@ -144,6 +146,25 @@ const Composer = forwardRef(function Composer(
     if (open) anchorPanel(true);
     // anchorPanel reads refs only; re-run when selection size changes.
   }, [open, selected.length]);
+  // Chips wrapping onto extra rows (or the window resizing) grow or
+  // move the composer without a selection change. Re-anchor with
+  // clearance kept, so the panel only ever lifts, never drops or
+  // shakes, and its left edge tracks the composer wrap.
+  useEffect(() => {
+    if (!open) return undefined;
+    const onResize = () => anchorPanel(true);
+    window.addEventListener('resize', onResize);
+    let observer;
+    if (typeof ResizeObserver !== 'undefined' && wrapRef.current) {
+      observer = new ResizeObserver(onResize);
+      observer.observe(wrapRef.current);
+    }
+    return () => {
+      window.removeEventListener('resize', onResize);
+      observer?.disconnect();
+    };
+    // anchorPanel reads refs only.
+  }, [open]);
   const visible = files.filter((f) => f.file_name.toLowerCase().includes(query.trim().toLowerCase()));
   const visibleSelected = visible.filter((f) => selectedFiles.includes(f.id)).length;
   const allVisibleSelected = visible.length > 0 && visibleSelected === visible.length;

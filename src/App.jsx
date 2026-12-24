@@ -80,6 +80,57 @@ function snapshotPage(root, scrollY) {
   return clone.outerHTML;
 }
 
+// Stable shell placeholder for refresh and lazy-load: sidebar and
+// main areas are sized like the real workspace (including the
+// restored sidebar width) so content replaces it without a flash
+// or layout shift. Theme is already resolved before first paint by
+// public/theme-init.js, and the skeleton reads the same tokens.
+function AppShellSkeleton() {
+  let sidebarWidth = 236;
+  try {
+    if (window.localStorage.getItem('docchat-sidebar-open') === 'false') {
+      sidebarWidth = 58;
+    } else {
+      const stored = Number(window.localStorage.getItem('docchat-sidebar-width'));
+      if (Number.isFinite(stored) && stored > 0) {
+        sidebarWidth = Math.max(218, Math.min(360, stored));
+      }
+    }
+  } catch { /* storage unavailable: default width */ }
+  return (
+    <div
+      className="loading-screen app-shell-skeleton"
+      role="status"
+      aria-label="Loading DocChat"
+      aria-busy="true"
+      style={{ '--skeleton-sidebar-width': `${sidebarWidth}px` }}
+    >
+      <div className="app-shell-skeleton-sidebar" aria-hidden="true">
+        <span className="skeleton-block skeleton-brand" />
+        <span className="skeleton-block skeleton-nav" />
+        <span className="skeleton-block skeleton-nav" />
+        <span className="skeleton-block skeleton-nav" />
+        <span className="skeleton-block skeleton-history" />
+        <span className="skeleton-block skeleton-history short" />
+        <span className="skeleton-block skeleton-history" />
+      </div>
+      <div className="app-shell-skeleton-main" aria-hidden="true">
+        <div className="app-shell-skeleton-topbar">
+          <span className="skeleton-block skeleton-title" />
+        </div>
+        <div className="app-shell-skeleton-body">
+          <span className="skeleton-block skeleton-line wide" />
+          <span className="skeleton-block skeleton-line" />
+          <span className="skeleton-block skeleton-line short" />
+        </div>
+        <div className="app-shell-skeleton-composer">
+          <span className="skeleton-block skeleton-composer-box" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function App() {
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -227,11 +278,11 @@ function App() {
   const backHome = () => navigate('/');
 
   if (loading) {
-    return (
-      <div className="loading-screen">
-        <h1>Loading...</h1>
-      </div>
-    );
+    // Workspace refresh gets the shell skeleton; public routes keep
+    // a plain themed screen so they never flash a sidebar.
+    return route.name === 'app'
+      ? <AppShellSkeleton />
+      : <div className="loading-screen" role="status" aria-label="Loading" />;
   }
 
   return (
@@ -342,13 +393,7 @@ function App() {
           </p>
         </div>
       ) : (
-        <Suspense
-          fallback={
-            <div className="loading-screen">
-              <h1>Loading...</h1>
-            </div>
-          }
-        >
+        <Suspense fallback={<AppShellSkeleton />}>
           <ChatInterface
             userId={session.user.id}
             userDisplayName={userDisplayName(session.user)}
