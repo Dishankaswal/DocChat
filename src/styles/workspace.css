@@ -3172,3 +3172,32 @@
   margin-right: -6px;
   touch-action: none;
 }
+
+/* Reserved chips strip: one fixed-height row is always present in
+   the composer, so selecting or removing documents can never grow
+   or shrink the composer or shift the welcome content around it.
+   Chips stay on one line and scroll horizontally within the strip
+   when the composer is narrow (for example with the PDF panel
+   open), instead of wrapping onto extra rows. */
+.fullscreen-chat.proposed-layout .selected-doc-chips {
+  height: 26px;
+  min-height: 26px;
+  margin-bottom: 6px;
+  flex-wrap: nowrap;
+  align-items: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.fullscreen-chat.proposed-layout .selected-doc-chips::-webkit-scrollbar {
+  display: none;
+}
+.fullscreen-chat.proposed-layout .selected-doc-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 220px;
+  white-space: nowrap;
+}
+.fullscreen-chat.proposed-layout .selected-doc-chip.more {
+  flex: none;
+}
