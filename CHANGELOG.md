@@ -8,6 +8,7 @@
 - AI quota reservation fails closed with 503 when the durable quota function is unavailable, instead of using an in-memory fallback.
 - Client-sent assistant history is no longer promoted to model turns.
 - Removed the unused retrieve action and client helper.
+- Uploads surface original-storage failures and clean up orphan originals; failed or processing documents cannot be selected; opening a chat no longer re-saves it, pending saves queue, and failed new-chat saves roll back.
 
 ## Unreleased
 
