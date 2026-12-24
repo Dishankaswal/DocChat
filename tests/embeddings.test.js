@@ -58,18 +58,11 @@ describe('embedTexts', () => {
 describe('validateRagRequest', () => {
   const uuid = '123e4567-e89b-12d3-a456-426614174000';
 
-  it('accepts well-formed index and retrieve requests', () => {
+  it('accepts index requests and rejects removed retrieve action', () => {
     expect(
       validateRagRequest({ action: 'index-document', documentId: uuid })
     ).toBeNull();
-    expect(
-      validateRagRequest({
-        action: 'retrieve',
-        query: 'rent?',
-        documentIds: [uuid],
-        limit: 8,
-      })
-    ).toBeNull();
+    expect(validateRagRequest({ action: 'retrieve', query: 'rent?', documentIds: [uuid] })).toBeTruthy();
   });
 
   it('rejects malformed requests', () => {

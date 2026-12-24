@@ -221,76 +221,12 @@ describe('retrieval actions', () => {
   const uuid = '123e4567-e89b-12d3-a456-426614174000';
   const auth = { Authorization: 'Bearer test-token' };
 
-  it('rejects malformed retrieval requests', async () => {
+  it('rejects the removed retrieve action', async () => {
     const response = await handler(
       request({ action: 'retrieve', query: '', documentIds: [] }, auth)
     );
     expect(response.status).toBe(400);
     expect(embedContent).not.toHaveBeenCalled();
-  });
-
-  it('returns ranked chunks from pgvector search', async () => {
-    rpc.mockImplementation(async (fn) => {
-      if (fn === 'reserve_ai_request') return { data: [{ allowed: true }], error: null };
-      if (fn === 'record_ai_usage') return { data: null, error: null };
-      return {
-      data: [
-        {
-          file_id: uuid,
-          file_name: 'lease.pdf',
-          chunk_index: 0,
-          content: 'Rent is $450 per week.',
-          similarity: 0.91,
-        },
-        {
-          file_id: uuid,
-          file_name: 'lease.pdf',
-          chunk_index: 1,
-          content: 'Irrelevant.',
-          similarity: 0.1,
-        },
-      ],
-      error: null,
-      };
-    });
-    const response = await handler(
-      request(
-        { action: 'retrieve', query: 'weekly rent', documentIds: [uuid] },
-        auth
-      )
-    );
-    expect(response.status).toBe(200);
-    const body = await response.json();
-    expect(body.fallback).toBe(false);
-    expect(body.chunks).toHaveLength(1);
-    expect(body.chunks[0]).toMatchObject({
-      fileName: 'lease.pdf',
-      similarity: 0.91,
-    });
-    expect(rpc).toHaveBeenCalledWith(
-      'match_document_chunks',
-      expect.objectContaining({ filter_file_ids: [uuid], match_threshold: 0.35 })
-    );
-  });
-
-  it('falls back gracefully before the pgvector migration is run', async () => {
-    rpc.mockImplementation(async (fn) => {
-      if (fn === 'reserve_ai_request') return { data: [{ allowed: true }], error: null };
-      if (fn === 'record_ai_usage') return { data: null, error: null };
-      return { data: null, error: { code: 'PGRST202', message: 'function not found' } };
-    });
-    const response = await handler(
-      request(
-        { action: 'retrieve', query: 'weekly rent', documentIds: [uuid] },
-        auth
-      )
-    );
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toMatchObject({
-      chunks: [],
-      fallback: true,
-      reason: 'rag_not_configured',
-    });
   });
 
   it('indexes a document into document_chunks via upsert', async () => {
