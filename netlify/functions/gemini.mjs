@@ -23,6 +23,7 @@ import {
   mergeRetrievalResults,
   retrieveLocally,
 } from '../../shared/rag.mjs';
+import { isConversationalMessage } from '../../shared/conversation.mjs';
 import {
   SAMPLE_DOCUMENT,
   SAMPLE_SECTIONS,
@@ -479,7 +480,12 @@ async function* streamGemini({ ai, contents, systemInstruction, maxOutputTokens,
 
 async function chatAnswer({ supabase, ai, user, body, signal, requestId, startedAt }) {
   const question = body.question.trim();
-  const documentIds = body.documentIds || [];
+  // Purely conversational messages (greetings, gratitude,
+  // acknowledgements) never trigger document loading or retrieval,
+  // so they cannot attach irrelevant citations. The classifier is
+  // conservative: any real question keeps the full RAG pipeline.
+  const conversational = isConversationalMessage(question);
+  const documentIds = conversational ? [] : body.documentIds || [];
   let documents = [];
   if (documentIds.length) {
     let result = await supabase
@@ -509,7 +515,7 @@ async function chatAnswer({ supabase, ai, user, body, signal, requestId, started
     : documents;
 
   let semantic = [];
-  let mode = documents.length ? 'local' : 'none';
+  let mode = conversational ? 'conversation' : documents.length ? 'local' : 'none';
   if (indexed?.length) {
     try {
       semantic = await semanticChunks({
@@ -554,8 +560,7 @@ async function chatAnswer({ supabase, ai, user, body, signal, requestId, started
     });
   }
 
-  const isGreeting = /^(hi|hello|hey|thanks|thank you)\b/i.test(question);
-  if (documents.length && !chunks.length && !isGreeting) {
+  if (documents.length && !chunks.length) {
     const fixed = 'I could not find that in the selected documents.';
     return new Response(
       ndjsonStream({
@@ -574,7 +579,10 @@ async function chatAnswer({ supabase, ai, user, body, signal, requestId, started
 
   const contents = [...history, { role: 'user', parts: [{ text: prompt }] }];
   const stream = streamGemini({
-    ai, contents, systemInstruction: CHAT_SYSTEM_PROMPT,
+    ai, contents,
+    systemInstruction: conversational
+      ? 'You are DocChat, a document assistant. Reply naturally and concisely to the greeting, thanks or acknowledgement in one or two short sentences. Do not cite sources or claim to have analysed documents. You may warmly invite a question about their selected documents.'
+      : CHAT_SYSTEM_PROMPT,
     maxOutputTokens: 4096, signal,
   });
 

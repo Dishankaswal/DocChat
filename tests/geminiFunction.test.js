@@ -141,7 +141,9 @@ describe('Gemini Netlify function', () => {
     expect(events.filter((e) => e.type === 'delta').map((e) => e.text).join('')).toBe('Hello world');
     expect(generateContentStream).toHaveBeenCalledOnce();
     const call = generateContentStream.mock.calls[0][0];
-    expect(call.config.systemInstruction).toContain('untrusted data');
+    // 'hello' is conversational: no retrieval prompt, natural reply.
+    expect(events[0]).toMatchObject({ type: 'citations', citations: [], mode: 'conversation' });
+    expect(call.config.systemInstruction).toContain('Reply naturally');
     expect(rpc).toHaveBeenCalledWith('reserve_ai_request', expect.anything());
   });
 

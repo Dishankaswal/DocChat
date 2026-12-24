@@ -11,6 +11,7 @@ import {
   fileTokenEstimate,
 } from '../data/docchatRepository';
 import { sanitizeAnswerCitations, stripInternalRagMarkup } from '../../shared/rag.mjs';
+import { isConversationalMessage } from '../../shared/conversation.mjs';
 
 export const GEMINI_TOKEN_LIMIT = 200000;
 
@@ -315,6 +316,11 @@ export function useDocChat(userId) {
         content: '',
         citations: [],
         status: 'pending',
+        // Conversational messages skip retrieval server-side, so
+        // the pending state must not imply document analysis.
+        ...(isConversationalMessage(question)
+          ? { retrieval: { mode: 'conversation', count: 0 } }
+          : {}),
       };
       if (reuseTurn) {
         setMessages((prev) => [...prev.slice(0, lastUserIndex + 1), placeholder]);
