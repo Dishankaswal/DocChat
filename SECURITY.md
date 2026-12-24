@@ -16,3 +16,22 @@ contact the maintainer through the GitHub profile linked in the README.
   service-role/secret key in frontend code.
 - If a key is ever committed or leaked, rotate/revoke it immediately —
   deleting it from the latest commit is not enough.
+
+## Revoked legacy key (2026-12-21)
+
+A legacy Supabase service_role key was committed in early history
+(commits `2f1dbe2` and `ff2770a`). It was revoked on 2026-12-21 by
+rotating the project signing keys and revoking the previous HS256
+key; the default secret key was deleted. `.gitleaks.toml` allowlists
+only those two commits so full-history scans stay meaningful. The
+current secret key exists only in Netlify environment variables.
+
+## Known limitations
+
+- The public deployment is a demo for non-sensitive documents. It
+  uses the Gemini free tier unless the operator configures a paid
+  key; check Google's current Gemini API terms before uploading
+  anything confidential. Production tier is an operator decision,
+  not recorded in this repo.
+- Dev-dependency audit findings are tracked through Dependabot;
+  production dependencies are gated in CI at high severity.

@@ -6,7 +6,7 @@ import { createAuthRepository } from '../src/data/authRepository';
 import handler, { deletionConfigured } from '../netlify/functions/delete-account.mjs';
 
 vi.mock('../src/supabaseClient.js', () => ({ default: { auth: {}, from: vi.fn(), rpc: vi.fn() } }));
-const migration = readFileSync('supabase/migrations/20261221_audit_phase_c.sql', 'utf8');
+const migration = readFileSync('supabase/migrations/20261221000500_audit_phase_c.sql', 'utf8');
 
 describe('page citations', () => {
   it('tracks original pages and never merges across pages', () => {

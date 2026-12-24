@@ -233,12 +233,12 @@ Configure the Supabase database (`setup-database.sql`,
 `setup-chats-table.sql`) and environment variables. To enable
 semantic search, also run the pgvector migration — see
 [docs/RAG_SETUP.md](docs/RAG_SETUP.md). Then run
-`supabase/migrations/20261221_audit_phase_a.sql` for atomic chat
+`supabase/migrations/20261221000300_audit_phase_a.sql` for atomic chat
 saving, RLS ownership fixes, indexed/truncated metadata, the
 similarity threshold and durable AI quotas, and
-`supabase/migrations/20261221_audit_phase_b.sql` for the stored
+`supabase/migrations/20261221000400_audit_phase_b.sql` for the stored
 per-document token estimate and citation blanking on document
-delete, and `supabase/migrations/20261221_audit_phase_c.sql` for
+delete, and `supabase/migrations/20261221000500_audit_phase_c.sql` for
 the private `documents` Storage bucket (owner-folder RLS, 4 MB
 cap), original-file storage, ingestion status/retry and
 page-level citations. Chat degrades gracefully before the migrations (local
@@ -374,7 +374,6 @@ validated against the retrieved set and invented numbers stripped.
 - Server-side text extraction from Storage, lifting the 4 MB cap
 - Hybrid retrieval (vector + keyword) with reranking, and a live
   semantic-search eval against a real Supabase project
-- Retention purge for stale usage rows
 - DOCX document parsing, end-to-end browser tests, screenshot/GIF
 
 ## 🔏 Privacy and data flow
@@ -400,6 +399,10 @@ A short plain-English overview of this is shown in the app
 > tier may be used by Google to improve its products and may be
 > reviewed by humans, per Google's Gemini API terms — do not upload
 > sensitive or confidential documents to the public demo deployment.
+> This deployment is a demo for non-sensitive documents, not a
+> production service for confidential material. Documents and chats
+> are kept until you delete them; AI usage records are purged after
+> 90 days. Export your data any time from Settings, Data & privacy.
 
 ## 👨‍💻 Author
 

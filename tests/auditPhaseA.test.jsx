@@ -8,11 +8,11 @@ import { messagesToSavePayload } from '../src/utils/citationPersistence.js';
 import { errorClass, withRetry } from '../netlify/functions/_lib/reliability.mjs';
 
 const migration = readFileSync(
-  'supabase/migrations/20261221_audit_phase_a.sql',
+  'supabase/migrations/20261221000300_audit_phase_a.sql',
   'utf8'
 );
 const pgvectorMigration = readFileSync(
-  'supabase/migrations/20261221_document_chunks_pgvector.sql',
+  'supabase/migrations/20261221000100_document_chunks_pgvector.sql',
   'utf8'
 );
 const netlifyToml = readFileSync('netlify.toml', 'utf8');

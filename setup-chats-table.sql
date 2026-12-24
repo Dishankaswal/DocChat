@@ -39,35 +39,42 @@ ALTER TABLE chat_messages ENABLE ROW LEVEL SECURITY;
 ALTER TABLE chat_files ENABLE ROW LEVEL SECURITY;
 
 -- Chats policies
+DROP POLICY IF EXISTS "Users can view their own chats" ON chats;
 CREATE POLICY "Users can view their own chats"
   ON chats FOR SELECT
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can insert their own chats" ON chats;
 CREATE POLICY "Users can insert their own chats"
   ON chats FOR INSERT
   WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can update their own chats" ON chats;
 CREATE POLICY "Users can update their own chats"
   ON chats FOR UPDATE
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users can delete their own chats" ON chats;
 CREATE POLICY "Users can delete their own chats"
   ON chats FOR DELETE
   USING (auth.uid() = user_id);
 
 -- Chat messages policies
+DROP POLICY IF EXISTS "Users can view messages from their chats" ON chat_messages;
 CREATE POLICY "Users can view messages from their chats"
   ON chat_messages FOR SELECT
   USING (EXISTS (
     SELECT 1 FROM chats WHERE chats.id = chat_messages.chat_id AND chats.user_id = auth.uid()
   ));
 
+DROP POLICY IF EXISTS "Users can insert messages to their chats" ON chat_messages;
 CREATE POLICY "Users can insert messages to their chats"
   ON chat_messages FOR INSERT
   WITH CHECK (EXISTS (
     SELECT 1 FROM chats WHERE chats.id = chat_messages.chat_id AND chats.user_id = auth.uid()
   ));
 
+DROP POLICY IF EXISTS "Users can update messages in their chats" ON chat_messages;
 CREATE POLICY "Users can update messages in their chats"
   ON chat_messages FOR UPDATE
   USING (EXISTS (
@@ -77,6 +84,7 @@ CREATE POLICY "Users can update messages in their chats"
     SELECT 1 FROM chats WHERE chats.id = chat_messages.chat_id AND chats.user_id = auth.uid()
   ));
 
+DROP POLICY IF EXISTS "Users can delete messages from their chats" ON chat_messages;
 CREATE POLICY "Users can delete messages from their chats"
   ON chat_messages FOR DELETE
   USING (EXISTS (
@@ -84,12 +92,14 @@ CREATE POLICY "Users can delete messages from their chats"
   ));
 
 -- Chat files policies
+DROP POLICY IF EXISTS "Users can view their chat files" ON chat_files;
 CREATE POLICY "Users can view their chat files"
   ON chat_files FOR SELECT
   USING (EXISTS (
     SELECT 1 FROM chats WHERE chats.id = chat_files.chat_id AND chats.user_id = auth.uid()
   ));
 
+DROP POLICY IF EXISTS "Users can insert their chat files" ON chat_files;
 CREATE POLICY "Users can insert their chat files"
   ON chat_files FOR INSERT
   WITH CHECK (
@@ -101,6 +111,7 @@ CREATE POLICY "Users can insert their chat files"
     )
   );
 
+DROP POLICY IF EXISTS "Users can delete their chat files" ON chat_files;
 CREATE POLICY "Users can delete their chat files"
   ON chat_files FOR DELETE
   USING (EXISTS (
