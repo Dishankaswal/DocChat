@@ -105,11 +105,12 @@ describe('reference conversation', () => {
     expect(document.querySelector('.message-scroller-spacer')).toBeTruthy();
   });
 
-  it('keeps reference styles scoped and supports light colour scheme without a toggle', () => {
+  it('keeps reference styles scoped to the chosen light theme, not the OS', () => {
     const css = readFileSync('src/index.css', 'utf8');
     expect(css).toContain('.anything-layout .composer-attach-btn');
     expect(css).toContain('.anything-layout .message-scroller-spacer');
-    expect(css).toContain('@media (prefers-color-scheme: light)');
+    expect(css).toContain(":root[data-theme='light'] .anything-layout");
+    expect(css).not.toContain('prefers-color-scheme');
     expect(css).toContain('background: var(--chat-accent)');
   });
 });

@@ -44,7 +44,7 @@ function sidebarProps(overrides = {}) {
 beforeEach(() => {
   localStorage.clear();
   document.documentElement.dataset.theme = 'light';
-  document.documentElement.dataset.themePreference = 'system';
+  document.documentElement.dataset.themePreference = 'light';
   window.matchMedia = vi.fn().mockImplementation((query) => ({
     matches: false,
     media: query,
@@ -83,7 +83,7 @@ describe('Phase 4 settings structure and tabs', () => {
 });
 
 describe('appearance selection', () => {
-  it('selects Light, Dark and System as radios, applies and persists', () => {
+  it('selects Light and Dark as radios, applies and persists, with no System option', () => {
     render(<SettingsPage {...settingsProps()} />);
     const dark = screen.getByRole('radio', { name: 'Dark appearance' });
     fireEvent.click(dark);
@@ -97,21 +97,17 @@ describe('appearance selection', () => {
     expect(localStorage.getItem('docchat-theme')).toBe('light');
     expect(document.documentElement.dataset.theme).toBe('light');
 
-    const system = screen.getByRole('radio', { name: 'System appearance' });
-    fireEvent.click(system);
-    expect(system.getAttribute('aria-checked')).toBe('true');
-    expect(localStorage.getItem('docchat-theme')).toBe('system');
-    // matchMedia mock reports light OS preference.
-    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(screen.queryByRole('radio', { name: 'System appearance' })).toBeNull();
+    expect(screen.getAllByRole('radio')).toHaveLength(2);
     // Exactly one checked.
     expect(screen.getAllByRole('radio').filter((r) => r.getAttribute('aria-checked') === 'true')).toHaveLength(1);
   });
 
   it('supports arrow-key radio selection', () => {
     render(<SettingsPage {...settingsProps()} />);
-    const system = screen.getByRole('radio', { name: 'System appearance' });
-    system.focus();
-    fireEvent.keyDown(system, { key: 'ArrowRight' });
+    const dark = screen.getByRole('radio', { name: 'Dark appearance' });
+    dark.focus();
+    fireEvent.keyDown(dark, { key: 'ArrowRight' });
     expect(screen.getByRole('radio', { name: 'Light appearance' }).getAttribute('aria-checked')).toBe('true');
     expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Light appearance' }));
   });
@@ -130,8 +126,8 @@ describe('appearance selection', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Light appearance' }));
     expect(screen.getByRole('button', { name: 'Switch to dark mode' })).toBeTruthy();
     // External preference change (account menu path) syncs the cards.
-    act(() => { setThemePreference('system'); });
-    expect(screen.getByRole('radio', { name: 'System appearance' }).getAttribute('aria-checked')).toBe('true');
+    act(() => { setThemePreference('dark'); });
+    expect(screen.getByRole('radio', { name: 'Dark appearance' }).getAttribute('aria-checked')).toBe('true');
   });
 });
 

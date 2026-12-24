@@ -162,14 +162,9 @@ function Sidebar({
   }, [menuChatId, accountOpen]);
 
   useEffect(() => {
-    const media = window.matchMedia?.('(prefers-color-scheme: dark)');
     const sync = () => setResolved(resolvedTheme());
-    media?.addEventListener?.('change', sync);
     window.addEventListener(THEME_CHANGE_EVENT, sync);
-    return () => {
-      media?.removeEventListener?.('change', sync);
-      window.removeEventListener(THEME_CHANGE_EVENT, sync);
-    };
+    return () => window.removeEventListener(THEME_CHANGE_EVENT, sync);
   }, []);
 
   const chooseTheme = (value) => {

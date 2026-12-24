@@ -147,7 +147,7 @@
 /* Appearance cards */
 .proposed-layout .settings-appearance-cards {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 240px));
+  grid-template-columns: repeat(2, minmax(0, 240px));
   gap: 14px;
   margin-top: 20px;
 }
@@ -206,11 +206,6 @@
   aspect-ratio: 1.5 / 1;
   border-radius: 6px;
   overflow: hidden;
-}
-
-.proposed-layout .settings-preview-system {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
 }
 
 .proposed-layout .settings-preview-pane {
@@ -579,7 +574,7 @@
   }
 
   .proposed-layout .settings-appearance-cards {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

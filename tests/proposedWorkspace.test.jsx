@@ -49,7 +49,7 @@ function sidebarProps(overrides = {}) {
 beforeEach(() => {
   localStorage.clear();
   document.documentElement.dataset.theme = 'light';
-  document.documentElement.dataset.themePreference = 'system';
+  document.documentElement.dataset.themePreference = 'light';
 });
 afterEach(() => cleanup());
 
@@ -118,7 +118,7 @@ describe('proposed workspace sidebar', () => {
     expect(props.onDeleteChat).toHaveBeenCalledWith('yesterday');
   });
 
-  it('supports collapsed tooltips and Light, Dark and System themes', () => {
+  it('supports collapsed tooltips and Light and Dark themes', () => {
     const { container, rerender } = render(<Sidebar {...sidebarProps({ open: false })} />);
     expect(container.querySelector('.minimalist-sidebar').className).toContain('collapsed');
     expect(screen.getByRole('button', { name: 'New chat' }).dataset.tooltip).toMatch(/^New chat \((⌘|Ctrl)\+K\)$/);
@@ -133,23 +133,29 @@ describe('proposed workspace sidebar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
     expect(screen.queryByText('Appearance')).toBeNull();
     expect(screen.getByRole('button', { name: /Manage account/ })).toBeTruthy();
+    // A legacy system value migrates to the light default.
+    localStorage.setItem('docchat-theme', 'system');
+    expect(storedThemePreference()).toBe('light');
     setThemePreference('system');
-    expect(localStorage.getItem('docchat-theme')).toBe('system');
-    expect(storedThemePreference()).toBe('system');
+    expect(localStorage.getItem('docchat-theme')).toBe('light');
   });
 });
 
 describe('theme preference', () => {
-  it('defaults to system, resolves the OS choice and persists explicit choices', () => {
-    expect(storedThemePreference()).toBe('system');
-    expect(resolveTheme('system', true)).toBe('dark');
-    expect(resolveTheme('system', false)).toBe('light');
-    expect(setThemePreference('light')).toBe('light');
+  it('defaults to light, never follows the OS and persists explicit choices', () => {
     expect(storedThemePreference()).toBe('light');
+    expect(resolveTheme('system')).toBe('light');
+    expect(resolveTheme('dark')).toBe('dark');
+    expect(resolveTheme(undefined)).toBe('light');
+    expect(setThemePreference('dark')).toBe('dark');
+    expect(storedThemePreference()).toBe('dark');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(setThemePreference('light')).toBe('light');
     expect(document.documentElement.dataset.theme).toBe('light');
     const init = readFileSync('public/theme-init.js', 'utf8');
     expect(init).toContain("localStorage.getItem('docchat-theme')");
-    expect(init).toContain('prefers-color-scheme: dark');
+    expect(init).not.toContain('prefers-color-scheme');
+    expect(init).not.toContain('matchMedia');
   });
 });
 

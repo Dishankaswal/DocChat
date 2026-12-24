@@ -4,6 +4,11 @@
 
 ### Changed
 
+- Light theme is now the default for first-time visitors on every
+  surface and the operating system setting is no longer followed.
+  Dark remains available from the theme toggles and Settings, an
+  explicit choice is remembered, and a previously stored system
+  preference migrates to light.
 - Document selector now aligns its left edge with the composer and
   stays clear of selected-document chips as they wrap, with the
   document list scrolling independently.
