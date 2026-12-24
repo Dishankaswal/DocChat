@@ -3201,3 +3201,46 @@
 .fullscreen-chat.proposed-layout .selected-doc-chip.more {
   flex: none;
 }
+
+/* Consistent subtle scrollbars across every workspace scroll
+   area: sidebar history, chat, document selector, cited excerpt,
+   PDF viewer and panel pages. Theme tokens only. */
+.fullscreen-chat.proposed-layout .sidebar-content,
+.fullscreen-chat.proposed-layout .chat-messages-area,
+.fullscreen-chat.proposed-layout .document-selector .sources-list,
+.fullscreen-chat.proposed-layout .document-viewer-excerpt-scroll,
+.fullscreen-chat.proposed-layout .document-viewer-scroll,
+.fullscreen-chat.proposed-layout .app-panel-scroll,
+.fullscreen-chat.proposed-layout .documents-table-wrap {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.fullscreen-chat.proposed-layout .sidebar-content::-webkit-scrollbar,
+.fullscreen-chat.proposed-layout .chat-messages-area::-webkit-scrollbar,
+.fullscreen-chat.proposed-layout .document-selector .sources-list::-webkit-scrollbar,
+.fullscreen-chat.proposed-layout .document-viewer-excerpt-scroll::-webkit-scrollbar,
+.fullscreen-chat.proposed-layout .document-viewer-scroll::-webkit-scrollbar,
+.fullscreen-chat.proposed-layout .app-panel-scroll::-webkit-scrollbar,
+.fullscreen-chat.proposed-layout .documents-table-wrap::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.fullscreen-chat.proposed-layout .sidebar-content::-webkit-scrollbar-thumb,
+.fullscreen-chat.proposed-layout .chat-messages-area::-webkit-scrollbar-thumb,
+.fullscreen-chat.proposed-layout .document-selector .sources-list::-webkit-scrollbar-thumb,
+.fullscreen-chat.proposed-layout .document-viewer-excerpt-scroll::-webkit-scrollbar-thumb,
+.fullscreen-chat.proposed-layout .document-viewer-scroll::-webkit-scrollbar-thumb,
+.fullscreen-chat.proposed-layout .app-panel-scroll::-webkit-scrollbar-thumb,
+.fullscreen-chat.proposed-layout .documents-table-wrap::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--border);
+}
+.fullscreen-chat.proposed-layout .sidebar-content::-webkit-scrollbar-track,
+.fullscreen-chat.proposed-layout .chat-messages-area::-webkit-scrollbar-track,
+.fullscreen-chat.proposed-layout .document-selector .sources-list::-webkit-scrollbar-track,
+.fullscreen-chat.proposed-layout .document-viewer-excerpt-scroll::-webkit-scrollbar-track,
+.fullscreen-chat.proposed-layout .document-viewer-scroll::-webkit-scrollbar-track,
+.fullscreen-chat.proposed-layout .app-panel-scroll::-webkit-scrollbar-track,
+.fullscreen-chat.proposed-layout .documents-table-wrap::-webkit-scrollbar-track {
+  background: transparent;
+}

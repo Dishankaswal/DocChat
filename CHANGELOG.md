@@ -4,6 +4,10 @@
 
 ### Fixed
 
+- Sidebar account row is centred with equal margins and vertically
+  aligned avatar, name, token usage and chevron, with the avatar
+  centred in the collapsed rail; workspace scrollbars now share one
+  subtle theme-aware treatment.
 - Selecting or removing documents no longer shifts the composer or
   the welcome content: the selected-document chips strip is a
   reserved fixed-height row that scrolls horizontally instead of

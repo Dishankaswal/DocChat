@@ -1690,3 +1690,44 @@
     animation: none;
   }
 }
+
+/* Account row alignment: the hover container is centred in the
+   sidebar with equal margins at every width, and avatar, name,
+   token usage and chevron share one vertical centre line. The
+   collapsed rail centres the avatar alone. */
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-footer,
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account-wrap {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account {
+  width: 100%;
+  margin-inline: auto;
+  box-sizing: border-box;
+  align-items: center;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-avatar,
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account-chevron {
+  flex: none;
+  align-self: center;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: center;
+  align-self: center;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-account {
+  width: 38px;
+  margin-inline: auto;
+  justify-content: center;
+  padding-inline: 0;
+}
+@media (max-width: 768px) {
+  .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-account {
+    width: 100%;
+    justify-content: flex-start;
+    padding-inline: 9px;
+  }
+}
