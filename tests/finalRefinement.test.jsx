@@ -283,6 +283,24 @@ describe('open pdf and toolbar', () => {
     expect(finalBlock).toContain('.pdf-zoom-select {\n  width: 92px;');
     expect(finalBlock).toMatch(/\.document-viewer-toolbar \{\s*flex: none;/);
   });
+
+  it('header actions stay inside the panel and toolbar wraps as groups at narrow widths', () => {
+    const containment = workspaceCss.slice(workspaceCss.indexOf('Source viewer header and toolbar containment'));
+    // Filename is the only flexible header element.
+    expect(containment).toMatch(/\.document-viewer-titlewrap \{[^}]*flex: 1 1 0;[^}]*min-width: 0;[^}]*overflow: hidden;/s);
+    expect(containment).toMatch(/\.document-viewer-header-actions \{[^}]*flex: 0 0 auto;[^}]*margin-left: auto;/s);
+    expect(containment).toMatch(/\.document-viewer-close \{[^}]*width: 32px;[^}]*height: 32px;[^}]*flex: none;/s);
+    expect(containment).toMatch(/\.document-viewer-header \{[^}]*width: 100%;[^}]*min-width: 0;[^}]*box-sizing: border-box;/s);
+    // Panel itself can never extend past the workspace edge.
+    expect(containment).toContain('max-width: calc(100% - 5px);');
+    expect(containment).toContain('container-type: inline-size;');
+    // Toolbar groups wrap whole instead of clipping.
+    expect(containment).toMatch(/\.document-viewer-toolbar \{[^}]*flex-wrap: wrap;/s);
+    expect(containment).toMatch(/\.document-viewer-page,\s*\.fullscreen-chat\.proposed-layout \.pdf-zoom-controls \{[^}]*flex: none;/s);
+    // Narrow-panel compaction via container queries.
+    expect(containment).toContain('@container (max-width: 430px)');
+    expect(containment).toContain('@container (max-width: 345px)');
+  });
 });
 
 describe('loading skeleton and cursor', () => {
