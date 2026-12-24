@@ -3149,3 +3149,26 @@
     margin-left: 0;
   }
 }
+
+/* Legacy header-action sizing reset: index.css fixed every header
+   action link/button at 34px square, which clipped the Open PDF
+   label underneath the close button. The action sizes to its
+   content; only the close button stays square. */
+.fullscreen-chat.proposed-layout .document-viewer-header-actions .document-viewer-open {
+  width: auto;
+  min-width: max-content;
+  height: 32px;
+  box-sizing: border-box;
+}
+/* Source divider hit area: 12px wide with negative margins so the
+   layout width is unchanged, stacked above the panel edge so drags
+   starting on the boundary always land on the divider, including
+   on the My Documents route. */
+.fullscreen-chat.proposed-layout .viewer-divider {
+  position: relative;
+  z-index: 30;
+  flex: 0 0 12px;
+  margin-left: -6px;
+  margin-right: -6px;
+  touch-action: none;
+}
