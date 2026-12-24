@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { analyzeDocument, streamChat } from '../utils/geminiClient';
 import { truncateStoredText, validateFile } from '../utils/fileValidation';
 import { indexDocument } from '../utils/ragClient';
+import { extractPdfText } from '../utils/pdfText';
 import {
   blankCitationsForDocument,
   docChatRepository,
@@ -491,7 +492,16 @@ export function useDocChat(userId) {
     []
   );
 
+  // Returns { text, method }: verbatim for text files and PDFs with
+  // a text layer (citations quote the document itself), ai only for
+  // images and scanned PDFs, labelled AI-extracted in the UI.
   const analyzeFile = useCallback(async (file) => {
+    if (file.type === 'application/pdf') {
+      try {
+        const verbatim = await extractPdfText(file);
+        if (verbatim) return { text: verbatim, method: 'verbatim' };
+      } catch { /* fall through to AI extraction */ }
+    }
     if (file.type.startsWith('image/') || file.type === 'application/pdf') {
       const dataUrl = await new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -499,16 +509,13 @@ export function useDocChat(userId) {
         reader.onerror = reject;
         reader.readAsDataURL(file);
       });
-      return analyzeDocument({
+      const text = await analyzeDocument({
         fileName: file.name, mimeType: file.type,
         inlineData: dataUrl.split(',')[1],
       });
+      return { text, method: 'ai' };
     }
-    const text = await file.text();
-    const summary = await analyzeDocument({
-      fileName: file.name, mimeType: 'text/plain', text,
-    });
-    return `SUMMARY:\n${summary}\n\n---\n\nFULL CONTENT:\n${text}`;
+    return { text: await file.text(), method: 'verbatim' };
   }, []);
 
   const uploadFile = useCallback(
@@ -531,12 +538,12 @@ export function useDocChat(userId) {
       }
       try {
         setUploadProgress('Analyzing with AI...');
-        const analysis = await analyzeFile(file);
+        const { text: analysis, method: extractionMethod } = await analyzeFile(file);
         let inserted;
         try {
           inserted = await docChatRepository.insertDocument({
             userId, file, storagePath, status: 'ready',
-            extractedInfo: truncateStoredText(analysis),
+            extractedInfo: truncateStoredText(analysis), extractionMethod,
           });
         } catch (insertError) {
           // No row will ever reference this original: remove it
@@ -587,9 +594,9 @@ export function useDocChat(userId) {
         await docChatRepository.updateDocumentIngestion(file.id, { status: 'processing' });
         const blob = await docChatRepository.downloadOriginal(file.storage_path);
         const original = new File([blob], file.file_name, { type: file.file_type });
-        const analysis = await analyzeFile(original);
+        const { text: analysis, method: extractionMethod } = await analyzeFile(original);
         await docChatRepository.updateDocumentIngestion(file.id, {
-          extractedInfo: truncateStoredText(analysis), status: 'ready',
+          extractedInfo: truncateStoredText(analysis), status: 'ready', extractionMethod,
         });
         const result = await indexDocument(file.id);
         if (result.indexed)

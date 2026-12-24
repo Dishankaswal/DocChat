@@ -42,6 +42,9 @@ export function documentStatus(file, indexedIds = [], indexingId = null) {
   if (indexedIds.includes(file.id) || file.indexed_at) return 'indexed';
   return 'not-indexed';
 }
+export function extractionLabel(file) {
+  return file.extraction_method === 'ai' ? 'AI-extracted' : null;
+}
 function Status({ status }) {
   const map = { indexed: ['check', 'Indexed'], 'not-indexed': ['clock', 'Not indexed'], processing: ['loader', 'Processing'], failed: ['alert', 'Failed'] };
   const [icon, label] = map[status];
@@ -171,7 +174,7 @@ export default function DocumentsPage({
                     <td><div className="doc-file-cell">
                       <span className={`doc-file-icon ${kind}`}><Icon name={icon} /></span>
                       <span className="doc-file-text"><strong title={file.file_name}>{file.file_name}</strong>
-                        <small>{formatBytes(file.file_size || 0)}{Number.isFinite(file.token_estimate) ? ` · ${file.token_estimate.toLocaleString()} tokens` : ''}{file.page_count ? ` · ${file.page_count} pages` : ''}</small>
+                        <small>{formatBytes(file.file_size || 0)}{Number.isFinite(file.token_estimate) ? ` · ${file.token_estimate.toLocaleString()} tokens` : ''}{file.page_count ? ` · ${file.page_count} pages` : ''}{extractionLabel(file) ? ` · ${extractionLabel(file)}` : ''}</small>
                       </span></div></td>
                     <td><Status status={status} /></td>
                     <td className="doc-actions-cell">
