@@ -4,6 +4,11 @@
 
 ### Fixed
 
+- My Documents table no longer lets the Indexed status overlap
+  truncated filenames when the source viewer narrows the page:
+  columns now respond to the page width itself and filenames
+  truncate inside their own column.
+
 - Greetings, gratitude and acknowledgements such as "great
   perfect!" now get a natural reply without document retrieval,
   irrelevant citations or an analysis indicator. Document questions

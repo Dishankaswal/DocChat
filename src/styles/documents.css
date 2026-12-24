@@ -18,6 +18,10 @@
   background: var(--background);
 }
 .documents-page {
+  /* The source viewer narrows this page without narrowing the
+     viewport, so responsive rules below key off the page width
+     itself (container queries), not the window. */
+  container-type: inline-size;
   flex: 1; min-height: 0; width: 100%;
   display: flex; flex-direction: column;
   background: var(--background); color: var(--foreground);
@@ -101,7 +105,7 @@
 }
 .documents-table th:first-child { border-top-left-radius: 8px; }
 .documents-table th:last-child { border-top-right-radius: 8px; }
-.documents-table td { height: 54px; padding: 6px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.documents-table td { height: 54px; padding: 6px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; overflow: hidden; }
 .documents-table tbody tr:last-child td { border-bottom: 0; }
 .documents-table tbody tr { transition: background-color 160ms ease; }
 .documents-table tbody tr:hover { background: var(--sidebar-hover); }
@@ -116,11 +120,11 @@
 .doc-file-icon svg { width: 18px; height: 18px; }
 .doc-file-icon.pdf { background: var(--pdf-icon-bg); color: var(--pdf-icon-fg); }
 .doc-file-icon.image { background: var(--image-icon-bg); color: var(--image-icon-fg); }
-.doc-file-text { min-width: 0; display: grid; gap: 2px; }
-.doc-file-text strong { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.doc-file-text small { font-size: 12px; color: var(--muted-foreground); white-space: nowrap; }
-.doc-status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted-foreground); white-space: nowrap; }
-.doc-status svg { width: 15px; height: 15px; }
+.doc-file-text { flex: 1 1 auto; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.doc-file-text strong { display: block; min-width: 0; max-width: 100%; font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.doc-file-text small { display: block; min-width: 0; max-width: 100%; font-size: 12px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.doc-status { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; overflow: hidden; font-size: 13px; color: var(--muted-foreground); white-space: nowrap; }
+.doc-status svg { width: 15px; height: 15px; flex: none; }
 .doc-status.indexed { color: var(--success); }
 .doc-status.failed { color: var(--destructive); }
 .doc-status .spin { animation: doc-spin 900ms linear infinite; }
@@ -230,4 +234,28 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .documents-page *, .doc-dialog * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+/* Narrow page (source viewer open beside the table): shrink the
+   fixed columns and padding so the filename column keeps room to
+   truncate cleanly instead of running under the status column. */
+@container (max-width: 760px) {
+  .documents-page-inner { padding: 20px 16px; }
+  .documents-stats { gap: 10px; }
+  .documents-stat { padding: 12px; }
+  .doc-status-col { width: 118px; }
+  .documents-table th, .documents-table td { padding-inline: 8px; }
+  .doc-file-cell { gap: 8px; }
+  .doc-file-icon { width: 30px; height: 30px; }
+  .documents-selection-bar { flex-wrap: wrap; }
+}
+@container (max-width: 560px) {
+  .documents-page-header { flex-wrap: wrap; }
+  .documents-toolbar { flex-wrap: wrap; }
+  .documents-toolbar select { flex: 1; }
+  .doc-check-col { width: 36px; }
+  .doc-status-col { width: 104px; }
+  .doc-actions-col { width: 44px; }
+  .doc-status { font-size: 12px; }
+  .doc-file-icon { width: 28px; height: 28px; }
 }

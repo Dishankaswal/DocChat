@@ -35,6 +35,20 @@ describe('My Documents page', () => {
     expect(documentStatus(files[2], [])).toBe('failed');
   });
 
+  it('keeps filename and status columns from overlapping when the viewer narrows the page', () => {
+    const css = readFileSync('src/styles/documents.css', 'utf8');
+    // Narrowness comes from the source viewer, not the viewport, so
+    // the page is a size container and columns shrink by container.
+    expect(css).toMatch(/\.documents-page \{[^}]*container-type: inline-size;/);
+    expect(css).toContain('@container (max-width: 760px)');
+    expect(css).toContain('@container (max-width: 560px)');
+    // Filename text is hard-constrained to its column and truncates.
+    expect(css).toMatch(/\.doc-file-text \{[^}]*grid-template-columns: minmax\(0, 1fr\);/);
+    expect(css).toMatch(/\.doc-file-text strong \{[^}]*max-width: 100%;[^}]*text-overflow: ellipsis;/);
+    expect(css).toMatch(/\.documents-table td \{[^}]*overflow: hidden;/);
+    expect(css).toMatch(/\.doc-status \{[^}]*max-width: 100%;[^}]*overflow: hidden;/);
+  });
+
   it('searches, filters, clears and shows no-results reset', () => {
     render(<DocumentsPage {...props()} />);
     fireEvent.change(screen.getByLabelText('Search documents'), { target: { value: 'LION' } });
