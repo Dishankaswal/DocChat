@@ -87,6 +87,9 @@ export function useDocChat(userId) {
   // stream belonging to the previous chat can never write into it.
   const generationRef = useRef(0);
   const savingRef = useRef(false);
+  const pendingSaveRef = useRef(false);
+  const lastSavedSignatureRef = useRef('');
+  const [saveTick, setSaveTick] = useState(0);
   const toastTimerRef = useRef(null);
   const copiedTimerRef = useRef(null);
 
@@ -164,25 +167,33 @@ export function useDocChat(userId) {
   }, [cancelActiveStream]);
 
   // Auto-save after each completed turn. The repository replace is
-  // atomic, so re-saving can never duplicate history.
+  // atomic, so re-saving can never duplicate history. A signature
+  // guard stops opening a chat from re-saving it (and bumping it to
+  // the top of the sidebar); changes during a save queue one more.
   useEffect(() => {
-    if (messages.length === 0 || loading || savingRef.current) return;
+    if (messages.length === 0 || loading) return;
     if (messages.some((m) => m.status === 'pending' || m.status === 'streaming')) return;
+    const signature = JSON.stringify({ currentChatId, messages, selectedFiles });
+    if (signature === lastSavedSignatureRef.current) return;
+    if (savingRef.current) { pendingSaveRef.current = true; return; }
     savingRef.current = true;
     docChatRepository
       .saveChat({ userId, chatId: currentChatId, messages, selectedFiles })
       .then((chatId) => {
+        lastSavedSignatureRef.current = JSON.stringify({ currentChatId: chatId, messages, selectedFiles });
         if (chatId !== currentChatId) setCurrentChatId(chatId);
         refreshChats();
       })
       .catch((error) => showToast(`Could not save chat: ${error.message}`))
       .finally(() => {
         savingRef.current = false;
+        if (pendingSaveRef.current) {
+          pendingSaveRef.current = false;
+          setSaveTick((t) => t + 1);
+        }
       });
-    // Save is driven by message changes; currentChatId/selectedFiles
-    // are read at save time and must not retrigger it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [messages, loading, selectedFiles]);
+  }, [messages, loading, selectedFiles, saveTick]);
 
   const loadChat = useCallback(
     async (chatId) => {
@@ -198,6 +209,13 @@ export function useDocChat(userId) {
         );
         setSelectedFiles(loaded.selectedFiles);
         setCurrentChatId(chatId);
+        lastSavedSignatureRef.current = JSON.stringify({
+          currentChatId: chatId,
+          messages: loaded.messages.map((msg, index) => ({
+            ...msg, id: msg.id || `${chatId}:${index}`, status: 'complete',
+          })),
+          selectedFiles: loaded.selectedFiles,
+        });
       } catch (error) {
         showToast(`Could not load chat: ${error.message}`);
       }
@@ -241,6 +259,11 @@ export function useDocChat(userId) {
         setSelectedFiles((prev) => prev.filter((id) => id !== fileId));
         return;
       }
+      const target = files.find((f) => f.id === fileId);
+      if (target && ['failed', 'processing'].includes(target.ingestion_status)) {
+        showToast('That document is not ready yet. Retry it from My Documents first.');
+        return;
+      }
       if (wouldExceedLimit(fileId)) {
         showToast(
           `Selecting that file would exceed the ${GEMINI_TOKEN_LIMIT.toLocaleString()} token limit.`
@@ -249,7 +272,7 @@ export function useDocChat(userId) {
       }
       setSelectedFiles((prev) => [...prev, fileId]);
     },
-    [selectedFiles, wouldExceedLimit, showToast]
+    [selectedFiles, wouldExceedLimit, showToast, files]
   );
 
   const selectFiles = useCallback(
@@ -259,7 +282,7 @@ export function useDocChat(userId) {
       let skipped = 0;
       for (const id of ids) {
         const file = files.find((f) => f.id === id);
-        if (!file) continue;
+        if (!file || ['failed', 'processing'].includes(file.ingestion_status)) continue;
         const cost = fileTokenEstimate(file);
         if (tokens + cost > GEMINI_TOKEN_LIMIT) { skipped += 1; continue; }
         tokens += cost;
@@ -500,15 +523,27 @@ export function useDocChat(userId) {
       // Store the original first (private bucket, owner folder) so a
       // failed extraction can be retried without re-uploading. Null
       // when Storage is not configured yet; ingestion still proceeds.
-      const storagePath = await docChatRepository.uploadOriginal(userId, file)
-        .catch(() => null);
+      let storagePath = null;
+      try {
+        storagePath = await docChatRepository.uploadOriginal(userId, file);
+      } catch {
+        showToast('Could not store the original file. Continuing without a preview copy.');
+      }
       try {
         setUploadProgress('Analyzing with AI...');
         const analysis = await analyzeFile(file);
-        const inserted = await docChatRepository.insertDocument({
-          userId, file, storagePath, status: 'ready',
-          extractedInfo: truncateStoredText(analysis),
-        });
+        let inserted;
+        try {
+          inserted = await docChatRepository.insertDocument({
+            userId, file, storagePath, status: 'ready',
+            extractedInfo: truncateStoredText(analysis),
+          });
+        } catch (insertError) {
+          // No row will ever reference this original: remove it
+          // instead of orphaning it in storage.
+          if (storagePath) await docChatRepository.removeOriginal(storagePath).catch(() => {});
+          throw insertError;
+        }
         if (inserted?.id) {
           const result = await indexDocument(inserted.id);
           if (result.indexed) {
@@ -525,10 +560,11 @@ export function useDocChat(userId) {
         // Keep a failed row (with the stored original) so the user
         // can retry from the sidebar instead of losing the upload.
         if (storagePath) {
-          await docChatRepository.insertDocument({
+          const kept = await docChatRepository.insertDocument({
             userId, file, storagePath, status: 'failed',
             extractedInfo: '', ingestionError: error.message?.slice(0, 300) || 'Extraction failed',
-          }).catch(() => {});
+          }).then(() => true).catch(() => false);
+          if (!kept) await docChatRepository.removeOriginal(storagePath).catch(() => {});
           refreshFiles();
           setUploadProgress('✗ Extraction failed. Use Retry beside the document.');
         } else {

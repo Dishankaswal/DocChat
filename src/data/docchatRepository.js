@@ -76,6 +76,8 @@ export function createDocChatRepository(client = supabase) {
 
   async function saveChat({ userId, chatId, messages, selectedFiles }) {
     let id = chatId;
+    const createdHere = !id;
+    try {
     if (!id) {
       const title = messages[0]?.content.substring(0, 50) || 'New Chat';
       const { data: newChat, error: chatError } = await client
@@ -146,6 +148,14 @@ export function createDocChatRepository(client = supabase) {
       if (touchError) throw touchError;
     }
     return id;
+    } catch (error) {
+      // A newly created chat whose links/messages failed must not
+      // linger as an orphan that the next save duplicates.
+      if (createdHere && id) {
+        await client.from('chats').delete().eq('id', id).then(() => {}, () => {});
+      }
+      throw error;
+    }
   }
 
   async function loadChat(chatId) {
@@ -277,7 +287,14 @@ export function createDocChatRepository(client = supabase) {
     const path = `${userId}/${crypto.randomUUID()}-${safe}`;
     const { error } = await client.storage.from('documents')
       .upload(path, file, { contentType: file.type || undefined, upsert: false });
-    return error ? null : path;
+    if (error) throw error;
+    return path;
+  }
+
+  async function removeOriginal(storagePath) {
+    if (!storagePath || !client.storage) return;
+    const { error } = await client.storage.from('documents').remove([storagePath]);
+    if (error) throw error;
   }
 
   async function createSignedDocumentUrl(storagePath, expiresIn = 3600) {
@@ -334,6 +351,7 @@ export function createDocChatRepository(client = supabase) {
     deleteChat,
     insertDocument,
     uploadOriginal,
+    removeOriginal,
     createSignedDocumentUrl,
     downloadOriginal,
     updateDocumentIngestion,
