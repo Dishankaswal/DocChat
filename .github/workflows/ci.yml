@@ -36,7 +36,7 @@ jobs:
           VITE_SUPABASE_KEY: ci-dummy-publishable-key
 
   workspace-browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -48,8 +48,10 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       # Pin the browser harness independently of production dependencies.
-      - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.56.1
-      - run: npx playwright install --with-deps chromium
+      - run: |
+          npm install --prefix /tmp/docchat-playwright --no-package-lock --ignore-scripts playwright@1.56.1
+          ln -s /tmp/docchat-playwright/node_modules/playwright node_modules/playwright
+      - run: /tmp/docchat-playwright/node_modules/.bin/playwright install --with-deps chromium
       - name: Record base workspace (comparison only)
         if: github.event_name == 'pull_request'
         continue-on-error: true
