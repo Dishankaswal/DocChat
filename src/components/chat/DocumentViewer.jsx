@@ -364,7 +364,26 @@ function DocumentViewer({ file, citation, onClose, panelResizing = false }) {
               setExcerptOpen((open) => !open);
             }}
           >
-            <strong>Cited excerpt{citation?.pageNumber || citation?.page_number ? ` · page ${citedPage}` : section !== null && section !== undefined ? ` · section ${section + 1}` : ''}</strong>
+            <strong>
+              Cited excerpt
+              {citation?.pageNumber || citation?.page_number ? (
+                <>
+                  {' · cited page '}
+                  <button
+                    type="button"
+                    className="cited-page-btn"
+                    aria-label={`Go to cited page ${citedPage}`}
+                    title={`Go to cited page ${citedPage}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      clampPage(citedPage);
+                    }}
+                  >{citedPage}</button>
+                  {page !== citedPage ? ` (viewing page ${page})` : ''}
+                </>
+              ) : section !== null && section !== undefined ? ` · section ${section + 1}` : ''}
+            </strong>
             <span className="document-viewer-excerpt-chevron" aria-hidden="true">{I.chevD}</span>
           </summary>
           <div className="document-viewer-excerpt-content">

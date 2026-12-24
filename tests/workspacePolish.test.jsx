@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+vi.mock('../src/data/docchatRepository.js', () => ({
+  docChatRepository: { createSignedDocumentUrl: async () => null },
+}));
+import DocumentViewer from '../src/components/chat/DocumentViewer.jsx';
+afterEach(() => cleanup());
 
 const sidebarCss = readFileSync('src/styles/sidebar.css', 'utf8');
 const workspaceCss = readFileSync('src/styles/workspace.css', 'utf8');
@@ -32,5 +38,32 @@ describe('final workspace polish', () => {
     }
     expect(workspaceCss).toContain('scrollbar-width: thin');
     expect(workspaceCss).toContain('scrollbar-color: var(--border) transparent');
+  });
+});
+
+describe('source dividers and cited page', () => {
+  it('draws a single 1px line in an invisible hit area, blue on hover/drag', () => {
+    expect(workspaceCss).toContain('.viewer-divider::after');
+    expect(workspaceCss).toContain('width: 1px');
+    expect(workspaceCss).toContain('.chat-workspace.viewer-dragging .viewer-divider::after');
+    expect(workspaceCss).toContain('border-left: 0');
+    expect(workspaceCss).toContain('cursor: col-resize');
+    expect(workspaceCss).toContain('cursor: row-resize');
+    expect(workspaceCss).toContain('.excerpt-divider::after');
+    expect(workspaceCss).toContain('height: 1px');
+  });
+
+  it('cited page button returns to the cited page and is labelled distinctly', () => {
+    const file = { id: 'f1', file_name: 'lease.pdf', file_type: 'application/pdf', storage_path: 'u1/lease.pdf', page_count: 9 };
+    const citation = { documentId: 'f1', chunkIndex: 0, pageNumber: 3, content: 'Rent is due.' };
+    render(<DocumentViewer file={file} citation={citation} onClose={vi.fn()} />);
+    expect(screen.getByLabelText('Page number').value).toBe('3');
+    fireEvent.change(screen.getByLabelText('Page number'), { target: { value: '7' } });
+    expect(screen.getByLabelText('Page number').value).toBe('7');
+    expect(screen.getByText(/viewing page 7/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Go to cited page 3' }));
+    expect(screen.getByLabelText('Page number').value).toBe('3');
+    // Excerpt stays open: the button does not toggle the details.
+    expect(document.querySelector('.document-viewer-excerpt').open).toBe(true);
   });
 });
