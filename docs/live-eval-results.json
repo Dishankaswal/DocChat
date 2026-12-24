@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-24T12:03:11.081Z",
+  "scope": "public guided demo only; not authenticated semantic pgvector path",
+  "cases": 4,
+  "p50Ms": 839,
+  "p95Ms": 4088,
+  "results": [
+    {
+      "question": "What is weekly rent?",
+      "status": 200,
+      "expectHit": true,
+      "hasCitations": true,
+      "totalMs": 839,
+      "source": "gemini"
+    },
+    {
+      "question": "What is bond?",
+      "status": 200,
+      "expectHit": true,
+      "hasCitations": true,
+      "totalMs": 4088,
+      "source": "gemini"
+    },
+    {
+      "question": "When does lease start?",
+      "status": 200,
+      "expectHit": true,
+      "hasCitations": true,
+      "totalMs": 555,
+      "source": "gemini"
+    },
+    {
+      "question": "When does lease end?",
+      "status": 200,
+      "expectHit": true,
+      "hasCitations": true,
+      "totalMs": 1483,
+      "source": "gemini"
+    }
+  ]
+}

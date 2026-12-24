@@ -31,7 +31,6 @@ current secret key exists only in Netlify environment variables.
 - The public deployment is a demo for non-sensitive documents. It
   uses the Gemini free tier unless the operator configures a paid
   key; check Google's current Gemini API terms before uploading
-  anything confidential. Production tier is an operator decision,
-  not recorded in this repo.
+  anything confidential. Operator decision on 2026-12-24: stay on the free tier.
 - Dev-dependency audit findings are tracked through Dependabot;
   production dependencies are gated in CI at high severity.
