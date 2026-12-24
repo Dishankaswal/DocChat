@@ -1681,10 +1681,9 @@
 
 /* Resizable source viewer split panel */
 .proposed-layout .chat-workspace.viewer-open .document-viewer {
-  width: var(--viewer-width, 39%);
-  flex: 0 0 var(--viewer-width, 39%);
+  width: clamp(320px, var(--viewer-width, 460px), max(320px, calc(100% - 360px)));
+  flex: 0 0 clamp(320px, var(--viewer-width, 460px), max(320px, calc(100% - 360px)));
   min-width: 320px;
-  transition: flex-basis 200ms ease, width 200ms ease;
   animation: viewer-slide-in 200ms ease;
 }
 .proposed-layout .chat-workspace.viewer-dragging .document-viewer {
@@ -1931,7 +1930,7 @@
   animation: workspace-empty-in 240ms ease-out;
 }
 @keyframes workspace-empty-in {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(2px); }
   to { opacity: 1; transform: translateY(0); }
 }
 .proposed-layout .welcome-icon {
@@ -2527,12 +2526,12 @@
 
 /* Documents dropdown dismissal transitions. */
 @keyframes document-selector-in {
-  from { opacity: 0; transform: translateY(6px); }
+  from { opacity: 0; transform: translateY(2px); }
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes document-selector-out {
   from { opacity: 1; transform: translateY(0); }
-  to { opacity: 0; transform: translateY(6px); }
+  to { opacity: 0; transform: translateY(2px); }
 }
 .fullscreen-chat.proposed-layout .document-selector {
   max-width: calc(100vw - 32px);
@@ -2778,8 +2777,8 @@
 .fullscreen-chat.proposed-layout .chat-empty-state { animation: ui-page-in 220ms ease-out; }
 .fullscreen-chat.proposed-layout .selected-doc-chip { animation: ui-chip-in 120ms ease-out; }
 .fullscreen-chat.proposed-layout .account-popover, .fullscreen-chat.proposed-layout .documents-row-menu { animation: ui-menu-in 150ms ease-out; }
-.fullscreen-chat.proposed-layout .chat-workspace.viewer-open .document-viewer { transition: flex-basis 220ms ease, width 220ms ease; animation-duration: 220ms; }
-.fullscreen-chat.proposed-layout, .fullscreen-chat.proposed-layout .minimalist-sidebar, .fullscreen-chat.proposed-layout .chat-workspace { transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease; }
+.fullscreen-chat.proposed-layout .chat-workspace.viewer-open .document-viewer { animation-duration: 220ms; }
+.fullscreen-chat.proposed-layout, .fullscreen-chat.proposed-layout .chat-workspace { transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease; }
 
 /* Signature cursor in the workspace (same asset as landing). */
 @media (hover: hover) and (pointer: fine) {
@@ -3173,33 +3172,82 @@
   touch-action: none;
 }
 
-/* Reserved chips strip: one fixed-height row is always present in
-   the composer, so selecting or removing documents can never grow
-   or shrink the composer or shift the welcome content around it.
-   Chips stay on one line and scroll horizontally within the strip
-   when the composer is narrow (for example with the PDF panel
-   open), instead of wrapping onto extra rows. */
+/* Compact empty composer: one continuously animated, scrollable chip
+   row. No flex gap or margin remains when the row is empty. */
+.fullscreen-chat.proposed-layout .chat-input-area .input-wrapper {
+  gap: 0;
+}
+.fullscreen-chat.proposed-layout .composer-toolbar {
+  margin-top: 10px;
+}
 .fullscreen-chat.proposed-layout .selected-doc-chips {
-  height: 26px;
-  min-height: 26px;
-  margin-bottom: 6px;
+  width: 100%;
+  height: 0;
+  min-height: 0;
+  flex: none;
+  margin-bottom: 0;
+  opacity: 0;
   flex-wrap: nowrap;
   align-items: center;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
+  transition: height 200ms ease, margin-bottom 200ms ease, opacity 160ms ease;
+}
+.fullscreen-chat.proposed-layout .selected-doc-chips.has-selection {
+  height: 26px;
+  margin-bottom: 6px;
+  opacity: 1;
 }
 .fullscreen-chat.proposed-layout .selected-doc-chips::-webkit-scrollbar {
   display: none;
 }
 .fullscreen-chat.proposed-layout .selected-doc-chip {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   min-width: 0;
-  max-width: 220px;
+  max-width: min(220px, 100%);
   white-space: nowrap;
+}
+.fullscreen-chat.proposed-layout .selected-doc-chip button {
+  flex: none;
 }
 .fullscreen-chat.proposed-layout .selected-doc-chip.more {
   flex: none;
+}
+/* The selector is a sibling of the chips, anchored to the wrapper
+   rather than to viewport coordinates sampled during the animation. */
+.fullscreen-chat.proposed-layout .document-selector {
+  position: absolute;
+  left: 0;
+  right: auto;
+  bottom: calc(100% + 10px);
+  width: min(356px, 100%);
+  max-width: 100%;
+}
+.fullscreen-chat.proposed-layout .document-selector .sources-item,
+.fullscreen-chat.proposed-layout .document-selector .sources-item input {
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .fullscreen-chat.proposed-layout .document-selector .sources-item,
+  .fullscreen-chat.proposed-layout .document-selector .sources-item input {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M5 3l14 7-6.2 1.8L9.5 18z' fill='%232563EB' stroke='%23FFFFFF' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/svg%3E") 5 3, pointer;
+  }
+}
+.fullscreen-chat.proposed-layout .document-selector .sources-item {
+  user-select: none;
+  transition: background-color 150ms ease;
+}
+.fullscreen-chat.proposed-layout .document-selector .sources-item.selected:hover {
+  background: var(--sidebar-hover);
+}
+.fullscreen-chat.proposed-layout .document-selector .sources-item:has(input:disabled),
+.fullscreen-chat.proposed-layout .document-selector .sources-item input:disabled {
+  cursor: not-allowed;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fullscreen-chat.proposed-layout .selected-doc-chips,
+  .fullscreen-chat.proposed-layout .document-selector .sources-item { transition: none; }
 }
 
 /* Consistent subtle scrollbars across every workspace scroll

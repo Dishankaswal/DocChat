@@ -158,7 +158,17 @@ describe('Phase 5 account popover', () => {
       <Sidebar {...sidebarProps({ userDisplayName: longName, avatarUrl: 'https://example.com/a.png' })} />
     );
     const trigger = screen.getByRole('button', { name: 'Account menu' });
-    expect(trigger.title).toBe(longName);
+    expect(trigger.title).toBe('');
+    const name = trigger.querySelector('.user-name-sidebar');
+    Object.defineProperties(name, {
+      clientWidth: { configurable: true, value: 100 },
+      scrollWidth: { configurable: true, value: 250 },
+    });
+    fireEvent.pointerEnter(trigger);
+    expect(trigger.dataset.tooltip).toBe(longName);
+    Object.defineProperty(name, 'clientWidth', { configurable: true, value: 300 });
+    fireEvent.pointerEnter(trigger);
+    expect(trigger.dataset.tooltip).toBeUndefined();
     expect(trigger.querySelector('img')).toBeTruthy();
     fireEvent.click(trigger);
     expect(screen.getByRole('dialog', { name: 'Account' })).toBeTruthy();

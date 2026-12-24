@@ -261,18 +261,18 @@ describe('resizable source viewer and palette', () => {
     fireEvent.click(document.querySelector('.citation-chip'));
     const divider = await screen.findByRole('separator', { name: 'Resize source viewer' });
     expect(screen.getByText('Source preview')).toBeTruthy();
-    expect(divider.getAttribute('aria-valuenow')).toBe('39');
+    expect(divider.getAttribute('aria-valuenow')).toBe('320');
     fireEvent.keyDown(divider, { key: 'ArrowLeft' });
-    expect(divider.getAttribute('aria-valuenow')).toBe('41');
+    expect(divider.getAttribute('aria-valuenow')).toBe('336');
     fireEvent.keyDown(divider, { key: 'ArrowRight' });
-    expect(divider.getAttribute('aria-valuenow')).toBe('39');
+    expect(divider.getAttribute('aria-valuenow')).toBe('320');
     fireEvent.click(screen.getByRole('button', { name: 'Close document viewer' }));
     await waitFor(() => expect(screen.queryByText('Source preview')).toBeNull());
   });
 
   it('CSS defines split panel, divider, reduced motion and overlay', () => {
     const workspace = readFileSync('src/styles/workspace.css', 'utf8');
-    expect(workspace).toContain('var(--viewer-width, 39%)');
+    expect(workspace).toContain('var(--viewer-width, 460px)');
     expect(workspace).toContain('.viewer-divider');
     expect(workspace).toContain('prefers-reduced-motion');
     expect(workspace).toContain('200ms');

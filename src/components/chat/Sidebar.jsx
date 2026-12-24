@@ -121,6 +121,19 @@ function Sidebar({
   const searchRef = useRef(null);
   const rootRef = useRef(null);
   const accountTriggerRef = useRef(null);
+  const accountNameRef = useRef(null);
+  const [accountNameTruncated, setAccountNameTruncated] = useState(false);
+  const measureAccountName = useCallback(() => {
+    const name = accountNameRef.current;
+    setAccountNameTruncated(Boolean(name && name.clientWidth > 0 && name.scrollWidth > name.clientWidth + 1));
+  }, []);
+  useEffect(() => {
+    measureAccountName();
+    const observer = typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(measureAccountName) : null;
+    if (accountNameRef.current) observer?.observe(accountNameRef.current);
+    return () => observer?.disconnect();
+  }, [measureAccountName, userDisplayName, open, width]);
   const accountPopoverRef = useRef(null);
 
   const visibleChats = chats.filter((c) =>
@@ -345,8 +358,9 @@ function Sidebar({
           )}
         </div>
 
-        <div className="sidebar-content" data-slot="sidebar-content">
-          {open && (groups.length === 0 ? (
+        <div className="sidebar-content" data-slot="sidebar-content"
+          aria-hidden={!open || undefined} inert={open ? undefined : ''}>
+          {groups.length === 0 ? (
             <p className="no-chats-sidebar">
               {chats.length ? 'No chats match your search.' : 'No chat history yet'}
             </p>
@@ -431,7 +445,7 @@ function Sidebar({
                 ))}
               </div>
             </section>
-          )))}
+          ))}
         </div>
 
         <div className="sidebar-footer" data-slot="sidebar-footer">
@@ -464,8 +478,9 @@ function Sidebar({
               aria-label="Account menu"
               aria-haspopup="dialog"
               aria-expanded={accountOpen}
-              title={open ? userDisplayName : undefined}
-              data-tooltip={open ? undefined : userDisplayName}
+              data-tooltip={!accountOpen && (!open || accountNameTruncated) ? userDisplayName : undefined}
+              onPointerEnter={measureAccountName}
+              onFocus={measureAccountName}
               onClick={() => {
                 // Position before opening so the first painted frame
                 // is already above the footer, not unpositioned.
@@ -479,7 +494,7 @@ function Sidebar({
                 <span className="sidebar-avatar" aria-hidden="true">{initials}</span>
               )}
               <span className="sidebar-label sidebar-account-text">
-                <span className="user-name-sidebar">{userDisplayName}</span>
+                <span ref={accountNameRef} className="user-name-sidebar">{userDisplayName}</span>
                 <span className="sidebar-account-tokens">{tokenSummary}</span>
               </span>
               <span className="sidebar-label sidebar-account-chevron" aria-hidden="true">
