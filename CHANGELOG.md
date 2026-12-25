@@ -4,6 +4,7 @@
 ## Unreleased
 
 ### Added
+- Suggested prompts with no document selected open the document selector with a Continue action instead of creating an empty chat or AI request; dismissing cancels the pending prompt.
 - Search chats is a centred dialog with recent chats, keyboard navigation and stable workspace layout.
 - Appearance offers Light, Dark and System; Light remains first-visit default and System follows the operating system.
 - Maximum two active login sessions with device-limit screen, active-session management and server-side revocation.

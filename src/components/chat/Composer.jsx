@@ -48,6 +48,7 @@ const Composer = forwardRef(function Composer(
     wouldExceedLimit = () => false, uploadProgress = '',
     filesLoading = false, filesError = '', onRetryLoad, selectionPending = false, pendingChipCount = 0, selectionUnavailable = false, onRetrySelection,
     onToggleFile, onSelectFiles, onUploadFile,
+    pendingPrompt = '', selectorOpenRequest = 0, onContinuePendingPrompt, onCancelPendingPrompt,
   },
   textareaRef
 ) {
@@ -61,6 +62,9 @@ const Composer = forwardRef(function Composer(
   const selectAllRef = useRef(null);
   const closeTimerRef = useRef(null);
   const openRef = useRef(false);
+  const pendingRef = useRef('');
+  const continueSubmittedRef = useRef(false);
+  pendingRef.current = pendingPrompt;
 
   useLayoutEffect(() => {
     const textarea = textareaRef.current;
@@ -73,8 +77,12 @@ const Composer = forwardRef(function Composer(
   // Exit animation completes before unmount; reopening cancels it.
   // Reduced motion dismisses immediately. Selections are never
   // touched by dismissal.
-  const close = (refocus = false) => {
+  const close = (refocus = false, { cancelPending = true } = {}) => {
     if (refocus) triggerRef.current?.focus();
+    if (cancelPending && pendingRef.current) {
+      pendingRef.current = '';
+      onCancelPendingPrompt?.();
+    }
     if (!openRef.current) return;
     openRef.current = false;
     setOpen(false);
@@ -102,6 +110,17 @@ const Composer = forwardRef(function Composer(
   useEffect(() => {
     if (open) panelRef.current?.querySelector('input[type="search"]')?.focus({ preventScroll: true });
   }, [open]);
+  const lastOpenRequestRef = useRef(0);
+  useEffect(() => {
+    if (selectorOpenRequest && selectorOpenRequest !== lastOpenRequestRef.current) {
+      lastOpenRequestRef.current = selectorOpenRequest;
+      continueSubmittedRef.current = false;
+      openPanel();
+    }
+    // openPanel is stable enough for this request signal; including it
+    // would reopen on unrelated renders.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectorOpenRequest]);
   useEffect(() => () => window.clearTimeout(closeTimerRef.current), []);
 
   useEffect(() => {
@@ -127,6 +146,15 @@ const Composer = forwardRef(function Composer(
   const selectionBlocked = selectionPending || selectionUnavailable;
   const pendingChips = selectionPending ? Math.min(MAX_VISIBLE_CHIPS, pendingChipCount) : 0;
   const selected = files.filter((f) => selectedFiles.includes(f.id));
+  const eligibleSelected = selected.filter((f) => !['failed', 'processing'].includes(f.ingestion_status));
+  const continuePendingPrompt = () => {
+    if (!pendingPrompt || !eligibleSelected.length || loading || continueSubmittedRef.current) return;
+    continueSubmittedRef.current = true;
+    const prompt = pendingPrompt;
+    pendingRef.current = '';
+    close(false, { cancelPending: false });
+    onContinuePendingPrompt?.(prompt);
+  };
   useLayoutEffect(() => {
     if (open) measurePanel();
   }, [open, selected.length]);
@@ -321,6 +349,19 @@ const Composer = forwardRef(function Composer(
                     <button type="button" disabled={!selected.length} onClick={() => (onSelectFiles ? onSelectFiles([]) : selected.forEach((f) => onToggleFile?.(f.id)))}>Clear selection</button>
                   </div>
                 </>
+              )}
+              {pendingPrompt && (
+                <div className="sources-pending-prompt">
+                  <span role="status">Select a document to continue.</span>
+                  <button
+                    type="button"
+                    className="sources-continue-btn"
+                    disabled={!eligibleSelected.length || loading}
+                    onClick={continuePendingPrompt}
+                  >
+                    Continue
+                  </button>
+                </div>
               )}
             </div>
           )}
