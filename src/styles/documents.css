@@ -52,7 +52,7 @@
   min-height: 38px; padding: 0 14px; display: inline-flex; align-items: center; gap: 8px;
   border: 1px solid var(--primary); border-radius: 7px; background: var(--primary);
   color: var(--primary-foreground); font-size: 14px; font-weight: 500; cursor: pointer;
-  transition: background-color 180ms ease, border-color 180ms ease;
+  transition: background-color var(--motion-base) var(--ease-standard), border-color var(--motion-base) var(--ease-standard);
 }
 .documents-primary-btn:hover, .documents-chat-selected:hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
 .documents-primary-btn svg, .documents-chat-selected svg { width: 17px; height: 17px; }
@@ -107,7 +107,7 @@
 .documents-table th:last-child { border-top-right-radius: 8px; }
 .documents-table td { height: 54px; padding: 6px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; overflow: hidden; }
 .documents-table tbody tr:last-child td { border-bottom: 0; }
-.documents-table tbody tr { transition: background-color 160ms ease; }
+.documents-table tbody tr { transition: background-color var(--motion-base) var(--ease-standard); }
 .documents-table tbody tr:hover { background: var(--sidebar-hover); }
 .documents-table tbody tr.selected { background: var(--sidebar-accent); }
 .doc-check-col { width: 44px; } .doc-status-col { width: 150px; } .doc-actions-col { width: 52px; }
@@ -160,7 +160,7 @@
 .documents-empty-state { padding: 28px 16px; text-align: center; }
 .documents-empty-state h2 { margin: 0 0 6px; font-size: 17px; font-weight: 600; }
 .documents-empty-state p { margin: 0 0 14px; color: var(--text-secondary); font-size: 14px; }
-.doc-skeleton-row span { display: block; width: 90px; height: 14px; border-radius: 4px; background: var(--sidebar-accent); animation: doc-pulse 1.2s ease-in-out infinite; }
+.doc-skeleton-row span { display: block; width: 90px; height: 14px; border-radius: 4px; background: var(--sidebar-accent); animation: doc-pulse 1.2s var(--ease-standard) infinite; }
 .doc-skeleton-row span.wide { width: min(320px, 70%); }
 @keyframes doc-pulse { 50% { opacity: 0.45; } }
 .documents-selection-bar { min-height: 36px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--text-secondary); }
@@ -173,7 +173,7 @@
   box-sizing: border-box;
   min-height: 96px; padding: 12px 16px; display: grid; justify-items: center; align-content: center; gap: 4px;
   border: 1px dashed var(--border); border-radius: 8px; background: var(--background);
-  color: var(--text-secondary); text-align: center; cursor: pointer; transition: background-color 180ms ease, border-color 180ms ease;
+  color: var(--text-secondary); text-align: center; cursor: pointer; transition: background-color var(--motion-base) var(--ease-standard), border-color var(--motion-base) var(--ease-standard);
 }
 .documents-dropzone:hover { background: var(--sidebar-hover); }
 .documents-dropzone.dragging { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 7%, var(--background)); color: var(--foreground); }
@@ -233,7 +233,7 @@
   .doc-file-icon { width: 30px; height: 30px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .documents-page *, .doc-dialog * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+  .documents-page *, .doc-dialog * { transition-duration: var(--motion-fast) !important; animation-duration: var(--motion-fast) !important; }
 }
 
 /* Narrow page (source viewer open beside the table): shrink the
@@ -266,7 +266,7 @@
   scrollbar-gutter: stable;
 }
 .doc-menu button {
-  transition: background-color 150ms ease, color 150ms ease;
+  transition: background-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
 }
 .doc-menu button.destructive:hover:not(:disabled),
 .doc-menu button.destructive:focus-visible:not(:disabled) {
@@ -278,7 +278,7 @@
   color: #FFFFFF;
 }
 .doc-dialog .doc-delete-confirm {
-  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  transition: background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
 }
 .doc-dialog .doc-delete-confirm:hover:not(:disabled) {
   background: var(--destructive-solid-hover);

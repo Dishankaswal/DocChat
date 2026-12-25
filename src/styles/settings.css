@@ -66,7 +66,7 @@
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 150ms ease, border-color 150ms ease;
+  transition: color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard);
 }
 
 .proposed-layout .settings-tab:hover {
@@ -170,7 +170,7 @@
   color: var(--foreground);
   cursor: pointer;
   text-align: left;
-  transition: border-color 150ms ease, background-color 150ms ease;
+  transition: border-color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard);
 }
 
 .proposed-layout .settings-appearance-card:hover {
@@ -419,7 +419,7 @@
   font-size: 14px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  transition: background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
 }
 
 /* Row actions such as Export data and Delete account stay on
@@ -625,7 +625,7 @@
 .proposed-layout .settings-page,
 .proposed-layout .settings-card,
 .proposed-layout .settings-dialog {
-  transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
+  transition: background-color var(--motion-base) var(--ease-standard), color var(--motion-base) var(--ease-standard), border-color var(--motion-base) var(--ease-standard);
 }
 
 @media (max-width: 860px) {

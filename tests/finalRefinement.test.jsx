@@ -398,8 +398,8 @@ describe('loading skeleton and cursor', () => {
     expect(workspaceCss).toContain('cursor: col-resize !important');
     expect(workspaceCss).toContain('cursor: row-resize !important');
     expect(workspaceCss).toContain("input[type='search']");
-    expect(sidebarCss).toContain('width 280ms');
-    expect(sidebarCss).toContain('transition: opacity 120ms ease, visibility 0s 120ms');
+    expect(sidebarCss).toContain('width var(--motion-panel)');
+    expect(sidebarCss).toContain('transition: opacity var(--motion-fast) var(--ease-standard), visibility 0s var(--motion-fast)');
     expect(sidebarCss).toContain('.sidebar-label');
   });
 });

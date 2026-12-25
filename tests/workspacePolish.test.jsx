@@ -18,9 +18,9 @@ describe('final workspace polish', () => {
     expect(sidebarCss).toContain('align-self: center');
     // Coordinated collapse/expand stays in the approved range and
     // manual dragging disables the transition.
-    expect(sidebarCss).toContain('width 280ms cubic-bezier(.2,.7,.2,1)');
+    expect(sidebarCss).toContain('width var(--motion-panel) var(--ease-standard)');
     expect(sidebarCss).toContain('.sidebar-resizing .minimalist-sidebar {\n  transition: none;');
-    expect(sidebarCss).toContain('transition: opacity 120ms ease, visibility 0s 120ms');
+    expect(sidebarCss).toContain('transition: opacity var(--motion-fast) var(--ease-standard), visibility 0s var(--motion-fast)');
   });
 
   it('uses one subtle scrollbar treatment across workspace scroll areas', () => {

@@ -104,7 +104,7 @@ describe('workspace and sidebar refinement', () => {
     const tokens = readFileSync('src/styles/design-system.css', 'utf8');
     expect(tokens).toContain('--accent-tint: #EFF6FF');
     expect(tokens).toContain('--accent-tint: #1E293B');
-    expect(sidebar).toContain('width 220ms');
+    expect(sidebar).toContain('width var(--motion-slow)');
     expect(sidebar).toMatch(/sidebar-new-chat-btn \{[^}]*background: var\(--primary\)/s);
     expect(sidebar).toMatch(/sidebar-chat-item\.active \{[^}]*background: var\(--accent-tint\)/s);
     expect(workspace).toMatch(/suggestion-card:hover:not\(:disabled\) \{[^}]*color: var\(--foreground\)/s);
@@ -257,7 +257,7 @@ describe('workspace and sidebar refinement', () => {
     expect(stateRule[1]).not.toMatch(/#fff|white/i);
     // 160ms background/border transition, reduced-motion guard.
     expect(workspace).toMatch(
-      /\.fullscreen-chat\.proposed-layout \.suggestion-card \{[^}]*transition: background-color 160ms ease, border-color 160ms ease;/s
+      /\.fullscreen-chat\.proposed-layout \.suggestion-card \{[^}]*transition: background-color var\(--motion-base\) var\(--ease-standard\), border-color var\(--motion-base\) var\(--ease-standard\);/s
     );
     expect(workspace).toMatch(
       /@media \(prefers-reduced-motion: reduce\) \{\s*\.fullscreen-chat\.proposed-layout \.suggestion-card \{ transition: none; \}/
@@ -299,7 +299,7 @@ describe('workspace and sidebar refinement', () => {
         expect(cards).toHaveLength(3);
         cards.forEach((card) => {
           const cs = window.getComputedStyle(card);
-          expect(cs.transition).toContain('160ms');
+          expect(cs.transition).toContain('var(--motion-base)');
           expect(cs.borderRadius).toBe('10px');
           const arrow = window.getComputedStyle(card.querySelector('.suggestion-arrow'));
           expect(arrow.opacity).toBe('1');

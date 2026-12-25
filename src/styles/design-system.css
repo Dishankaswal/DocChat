@@ -22,6 +22,18 @@
  * public/theme-init.js: light by default on a first visit; dark
  * or system only when the user explicitly chooses them.
  */
+:root {
+  --motion-fast: 140ms;
+  --motion-base: 180ms;
+  --motion-slow: 220ms;
+  --motion-panel: 280ms;
+  --ease-standard: cubic-bezier(.2,.7,.2,1);
+  --ease-out: cubic-bezier(0,0,.2,1);
+  --ease-in: cubic-bezier(.4,0,1,1);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-fast: 0.01ms; --motion-base: 0.01ms; --motion-slow: 0.01ms; --motion-panel: 0.01ms; }
+}
 :root,
 :root[data-theme='light'] {
   --background: #FFFFFF;
@@ -256,10 +268,10 @@ video {
   font: inherit;
   cursor: pointer;
   transition:
-    background-color var(--ds-duration) var(--ds-ease),
-    border-color var(--ds-duration) var(--ds-ease),
-    color var(--ds-duration) var(--ds-ease),
-    transform var(--ds-duration) var(--ds-ease);
+    background-color var(--ds-duration) var(--ds-var(--ease-standard)),
+    border-color var(--ds-duration) var(--ds-var(--ease-standard)),
+    color var(--ds-duration) var(--ds-var(--ease-standard)),
+    transform var(--ds-duration) var(--ds-var(--ease-standard));
 }
 
 .ds-btn:disabled,
@@ -345,7 +357,7 @@ html:has(.public-shell) {
   z-index: 1;
 }
 .page-enter {
-  animation: page-crossfade-in 300ms ease both;
+  animation: page-crossfade-in var(--motion-panel) var(--ease-standard) both;
 }
 @keyframes page-crossfade-in {
   from { opacity: 0; }
@@ -360,7 +372,7 @@ html:has(.public-shell) {
 }
 .page-leaving {
   pointer-events: none;
-  animation: page-crossfade-out 300ms ease both;
+  animation: page-crossfade-out var(--motion-panel) var(--ease-standard) both;
 }
 /* Hold the outgoing page briefly while the incoming page fades in
    beneath it, so combined coverage stays high through the middle
@@ -400,9 +412,9 @@ body,
 .fullscreen-chat.proposed-layout .chat-workspace,
 .fullscreen-chat.proposed-layout .document-viewer {
   transition:
-    background-color 200ms ease,
-    color 200ms ease,
-    border-color 200ms ease;
+    background-color var(--motion-base) var(--ease-standard),
+    color var(--motion-base) var(--ease-standard),
+    border-color var(--motion-base) var(--ease-standard);
 }
 @media (prefers-reduced-motion: reduce) {
   html,
