@@ -34,3 +34,12 @@ current secret key exists only in Netlify environment variables.
   anything confidential. Operator decision on 2026-12-24: stay on the free tier.
 - Dev-dependency audit findings are tracked through Dependabot;
   production dependencies are gated in CI at high severity.
+
+
+## Retention scheduling
+
+AI usage records are purged after 90 days for all users by
+`purge_ai_usage_90d()` (service-role only), scheduled daily via
+pg_cron when the extension is enabled in the Supabase dashboard.
+Enable pg_cron (Database > Extensions) and re-run migration
+`20261225000200_usage_cleanup_schedule.sql` to activate the schedule.
