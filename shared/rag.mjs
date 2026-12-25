@@ -17,6 +17,11 @@ const STOP_WORDS = new Set([
   'a', 'an', 'and', 'are', 'as', 'at', 'be', 'by', 'for', 'from', 'how',
   'in', 'is', 'it', 'of', 'on', 'or', 'that', 'the', 'this', 'to', 'was',
   'what', 'when', 'where', 'which', 'who', 'why', 'with',
+  // Generic question words carry no topical evidence. Counting them
+  // toward the two-term minimum made "What export formats are
+  // available?" retrieve nothing: only "export" appears in the
+  // source, while "formats"/"available" never do.
+  'allowed', 'available', 'many', 'much', 'provided',
 ]);
 
 export function estimateTokens(text) {
