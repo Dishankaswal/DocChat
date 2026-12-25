@@ -150,7 +150,7 @@ describe('functional keyboard shortcuts', () => {
     expect(
       await screen.findByRole('heading', { name: 'How can we help?' }, { timeout: 5000 })
     ).toBeTruthy();
-    expect(screen.getByText('Lease questions')).toBeTruthy();
+    expect(await screen.findByText('Lease questions')).toBeTruthy();
   });
 
   it('Cmd+K from help starts new chat, focuses composer, keeps history', async () => {
@@ -161,7 +161,7 @@ describe('functional keyboard shortcuts', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/app'));
     const box = await screen.findByPlaceholderText('How can DocChat help you?');
     await waitFor(() => expect(document.activeElement).toBe(box));
-    expect(screen.getByText('Lease questions')).toBeTruthy();
+    expect(await screen.findByText('Lease questions')).toBeTruthy();
   });
 
   it('Cmd+/ from documents returns to most recent chat preserving draft and selection', async () => {

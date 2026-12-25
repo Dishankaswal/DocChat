@@ -46,7 +46,7 @@ const Composer = forwardRef(function Composer(
     input, loading, failedQuestion, onInput, onSend, onStop, onRetry,
     files = [], selectedFiles = [], indexedIds = [], indexingId = null,
     wouldExceedLimit = () => false, uploadProgress = '',
-    filesLoading = false, filesError = '', onRetryLoad,
+    filesLoading = false, filesError = '', onRetryLoad, selectionPending = false, pendingChipCount = 0, selectionUnavailable = false, onRetrySelection,
     onToggleFile, onSelectFiles, onUploadFile,
   },
   textareaRef
@@ -124,6 +124,8 @@ const Composer = forwardRef(function Composer(
     return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onKey); };
   }, [open]);
 
+  const selectionBlocked = selectionPending || selectionUnavailable;
+  const pendingChips = selectionPending ? Math.min(MAX_VISIBLE_CHIPS, pendingChipCount) : 0;
   const selected = files.filter((f) => selectedFiles.includes(f.id));
   useLayoutEffect(() => {
     if (open) measurePanel();
@@ -171,11 +173,12 @@ const Composer = forwardRef(function Composer(
           {/* Keep the strip mounted, but collapse its actual layout height
               when empty. The composer and selector move together. */}
           <div
-            className={`selected-doc-chips${selected.length ? ' has-selection' : ''}`}
+            className={`selected-doc-chips${(!selectionBlocked && selected.length) || pendingChips ? ' has-selection' : ''}`}
             aria-label={selected.length ? 'Selected documents' : undefined}
             aria-hidden={selected.length ? undefined : true}
           >
-            {selected.length > 0 && (<>
+            {Array.from({ length: pendingChips }, (_, index) => <span key={index} className="reload-placeholder reload-chip" />)}
+            {!selectionBlocked && selected.length > 0 && (<>
               {selected.slice(0, MAX_VISIBLE_CHIPS).map((file) => {
                 const { kind, icon } = fileIcon(file);
                 return (
@@ -201,17 +204,18 @@ const Composer = forwardRef(function Composer(
             onFocus={() => { if (open) close(); }}
             onChange={(e) => { if (open) close(); onInput(e.target.value); }}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSend(); }
+              if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!selectionBlocked) onSend(); }
             }}
             placeholder="How can DocChat help you?"
-            aria-disabled={loading}
+            aria-disabled={loading || selectionBlocked}
+            readOnly={selectionBlocked}
             rows={1}
           />
           <div className="composer-toolbar">
             <div className="composer-tools-left">
               <input
                 type="file" id="composer-attach-input" accept={ACCEPTED_FILE_TYPES}
-                style={{ display: 'none' }} onChange={handleFile}
+                style={{ display: 'none' }} disabled={selectionBlocked} onChange={handleFile}
               />
               <label htmlFor="composer-attach-input" className="composer-attach-btn" aria-label="Attach document" title="Attach document" onClick={() => { if (open) close(); }}>
                 {ICONS.plus}<span className="sr-only">Attach</span>
@@ -223,11 +227,12 @@ const Composer = forwardRef(function Composer(
                 aria-haspopup="dialog"
                 aria-expanded={open}
                 aria-controls="composer-documents-panel"
-                aria-label={`Documents, ${selected.length} of ${files.length} documents selected`}
-                onClick={() => (open ? close() : openPanel())}
+                aria-label={selectionPending ? 'Loading selected documents' : selectionUnavailable ? (onRetrySelection ? 'Retry loading documents' : 'Documents unavailable') : `Documents, ${selected.length} of ${files.length} documents selected`}
+                disabled={selectionBlocked && !onRetrySelection}
+                onClick={() => selectionUnavailable ? onRetrySelection?.() : (open ? close() : openPanel())}
               >
                 {ICONS.files} Documents
-                <span className={`sources-count${selected.length ? ' active' : ''}`} aria-hidden="true">{selected.length}/{files.length}</span>
+                <span className={`sources-count${selected.length ? ' active' : ''}`} aria-hidden="true">{selectionPending ? <span className="reload-placeholder reload-count" /> : selectionUnavailable ? 'Unavailable' : `${selected.length}/${files.length}`}</span>
                 <span className="composer-chevron" aria-hidden="true">{ICONS.chevron}</span>
               </button>
             </div>
@@ -238,7 +243,7 @@ const Composer = forwardRef(function Composer(
             ) : (
               <button
                 type="button" aria-label="Send message" onClick={() => onSend()}
-                disabled={!input.trim()} className="send-btn"
+                disabled={selectionBlocked || !input.trim()} className="send-btn"
               >
                 {ICONS.arrow}
               </button>

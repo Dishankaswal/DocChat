@@ -161,7 +161,17 @@ export function createDocChatRepository(client = supabase) {
     }
   }
 
-  async function loadChat(chatId) {
+  async function loadChat(chatId, userId) {
+    // An empty messages result is not proof a conversation exists:
+    // RLS also returns no rows when the conversation is inaccessible.
+    let title;
+    if (userId) {
+      const { data, error } = await client.from('chats')
+        .select('id, title').eq('id', chatId).eq('user_id', userId).maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error('Conversation not found or unavailable.');
+      title = data.title;
+    }
     let { data: messagesData, error: messagesError } = await client
       .from('chat_messages')
       .select('role, content, citations, sequence, created_at')
@@ -192,6 +202,7 @@ export function createDocChatRepository(client = supabase) {
       .eq('chat_id', chatId);
     if (filesError) throw filesError;
     return {
+      ...(title ? { title } : {}),
       messages: (messagesData || []).map(rowToMessage),
       selectedFiles: (filesData || []).map((f) => f.file_id),
     };

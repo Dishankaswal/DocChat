@@ -28,13 +28,27 @@ function formatBytes(n) {
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
-function DocumentViewer({ file, citation, onClose, panelResizing = false }) {
+function readView(key) {
+  try { return key ? JSON.parse(sessionStorage.getItem(key)) || {} : {}; } catch { return {}; }
+}
+function DocumentViewer({ file, citation, onClose, panelResizing = false, preferenceKey }) {
   const citedPage = citation?.pageNumber ?? citation?.page_number ?? 1;
   const citationKey = `${citation?.documentId ?? ''}:${citation?.chunkIndex ?? citation?.chunk_index ?? ''}:${citedPage}`;
-  const [pageState, setPageState] = useState({ key: citationKey, page: citedPage });
+  const [pageState, setPageState] = useState(() => {
+    const stored = readView(preferenceKey);
+    const saved = stored.citationKey === citationKey ? stored.page : null;
+    return { key: citationKey, page: Number.isInteger(saved) && saved > 0 && (!file?.page_count || saved <= file.page_count) ? saved : citedPage };
+  });
   const page = pageState.key === citationKey ? pageState.page : citedPage;
   const setPage = (next) => setPageState({ key: citationKey, page: next });
-  const [zoom, setZoom] = useState('fit');
+  const [zoom, setZoom] = useState(() => {
+    const saved = readView(preferenceKey).zoom;
+    return ZOOMS.includes(saved) ? saved : 'fit';
+  });
+  useEffect(() => {
+    if (!preferenceKey) return;
+    try { sessionStorage.setItem(preferenceKey, JSON.stringify({ page, zoom, citationKey })); } catch { /* optional preference */ }
+  }, [preferenceKey, page, zoom, citationKey]);
   const [attempt, setAttempt] = useState(0);
   const [signed, setSigned] = useState({ fileId: null, url: null, error: false });
   const [pdfState, setPdfState] = useState({ fileId: null, status: 'idle', total: null, highlights: [] });

@@ -84,6 +84,9 @@ function Sidebar({
   onResizeStart,
   onResizeKeyDown,
   chats,
+  historyStatus = 'ready',
+  onRetryHistory,
+  selectionPending = false,
   currentChatId,
   selectedTokens,
   selectedCount = null,
@@ -360,7 +363,15 @@ function Sidebar({
 
         <div className="sidebar-content" data-slot="sidebar-content"
           aria-hidden={!open || undefined} inert={open ? undefined : ''}>
-          {groups.length === 0 ? (
+          {historyStatus === 'loading' ? (
+            <div className="reload-history" role="status" aria-label="Loading chat history">
+              <span className="reload-placeholder reload-line short" />
+              <span className="reload-placeholder reload-line" />
+              <span className="reload-placeholder reload-line" />
+            </div>
+          ) : historyStatus === 'error' ? (
+            <p className="no-chats-sidebar">Could not load chat history. <button type="button" onClick={onRetryHistory}>Retry</button></p>
+          ) : groups.length === 0 ? (
             <p className="no-chats-sidebar">
               {chats.length ? 'No chats match your search.' : 'No chat history yet'}
             </p>
@@ -495,7 +506,7 @@ function Sidebar({
               )}
               <span className="sidebar-label sidebar-account-text">
                 <span ref={accountNameRef} className="user-name-sidebar">{userDisplayName}</span>
-                <span className="sidebar-account-tokens">{tokenSummary}</span>
+                <span className="sidebar-account-tokens">{selectionPending ? <span className="reload-placeholder reload-tokens" role="status" aria-label="Document token usage unavailable" /> : tokenSummary}</span>
               </span>
               <span className="sidebar-label sidebar-account-chevron" aria-hidden="true">
                 {ICONS.chevrons}

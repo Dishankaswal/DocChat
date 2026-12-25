@@ -116,7 +116,8 @@ describe('light theme by default', () => {
       expect(readFileSync(path, 'utf8'), path).not.toContain('prefers-color-scheme');
     }
     const indexHtml = readFileSync('index.html', 'utf8');
-    expect(indexHtml).toContain('data-theme="light"');
+    expect(indexHtml).not.toContain('data-theme="light"');
+    expect(indexHtml.indexOf('/theme-init.js')).toBeLessThan(indexHtml.indexOf('<body>'));
     expect(indexHtml).toContain('<meta name="theme-color" content="#FFFFFF" />');
     expect(indexHtml).toContain('/theme-init.js');
     // Landing, auth, demo, sidebar and settings all write the same
