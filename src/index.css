@@ -2989,12 +2989,10 @@ body { background: #f7f7f8; color: #1a1a1a; }
   margin: 4px 8px 10px; font-size: 0.78rem; letter-spacing: 0.08em;
   text-transform: uppercase; color: #8f8f8f; font-weight: 650;
 }
-.docsgpt-layout .sidebar-chat-search,
 .docsgpt-layout .sources-search {
   display: flex; align-items: center; gap: 8px; margin: 0 4px 10px; padding: 8px 12px;
   border-radius: 999px; background: #1a1a1a; border: 1px solid #2b2b2b; color: #9a9a9a;
 }
-.docsgpt-layout .sidebar-chat-search input,
 .docsgpt-layout .sources-search input {
   flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: #f0f0f0; font: inherit; font-size: 0.9rem;
 }
@@ -3392,12 +3390,6 @@ body { background: #f7f7f8; color: #1a1a1a; }
   background: #101013; border: 2px solid #27272a;
 }
 .anything-layout .sidebar-search-row { display: flex; gap: 8px; align-items: center; }
-.anything-layout .sidebar-chat-search {
-  flex: 1; min-width: 0; margin: 0; padding: 8px 10px; border-radius: 8px;
-  background: #27272a; border: 0; color: #a1a1aa;
-}
-.anything-layout .sidebar-chat-search input { font-size: 0.86rem; }
-.anything-layout .sidebar-chat-search input::placeholder { color: rgba(255,255,255,0.5); font-weight: 600; }
 .anything-layout .sidebar-new-chat-icon {
   width: 36px; height: 36px; flex: 0 0 36px; border: 0; border-radius: 8px;
   background: #27272a; color: #fafafa; font-size: 1rem; cursor: pointer;

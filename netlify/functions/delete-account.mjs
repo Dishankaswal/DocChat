@@ -3,6 +3,7 @@
 // and the UI explains deletion is unavailable. Requires a valid
 // session, password re-authentication and typed DELETE confirmation.
 import { createClient } from '@supabase/supabase-js';
+import { requireActiveSession } from './_lib/sessionGuard.mjs';
 
 const json = (body, status) => Response.json(body, { status });
 const attempts = new Map();
@@ -33,6 +34,12 @@ export default async function handler(request) {
   const { data: { user }, error } = await asUser.auth.getUser(token);
   if (error || !user?.email) return json({ error: 'Unauthorized' }, 401);
 
+  // A revoked or over-limit session cannot delete the account, even
+  // with the password: it must sign in again within the limit.
+  const sessionCheck = await requireActiveSession(asUser);
+  if (!sessionCheck.ok)
+    return json({ error: sessionCheck.error, code: sessionCheck.code }, sessionCheck.status);
+
   const recent = (attempts.get(user.id) || []).filter((t) => Date.now() - t < 900_000);
   if (recent.length >= 5) return json({ error: 'Too many attempts. Try again later.' }, 429);
   recent.push(Date.now()); attempts.set(user.id, recent);
@@ -50,6 +57,13 @@ export default async function handler(request) {
   const admin = createClient(url, secret, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  // Kill the throwaway re-authentication session; it is never
+  // registered, so it must not linger as a live auth session.
+  if (signed.session?.access_token) {
+    await admin.auth.admin
+      .signOut(signed.session.access_token, 'local')
+      .catch(() => {});
+  }
   try {
     // Storage originals first. Page through every object and check
     // every result: supabase-js returns errors instead of throwing,
@@ -64,7 +78,7 @@ export default async function handler(request) {
       if (removeError) throw removeError;
     }
     // Explicit row cleanup; do not rely on FK cascades being set.
-    for (const table of ['document_chunks', 'chats', 'file_uploads', 'ai_usage']) {
+    for (const table of ['document_chunks', 'chats', 'file_uploads', 'ai_usage', 'session_registry']) {
       const { error: rowError } = await admin.from(table).delete().eq('user_id', user.id);
       if (rowError) throw rowError;
     }

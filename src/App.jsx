@@ -8,6 +8,26 @@ import FluidBlue from './components/FluidBlue';
 import { THEME_CHANGE_EVENT, resolvedTheme } from './utils/theme';
 import ErrorBoundary from './components/ErrorBoundary';
 import { userDisplayName } from './utils/userDisplayName';
+import DeviceLimit from './components/DeviceLimit';
+import { fetchFunction } from './utils/authHeaders';
+import {
+  createSessionLimit,
+  decodeOwnSessionId,
+  startSessionHeartbeat,
+} from './utils/sessionLimit';
+
+// Server-side 2-session limit client. The server is the authority;
+// the gate below fails closed until it confirms this session is
+// active, so a missing secret key or registry can never silently
+// disable the limit.
+const sessionClient = createSessionLimit({ send: fetchFunction });
+
+const ENDED_MESSAGES = {
+  revoked: 'You were signed out on this device because your account was signed in elsewhere. Please sign in again.',
+  released: 'Your session has ended. Please sign in again.',
+  expired: 'Your session has expired. Please sign in again.',
+  unregistered: 'Your session has ended. Please sign in again.',
+};
 import {
   AUTH_PATHS,
   applyLegacyRedirect,
@@ -93,7 +113,10 @@ function AppShellSkeleton({ route }) {
     } else {
       const stored = Number(window.localStorage.getItem('docchat-sidebar-width'));
       if (Number.isFinite(stored) && stored > 0) {
-        sidebarWidth = Math.max(218, Math.min(360, stored));
+        // Mirror clampSidebarWidth in ChatInterface, including the
+        // narrow-viewport cap, so reload never resizes the shell.
+        const maxWidth = Math.max(218, Math.min(360, window.innerWidth - 480));
+        sidebarWidth = Math.round(Math.max(218, Math.min(maxWidth, stored)));
       }
     }
   } catch { /* storage unavailable: default width */ }
@@ -166,6 +189,13 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [leaving]);
   const [appReady, setAppReady] = useState(false);
+  // Session gate: checking | active | blocked | error. The
+  // workspace renders only when active; blocked renders the
+  // device-limit screen; error fails closed with a retry.
+  const [gate, setGate] = useState({ status: 'checking', sessions: [], maxSessions: 2, message: '' });
+  const [sessionNotice, setSessionNotice] = useState('');
+  const registeredForRef = useRef(null);
+  const gateAttemptRef = useRef(0);
   const initialSessionCheckedRef = useRef(false);
   const sessionRef = useRef(null);
   const routeRef = useRef(route);
@@ -266,9 +296,115 @@ function App() {
     return () => { active = false; subscription.unsubscribe(); };
   }, []);
 
+  const endSessionLocally = async (message, path = '/signin') => {
+    gateAttemptRef.current += 1;
+    registeredForRef.current = null;
+    setShowSplash(false);
+    setAppReady(false);
+    setGate({ status: 'checking', sessions: [], maxSessions: 2, message: '' });
+    if (message) setSessionNotice(message);
+    try {
+      await supabase.auth.signOut({ scope: 'local' });
+    } catch { /* local session is cleared below regardless */ }
+    sessionRef.current = null;
+    setSession(null);
+    navigate(path, { replace: true });
+  };
+
+  const applyGateResult = (result) => {
+    if (result.status === 'active') {
+      setGate({ status: 'active', sessions: result.sessions, maxSessions: result.maxSessions, message: '' });
+      return result;
+    }
+    if (result.status === 'blocked') {
+      setShowSplash(false);
+      setGate({ status: 'blocked', sessions: result.sessions, maxSessions: result.maxSessions, message: result.error || '' });
+      return result;
+    }
+    // revoked / released / expired / unregistered: this device no
+    // longer holds a slot.
+    endSessionLocally(ENDED_MESSAGES[result.status] || ENDED_MESSAGES.unregistered);
+    return result;
+  };
+
+  const registerGate = async () => {
+    const attempt = gateAttemptRef.current + 1;
+    gateAttemptRef.current = attempt;
+    try {
+      const result = await sessionClient.register();
+      if (gateAttemptRef.current !== attempt) return result;
+      return applyGateResult(result);
+    } catch (err) {
+      if (gateAttemptRef.current !== attempt) throw err;
+      setShowSplash(false);
+      setGate({
+        status: 'error',
+        sessions: [],
+        maxSessions: 2,
+        message: err?.message || 'Could not verify your session. Please retry.',
+      });
+      throw err;
+    }
+  };
+
+  // Register once per user + session_id. Token refresh and reload
+  // keep the same session_id, so they never consume another slot.
+  // Registration is deferred on the reset route so an abandoned
+  // password-reset link does not consume a slot; the reset page
+  // renders regardless of the gate.
+  useEffect(() => {
+    if (loading) return;
+    if (!session) {
+      registeredForRef.current = null;
+      // Syncing gate state with the external auth session.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setGate((prev) => (prev.status === 'checking' && prev.sessions.length === 0
+        ? prev
+        : { status: 'checking', sessions: [], maxSessions: 2, message: '' }));
+      return;
+    }
+    if (route.name === 'reset') return;
+    const key = `${session.user.id}:${decodeOwnSessionId(session.access_token) || ''}`;
+    if (registeredForRef.current === key) return;
+    registeredForRef.current = key;
+    setGate({ status: 'checking', sessions: [], maxSessions: 2, message: '' });
+    registerGate().catch(() => { /* gate error state already set */ });
+    // registerGate is stable enough for this effect; keying on the
+    // session identity above is the deduplication that matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, session, route.name]);
+
+  // Heartbeat only while active. A revoked/expired result signs
+  // this device out locally; unregistered re-registers once;
+  // transient failures never log the user out.
+  useEffect(() => {
+    if (!session || gate.status !== 'active') return undefined;
+    return startSessionHeartbeat({
+      client: sessionClient,
+      onStatus: (result) => {
+        if (result.status === 'active') return;
+        if (result.status === 'unregistered') {
+          registerGate().catch(() => { /* gate error state set */ });
+          return;
+        }
+        applyGateResult(result);
+      },
+      onError: () => {},
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session, gate.status]);
+
   const handleLogout = async () => {
-    const { error } = await supabase.auth.signOut();
+    // Free the registry slot first, best effort, then sign out
+    // locally only: the supabase-js default is global, which would
+    // sign out every device and defeat the 2-session limit. Idle
+    // expiry is the backstop if release fails.
+    gateAttemptRef.current += 1;
+    registeredForRef.current = null;
+    await sessionClient.release().catch(() => {});
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
     if (error) throw error;
+    setGate({ status: 'checking', sessions: [], maxSessions: 2, message: '' });
     navigate('/', { replace: true });
   };
 
@@ -307,13 +443,22 @@ function App() {
 
   return (
     <ErrorBoundary>
-      {route.name === 'reset' || (!session && (route.name === 'landing' || route.name === 'demo'
+      {route.name === 'reset' || (session && gate.status === 'blocked') || (!session && (route.name === 'landing' || route.name === 'demo'
         || (route.name === 'auth' && ['login', 'signup', 'forgot'].includes(route.authMode || 'login')))) ? (
         // One shell element for all three pages: navigation swaps
         // only the child, so the shell, its Fluid Blue canvas and the
         // leaving snapshot are never remounted during the crossfade.
         <PublicShell theme={theme} leaving={leaving}>
-          {route.name === 'reset' ? (
+          {session && gate.status === 'blocked' && route.name !== 'reset' ? (
+            <DeviceLimit
+              sessions={gate.sessions}
+              maxSessions={gate.maxSessions}
+              onRevoke={async (handle, password) => applyGateResult(await sessionClient.revoke(handle, password))}
+              onRevokeOthers={async (password) => applyGateResult(await sessionClient.revokeOthers(password))}
+              onRetry={async () => { await registerGate(); }}
+              onSignOut={() => endSessionLocally('', '/signin')}
+            />
+          ) : route.name === 'reset' ? (
             <ResetPasswordPage
               animateEnter={pageEnter.animate}
               focusHeading={pageEnter.focusHeading}
@@ -361,6 +506,7 @@ function App() {
             />
           ) : (
             <SignInPage
+              notice={sessionNotice}
               animateEnter={pageEnter.animate}
               focusHeading={pageEnter.focusHeading}
               onBackHome={backHome}
@@ -412,6 +558,14 @@ function App() {
             </a>
           </p>
         </div>
+      ) : gate.status === 'error' ? (
+        <div className="loading-screen reload-auth-error" role="alert">
+          <p>{gate.message || 'Could not verify your session. Please retry.'}</p>
+          <button type="button" className="sample-prompt-btn" onClick={() => { setGate({ status: 'checking', sessions: [], maxSessions: 2, message: '' }); registerGate().catch(() => {}); }}>Retry</button>
+          <button type="button" className="sample-prompt-btn" onClick={() => endSessionLocally('', '/signin')}>Sign out</button>
+        </div>
+      ) : gate.status !== 'active' ? (
+        <AppShellSkeleton route={route} />
       ) : (
         <Suspense fallback={<AppShellSkeleton route={route} />}>
           <ChatInterface

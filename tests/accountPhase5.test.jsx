@@ -10,6 +10,20 @@ vi.mock('../src/supabaseClient.js', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },
 }));
 
+// Session gate: register resolves active so the workspace opens.
+vi.mock('../src/utils/sessionLimit.js', () => ({
+  createSessionLimit: () => ({
+    register: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
+    heartbeat: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
+    list: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
+    release: async () => ({ status: 'released', sessions: [], maxSessions: 2 }),
+    revoke: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
+    revokeOthers: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
+  }),
+  decodeOwnSessionId: () => 'test-session',
+  startSessionHeartbeat: () => () => {},
+}));
+
 function sidebarProps(overrides = {}) {
   return {
     open: true,

@@ -101,6 +101,10 @@ export function useDocChat(userId, restoreDraft = false) {
   const pendingSaveRef = useRef(false);
   const lastSavedSignatureRef = useRef('');
   const [saveTick, setSaveTick] = useState(0);
+  // Latest-request guards: a slow earlier refresh must never
+  // overwrite a newer files/history result (rename, delete, retry).
+  const filesRequestRef = useRef(0);
+  const chatsRequestRef = useRef(0);
   const toastTimerRef = useRef(null);
   const copiedTimerRef = useRef(null);
 
@@ -129,14 +133,17 @@ export function useDocChat(userId, restoreDraft = false) {
   );
 
   const refreshFiles = useCallback(async () => {
+    const request = ++filesRequestRef.current;
     try {
       const data = await docChatRepository.fetchFiles(userId);
+      if (request !== filesRequestRef.current) return;
       setFiles(data);
       setFilesError('');
       setFilesStatus('ready');
       setIndexedIds(data.filter((f) => f.indexed_at).map((f) => f.id));
       setSelectedFiles((prev) => prev.filter((id) => data.some((f) => f.id === id)));
     } catch {
+      if (request !== filesRequestRef.current) return;
       setFilesStatus('error');
       setFilesError('Could not load your documents. Please try again.');
       showToast('Could not load your documents. Please refresh.');
@@ -144,10 +151,14 @@ export function useDocChat(userId, restoreDraft = false) {
   }, [userId, showToast]);
 
   const refreshChats = useCallback(async () => {
+    const request = ++chatsRequestRef.current;
     try {
-      setChats(await docChatRepository.fetchChats(userId));
+      const data = await docChatRepository.fetchChats(userId);
+      if (request !== chatsRequestRef.current) return;
+      setChats(data);
       setHistoryStatus('ready');
     } catch {
+      if (request !== chatsRequestRef.current) return;
       setHistoryStatus('error');
       showToast('Could not load chat history. Please refresh.');
     }

@@ -3,6 +3,11 @@
 
 ## Unreleased
 
+### Added
+- Search chats is a centred dialog with recent chats, keyboard navigation and stable workspace layout.
+- Appearance offers Light, Dark and System; Light remains first-visit default and System follows the operating system.
+- Maximum two active login sessions with device-limit screen, active-session management and server-side revocation.
+
 ### Fixed
 - Account deletion now checks every storage and row cleanup result and pages through all stored originals before deleting the user.
 - AI quota reservation fails closed with 503 when the durable quota function is unavailable, instead of using an in-memory fallback.

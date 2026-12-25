@@ -11,6 +11,7 @@ import {
 } from './_lib/validation.mjs';
 import { embedQuery, embedTexts } from './_lib/embeddings.mjs';
 import { errorClass, isRetryable, logInvocation, withRetry } from './_lib/reliability.mjs';
+import { requireActiveSession } from './_lib/sessionGuard.mjs';
 import {
   MAX_RETRIEVED_CHUNKS,
   MIN_SIMILARITY,
@@ -691,6 +692,15 @@ export default async function handler(request) {
         'Please verify your email before using AI chat. Sign out, then use Resend verification email on the sign in page.',
         403, undefined, 'email_not_confirmed'
       );
+    }
+
+    // A revoked or over-limit session keeps a valid access token
+    // until JWT expiry, so the registry check is what denies it AI
+    // spend immediately. Fail closed if the check itself errors.
+    const sessionCheck = await requireActiveSession(supabase);
+    if (!sessionCheck.ok) {
+      logInvocation({ requestId, userId: user.id, action: body?.action || 'unknown', status: sessionCheck.status, errorClass: sessionCheck.code, latencyMs: Date.now() - startedAt });
+      return jsonError(sessionCheck.error, sessionCheck.status, undefined, sessionCheck.code);
     }
 
     const rate = rateLimiter.check(user.id);

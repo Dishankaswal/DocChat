@@ -259,3 +259,35 @@
   .doc-status { font-size: 12px; }
   .doc-file-icon { width: 28px; height: 28px; }
 }
+
+/* Stable table region and delete actions: red surface with white
+   text/icon on hover/focus, 150ms. */
+.documents-table-wrap {
+  scrollbar-gutter: stable;
+}
+.doc-menu button {
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.doc-menu button.destructive:hover:not(:disabled),
+.doc-menu button.destructive:focus-visible:not(:disabled) {
+  background: var(--destructive-solid);
+  color: #FFFFFF;
+}
+.doc-menu button.destructive:hover:not(:disabled) svg,
+.doc-menu button.destructive:focus-visible:not(:disabled) svg {
+  color: #FFFFFF;
+}
+.doc-dialog .doc-delete-confirm {
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.doc-dialog .doc-delete-confirm:hover:not(:disabled) {
+  background: var(--destructive-solid-hover);
+  border-color: var(--destructive-solid-hover);
+  color: #FFFFFF;
+}
+@media (prefers-reduced-motion: reduce) {
+  .doc-menu button,
+  .doc-dialog .doc-delete-confirm {
+    transition: none;
+  }
+}

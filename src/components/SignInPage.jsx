@@ -75,7 +75,7 @@ function SamplePreview() {
 // same header, left product panel, sample citation, signature
 // cursor and fluid canvas (in the App public shell) on both, so
 // moving between them, or back to the landing page, is seamless.
-function AuthPage({ mode = 'login', onBackHome, onDemo, onModeChange, animateEnter = false, focusHeading = false, onDone, onSignIn, onRequestNewLink, hasSession }) {
+function AuthPage({ mode = 'login', onBackHome, onDemo, onModeChange, animateEnter = false, focusHeading = false, onDone, onSignIn, onRequestNewLink, hasSession, notice }) {
   const isSignUp = mode === 'signup';
   const isForgot = mode === 'forgot';
   const isReset = mode === 'reset';
@@ -155,6 +155,7 @@ function AuthPage({ mode = 'login', onBackHome, onDemo, onModeChange, animateEnt
               onModeChange={onModeChange}
               onDemo={onDemo}
               demoIcon={I.play}
+              notice={mode === 'login' ? notice : undefined}
             />
             )}
           </div>

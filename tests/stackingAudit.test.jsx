@@ -23,10 +23,12 @@ describe('portal and overlay stacking audit', () => {
       .filter((name) => name.endsWith('.jsx'))
       .map((name) => read(`src/components/chat/${name}`))
       .join('\n');
-    expect(sources.match(/createPortal\(/g)).toHaveLength(2);
-    // Account popover (Sidebar) and document actions menu (DocumentsPage)
-    // are portalled to document.body, outside the shell stacking context.
+    expect(sources.match(/createPortal\(/g)).toHaveLength(3);
+    // Account popover and search chats dialog (Sidebar) and the
+    // document actions menu (DocumentsPage) are portalled to
+    // document.body, outside the shell stacking context.
     expect(zIndexOf(read('src/styles/sidebar.css'), '.account-popover')).toBeGreaterThan(shell);
+    expect(zIndexOf(read('src/styles/sidebar.css'), '.chat-search-overlay')).toBeGreaterThan(shell);
     expect(zIndexOf(read('src/styles/documents.css'), '.doc-menu')).toBeGreaterThan(shell);
   });
 

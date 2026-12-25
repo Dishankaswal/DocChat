@@ -55,7 +55,7 @@ export function createAuthRepository(client = supabase, origin) {
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || 'Account deletion failed.');
-      await client.auth.signOut().catch(() => {});
+      await client.auth.signOut({ scope: 'local' }).catch(() => {});
       return payload;
     },
   };

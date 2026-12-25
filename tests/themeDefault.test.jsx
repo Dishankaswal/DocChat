@@ -7,6 +7,20 @@ vi.mock('../src/supabaseClient.js', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },
 }));
 
+// Session gate: register resolves active so the workspace opens.
+vi.mock('../src/utils/sessionLimit.js', () => ({
+  createSessionLimit: () => ({
+    register: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
+    heartbeat: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
+    list: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
+    release: async () => ({ status: 'released', sessions: [], maxSessions: 2 }),
+    revoke: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
+    revokeOthers: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
+  }),
+  decodeOwnSessionId: () => 'test-session',
+  startSessionHeartbeat: () => () => {},
+}));
+
 import SettingsPage from '../src/components/chat/SettingsPage.jsx';
 import {
   THEME_PREFERENCES,
@@ -22,24 +36,36 @@ const runThemeInit = () => {
   new Function(themeInit)();
 };
 
+// One shared media query object: utils/theme installs its OS-change
+// listener once, so tests flip `matches` and fire the listeners.
+const systemQuery = {
+  matches: true,
+  media: '(prefers-color-scheme: dark)',
+  listeners: [],
+  addEventListener: vi.fn((event, fn) => {
+    if (event === 'change') systemQuery.listeners.push(fn);
+  }),
+  removeEventListener: vi.fn(),
+};
+const setOsDark = (dark) => {
+  systemQuery.matches = dark;
+  systemQuery.listeners.forEach((fn) => fn({ matches: dark }));
+};
+
 beforeEach(() => {
   localStorage.clear();
   document.head.innerHTML = '<meta name="theme-color" content="#FFFFFF" />';
   document.documentElement.dataset.theme = 'light';
   document.documentElement.dataset.themePreference = 'light';
-  // Even with a dark operating system setting, DocChat starts light.
-  window.matchMedia = vi.fn().mockImplementation((query) => ({
-    matches: true,
-    media: query,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  }));
+  // Dark operating system unless a test flips it.
+  systemQuery.matches = true;
+  window.matchMedia = vi.fn().mockImplementation(() => systemQuery);
 });
 afterEach(() => cleanup());
 
-describe('light theme by default', () => {
+describe('appearance preference', () => {
   it('first visit is light regardless of the OS setting', () => {
-    expect(THEME_PREFERENCES).toEqual(['light', 'dark']);
+    expect(THEME_PREFERENCES).toEqual(['light', 'dark', 'system']);
     expect(storedThemePreference()).toBe('light');
     expect(initTheme()).toBe('light');
     expect(document.documentElement.dataset.theme).toBe('light');
@@ -49,25 +75,56 @@ describe('light theme by default', () => {
     expect(localStorage.getItem('docchat-theme')).toBeNull();
     runThemeInit();
     expect(document.documentElement.dataset.theme).toBe('light');
+    expect(document.documentElement.dataset.themePreference).toBe('light');
+    expect(localStorage.getItem('docchat-theme')).toBeNull();
   });
 
-  it('stored system preference migrates to light', () => {
+  it('stored system resolves against the OS before first paint and persists', () => {
     localStorage.setItem('docchat-theme', 'system');
-    expect(storedThemePreference()).toBe('light');
+    expect(storedThemePreference()).toBe('system');
+    runThemeInit();
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(document.documentElement.dataset.themePreference).toBe('system');
+    expect(document.querySelector('meta[name="theme-color"]').getAttribute('content'))
+      .toBe('#0F0F0F');
+    // The stored preference itself is never rewritten.
+    expect(localStorage.getItem('docchat-theme')).toBe('system');
+    expect(initTheme()).toBe('system');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(resolveTheme('system')).toBe('dark');
+
+    systemQuery.matches = false;
     runThemeInit();
     expect(document.documentElement.dataset.theme).toBe('light');
-    expect(localStorage.getItem('docchat-theme')).toBe('light');
-
-    localStorage.setItem('docchat-theme', 'system');
-    expect(initTheme()).toBe('light');
-    expect(localStorage.getItem('docchat-theme')).toBe('light');
+    expect(document.documentElement.dataset.themePreference).toBe('system');
     expect(resolveTheme('system')).toBe('light');
+  });
+
+  it('follows live OS changes only while System is selected', () => {
+    expect(setThemePreference('system')).toBe('system');
+    expect(localStorage.getItem('docchat-theme')).toBe('system');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+
+    setOsDark(false);
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(document.documentElement.dataset.themePreference).toBe('system');
+
+    // Explicit Light stops OS following immediately.
+    expect(setThemePreference('light')).toBe('light');
+    setOsDark(true);
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(document.documentElement.dataset.themePreference).toBe('light');
+
+    // Re-selecting System applies the current OS setting at once.
+    expect(setThemePreference('system')).toBe('system');
+    expect(document.documentElement.dataset.theme).toBe('dark');
   });
 
   it('explicit dark and light choices persist across refresh', () => {
     localStorage.setItem('docchat-theme', 'dark');
     runThemeInit();
     expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(document.documentElement.dataset.themePreference).toBe('dark');
     expect(document.querySelector('meta[name="theme-color"]').getAttribute('content'))
       .toBe('#0F0F0F');
     expect(initTheme()).toBe('dark');
@@ -83,9 +140,16 @@ describe('light theme by default', () => {
     expect(setThemePreference('dark')).toBe('dark');
     expect(localStorage.getItem('docchat-theme')).toBe('dark');
     expect(document.documentElement.dataset.theme).toBe('dark');
+
+    // Unknown values fall back to the light default.
+    localStorage.setItem('docchat-theme', 'sepia');
+    expect(storedThemePreference()).toBe('light');
+    runThemeInit();
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(document.documentElement.dataset.themePreference).toBe('light');
   });
 
-  it('settings offers only Light and Dark, defaulting to Light', () => {
+  it('settings offers Light, Dark and System, defaulting to Light', () => {
     render(
       <SettingsPage
         userDisplayName="Dishank Aswal"
@@ -95,19 +159,26 @@ describe('light theme by default', () => {
         onAccountDeleted={vi.fn()}
       />
     );
-    expect(screen.getAllByRole('radio')).toHaveLength(2);
-    expect(screen.queryByRole('radio', { name: 'System appearance' })).toBeNull();
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
     expect(screen.getByRole('radio', { name: 'Light appearance' })
       .getAttribute('aria-checked')).toBe('true');
     fireEvent.click(screen.getByRole('radio', { name: 'Dark appearance' }));
     expect(localStorage.getItem('docchat-theme')).toBe('dark');
     expect(document.documentElement.dataset.theme).toBe('dark');
+    // Dark OS in this suite: System resolves dark but stays System.
+    fireEvent.click(screen.getByRole('radio', { name: 'System appearance' }));
+    expect(localStorage.getItem('docchat-theme')).toBe('system');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(document.documentElement.dataset.themePreference).toBe('system');
+    expect(screen.getByRole('radio', { name: 'System appearance' })
+      .getAttribute('aria-checked')).toBe('true');
   });
 
-  it('no OS-following logic remains and surfaces share one preference', () => {
+  it('OS resolution lives in the theme layer and surfaces share one preference', () => {
+    for (const path of ['src/utils/theme.js', 'public/theme-init.js']) {
+      expect(readFileSync(path, 'utf8'), path).toContain('prefers-color-scheme');
+    }
     for (const path of [
-      'src/utils/theme.js',
-      'public/theme-init.js',
       'index.html',
       'src/index.css',
       'src/components/chat/Sidebar.jsx',
@@ -143,6 +214,9 @@ describe('light theme by default', () => {
     expect(tokens).toContain('--background: #FFFFFF');
     expect(tokens).toContain('--landing-background: #FFFFFF');
     expect(tokens).toContain('--landing-background: #0F0F0F');
+    const settings = readFileSync('src/styles/settings.css', 'utf8');
+    expect(settings).toContain('background-color 200ms ease');
+    expect(settings).not.toContain('180ms ease, color 180ms');
     const workspace = readFileSync('src/styles/workspace.css', 'utf8');
     expect(workspace).toContain("fill='%232563EB'");
   });

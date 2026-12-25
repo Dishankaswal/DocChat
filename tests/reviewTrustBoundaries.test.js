@@ -9,12 +9,13 @@ vi.mock('@supabase/supabase-js', () => ({
     auth: {
       getUser: async () => ({ data: { user: { id: 'u1', email: 'a@b.co' } }, error: null }),
       signInWithPassword: async () => ({ data: { user: { id: 'u1' } }, error: null }),
-      admin: { deleteUser },
+      admin: { deleteUser, signOut: async () => ({ error: null }) },
     },
     storage: { from: () => ({
       list: async () => ({ data: storageObjects.splice(0, 1000).map((name) => ({ name })), error: null }),
       remove: async () => ({ error: removeError }),
     }) },
+    rpc: async () => ({ data: true, error: null }),
     from: () => ({ delete: () => ({ eq: async () => ({ error: null }) }) }),
   }),
 }));

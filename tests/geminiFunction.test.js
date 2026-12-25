@@ -46,6 +46,9 @@ beforeEach(() => {
     embeddings: contents.map(() => ({ values: new Array(768).fill(0.01) })),
   }));
   rpc.mockImplementation(async (fn) => {
+    if (fn === 'session_is_active') {
+      return { data: true, error: null };
+    }
     if (fn === 'reserve_ai_request') {
       return { data: [{ allowed: true, retry_after_seconds: 0 }], error: null };
     }
@@ -121,6 +124,19 @@ describe('Gemini Netlify function', () => {
     );
     expect(response.status).toBe(401);
     expect((await response.json()).code).toBe('session_expired');
+  });
+
+  it('denies AI spend to a revoked or over-limit session', async () => {
+    rpc.mockImplementation(async (fn) => {
+      if (fn === 'session_is_active') return { data: false, error: null };
+      return { data: [], error: null };
+    });
+    const response = await handler(
+      request(validBody, { Authorization: 'Bearer token-123' })
+    );
+    expect(response.status).toBe(403);
+    expect((await response.json()).code).toBe('session_not_active');
+    expect(generateContentStream).not.toHaveBeenCalled();
   });
 
   it('rejects legacy client-built contents before calling Gemini', async () => {
@@ -267,9 +283,11 @@ describe('retrieval actions', () => {
   });
 
   it('enforces the durable daily quota with Retry-After', async () => {
-    rpc.mockImplementation(async (fn) => fn === 'reserve_ai_request'
-      ? { data: [{ allowed: false, retry_after_seconds: 3600 }], error: null }
-      : { data: null, error: null });
+    rpc.mockImplementation(async (fn) => fn === 'session_is_active'
+      ? { data: true, error: null }
+      : fn === 'reserve_ai_request'
+        ? { data: [{ allowed: false, retry_after_seconds: 3600 }], error: null }
+        : { data: null, error: null });
     const response = await handler(request(validBody, auth));
     expect(response.status).toBe(429);
     expect(response.headers.get('Retry-After')).toBe('3600');

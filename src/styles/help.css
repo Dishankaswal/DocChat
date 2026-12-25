@@ -456,3 +456,9 @@
     transition: none;
   }
 }
+
+/* Reserve the scroll gutter so Help content matches the centred
+   Settings/Documents columns without sideways shift. */
+.proposed-layout .help-scroll {
+  scrollbar-gutter: stable;
+}

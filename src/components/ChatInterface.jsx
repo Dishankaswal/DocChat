@@ -21,6 +21,33 @@ export function sidebarMaxWidth(viewportWidth = window.innerWidth) {
   return Math.max(SIDEBAR_MIN_WIDTH, Math.min(SIDEBAR_MAX_WIDTH, viewportWidth - 480));
 }
 
+/**
+ * Conversation status for the current route, derived during render
+ * so a route change can never paint the wrong state for a frame:
+ * an existing-chat URL is loading until that exact chat is ready
+ * (never the welcome screen, never the previous chat), and going
+ * back to /app from a route-loaded chat is loading until the
+ * effect clears it (never a stale flash of the previous chat). A
+ * freshly saved chat on /app (not yet route-loaded) stays ready.
+ */
+export function conversationStatusFor({
+  routeChatId,
+  currentChatId,
+  conversationLoad,
+  loadedRouteChatId,
+}) {
+  if (routeChatId) {
+    if (conversationLoad?.id === routeChatId && conversationLoad.status === 'error') {
+      return 'error';
+    }
+    return currentChatId === routeChatId && conversationLoad?.status !== 'loading'
+      ? 'ready'
+      : 'loading';
+  }
+  if (currentChatId && loadedRouteChatId === currentChatId) return 'loading';
+  return 'ready';
+}
+
 export function clampSidebarWidth(width, viewportWidth = window.innerWidth) {
   const value = Number(width);
   if (!Number.isFinite(value)) return SIDEBAR_DEFAULT_WIDTH;
@@ -163,13 +190,28 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
   const topbarRef = useRef(null);
   const view = route?.view || 'home';
   const routeChatId = route?.chatId || null;
+  const loadedRouteRef = useRef(undefined);
+  // Render-adjusted route history: remembers which chat the route
+  // just left so returning to /app can show a placeholder instead
+  // of the previous chat for the frame before the effect clears it.
+  const [routeHistory, setRouteHistory] = useState({ chatId: routeChatId, leftChatId: null });
+  if (routeChatId !== routeHistory.chatId) {
+    setRouteHistory({
+      chatId: routeChatId,
+      leftChatId: routeChatId ? null : routeHistory.chatId,
+    });
+  }
+  const previousRouteChatIdRef = useRef(undefined);
   // Derive the pending state during render, not after the route effect.
   // A direct existing-chat URL cannot ever be interpreted as a new chat.
-  const conversationStatus = routeChatId
-    ? (chat.conversationLoad?.id === routeChatId && chat.conversationLoad.status === 'error'
-      ? 'error' : chat.currentChatId === routeChatId && chat.conversationLoad?.status !== 'loading'
-        ? 'ready' : 'loading')
-    : 'ready';
+  const conversationStatus = view !== 'home'
+    ? 'ready'
+    : conversationStatusFor({
+        routeChatId,
+        currentChatId: chat.currentChatId,
+        conversationLoad: chat.conversationLoad,
+        loadedRouteChatId: routeHistory.leftChatId,
+      });
   const selectionPending = conversationStatus === 'loading' || chat.filesStatus === 'loading';
   const selectionUnavailable = conversationStatus === 'error' || chat.filesStatus === 'error';
   const selectionLayoutKey = `docchat-selection-layout:v1:${userId}:${routeChatId || 'new'}`;
@@ -243,8 +285,6 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
   // URL is the source of truth: loading a chat, going back to a
   // previous chat, or opening /app directly all flow through here.
   const { loadChat, currentChatId } = chat;
-  const loadedRouteRef = useRef(undefined);
-  const previousRouteChatIdRef = useRef(undefined);
   useEffect(() => {
     if (view !== 'home') return;
     const previousRouteChatId = previousRouteChatIdRef.current;
@@ -431,7 +471,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
         onResizeStart={onSidebarResizeStart}
         onResizeKeyDown={onSidebarResizeKeyDown}
         chats={chat.chats}
-        currentChatId={routeChatId || chat.currentChatId}
+        currentChatId={routeChatId || (conversationStatus === 'ready' ? chat.currentChatId : null)}
         historyStatus={chat.historyStatus}
         onRetryHistory={chat.refreshChats}
         selectionPending={selectionPending || selectionUnavailable}
@@ -446,7 +486,6 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
         onRenameChat={chat.renameChat}
         onDeleteChat={async (id) => { await chat.deleteChat(id); if (routeChatId === id) onNavigate?.('/app', { replace: true }); }}
         onCollapse={() => setSidebarOpen(false)}
-        onExpand={() => setSidebarOpen(true)}
         onOpenSettingsTab={(tab) => {
           onNavigate?.(tab === 'general' ? '/app/settings' : `/app/settings?tab=${tab}`);
           if (window.innerWidth <= 768) setSidebarOpen(false);
@@ -477,7 +516,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
           </button>
           {view === 'home' && routeChatId && conversationStatus === 'error' ? (
             <div className="chat-topbar-title">Conversation unavailable</div>
-          ) : view === 'home' && routeChatId && (!currentChat && chat.historyStatus === 'loading' || conversationStatus === 'loading') ? (
+          ) : (view === 'home' && conversationStatus === 'loading') || (view === 'home' && routeChatId && !currentChat && chat.historyStatus === 'loading') ? (
             <span className="reload-placeholder reload-title" role="status" aria-label="Loading conversation title" />
           ) : renamingHeader && currentChat ? (
             <form

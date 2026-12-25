@@ -128,7 +128,7 @@ const MAIL_ICON = (
   </svg>
 );
 
-function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon }) {
+function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon, notice }) {
   // 'signin', 'signup' and 'forgot' render inside the shared
   // split-screen authentication page; no variant keeps the legacy
   // ocean card (only reachable outside the public shell now).
@@ -147,7 +147,7 @@ function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon }
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState({ text: '', type: '' });
+  const [message, setMessage] = useState({ text: notice || '', type: notice ? 'error' : '' });
   const [resendCooldown, setResendCooldown] = useState(0);
   const [captchaToken, setCaptchaToken] = useState('');
   const [captchaKey, setCaptchaKey] = useState(0);

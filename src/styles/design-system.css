@@ -19,8 +19,8 @@
  * Semantic theme tokens (shadcn/ui naming pattern). Components must
  * read these variables, never hardcode palette values. Light is the
  * default; [data-theme='dark'] is set before first paint by
- * public/theme-init.js: light by default, dark only when the
- * user explicitly chooses it; the OS setting is never followed.
+ * public/theme-init.js: light by default on a first visit; dark
+ * or system only when the user explicitly chooses them.
  */
 :root,
 :root[data-theme='light'] {
@@ -380,8 +380,9 @@ html:has(.public-shell) {
   .page-leaving-wrap { display: none; }
 }
 
-/* Theme switching: light is the default on every surface and dark
-   is an explicit choice, so toggling crossfades the shared surface
+/* Theme switching: light is the first-visit default on every
+   surface and dark/system are explicit choices, so toggling (or an
+   OS change under System) crossfades the shared surface
    colours over 200ms instead of snapping. Palettes and the
    signature cursor are unchanged. */
 html,
