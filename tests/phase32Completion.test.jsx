@@ -144,14 +144,8 @@ describe('persistent sidebar conversation history', () => {
     expect(document.querySelector('[data-slot="sidebar"]').dataset.state).toBe('collapsed');
   });
 
-  it('documents-mode CSS no longer hides sidebar history', () => {
-    const workspace = readFileSync('src/styles/workspace.css', 'utf8');
-    expect(workspace).toContain(
-      '.proposed-layout.documents-mode .minimalist-sidebar .sidebar-content'
-    );
-    expect(workspace).toMatch(
-      /\.proposed-layout\.documents-mode \.minimalist-sidebar \.sidebar-content \{\s*display: block;/
-    );
+  it('documents route does not add legacy documents-mode class', () => {
+    expect(readFileSync('src/components/ChatInterface.jsx','utf8')).not.toContain('documents-mode');
   });
 });
 
