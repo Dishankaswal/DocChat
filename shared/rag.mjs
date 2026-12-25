@@ -440,19 +440,26 @@ export function sanitizeAnswerCitations(answer, citations) {
 }
 
 /**
- * Merge semantic results with local results for documents that have no
- * stored chunks yet, so selecting a mix of indexed and unindexed
- * documents never silently drops the unindexed ones.
+ * Merge semantic and lexical (local) results for hybrid retrieval.
+ * The two ranked lists are interleaved so a full semantic list can
+ * never crowd exact lexical matches out of the retrieved set, and
+ * duplicates (same document chunk found by both) keep the semantic
+ * copy with its similarity score.
  */
 export function mergeRetrievalResults(semantic, local, limit = MAX_RETRIEVED_CHUNKS) {
   const seen = new Set();
   const merged = [];
-  for (const chunk of [...(semantic || []), ...(local || [])]) {
-    const key = `${chunk.documentId}:${chunk.chunkIndex}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    merged.push(chunk);
-    if (merged.length >= limit) break;
+  const semanticList = semantic || [];
+  const localList = local || [];
+  for (let i = 0; i < Math.max(semanticList.length, localList.length); i += 1) {
+    for (const chunk of [semanticList[i], localList[i]]) {
+      if (!chunk) continue;
+      const key = `${chunk.documentId}:${chunk.chunkIndex}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      merged.push(chunk);
+      if (merged.length >= limit) return merged;
+    }
   }
   return merged;
 }

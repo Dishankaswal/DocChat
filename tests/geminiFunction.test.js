@@ -200,6 +200,79 @@ describe('Gemini Netlify function', () => {
     expect(JSON.stringify(call.contents)).toContain('<untrusted_document_sources>');
   });
 
+  // Regression: short multi-topic documents index as one chunk whose
+  // embedding can fall below the similarity threshold for a specific
+  // question. That empty semantic result must not suppress lexical
+  // retrieval over the indexed document (production eval, 25 Dec 2026:
+  // policy/handbook questions abstained despite being indexed).
+  function mockIndexedPolicyWithNoSemanticHits(uuid) {
+    rpc.mockImplementation(async (fn) => {
+      if (fn === 'session_is_active') return { data: true, error: null };
+      if (fn === 'reserve_ai_request') {
+        return { data: [{ allowed: true, retry_after_seconds: 0 }], error: null };
+      }
+      if (fn === 'record_ai_usage') return { data: null, error: null };
+      if (fn === 'match_document_chunks') return { data: [], error: null };
+      return { data: [], error: null };
+    });
+    from.mockImplementation((table) => {
+      const chain = {
+        select: () => chain, eq: () => chain,
+        in: () => Promise.resolve({
+          data: table === 'file_uploads'
+            ? [{
+                id: uuid,
+                file_name: 'policy.txt',
+                extracted_info:
+                  'Employees receive 20 days of annual leave and 10 days of personal leave each year. Pay is processed fortnightly on Thursdays.',
+                indexed_at: '2026-12-25T00:00:00Z',
+                ingestion_status: 'ready',
+              }]
+            : [{ file_id: uuid }],
+          error: null,
+        }),
+        then: (resolve) => resolve({ data: [], error: null }),
+      };
+      return chain;
+    });
+  }
+
+  it('falls back to lexical retrieval when indexed semantic search is below threshold', async () => {
+    const uuid = '123e4567-e89b-12d3-a456-426614174001';
+    mockIndexedPolicyWithNoSemanticHits(uuid);
+    const response = await handler(
+      request(
+        { action: 'chat', question: 'How many annual leave days are provided?', documentIds: [uuid], history: [] },
+        { Authorization: 'Bearer <redacted>' }
+      )
+    );
+    expect(response.status).toBe(200);
+    const events = (await response.text()).trim().split('\n').map((l) => JSON.parse(l));
+    expect(events[0].mode).toBe('local');
+    expect(events[0].citations[0]).toMatchObject({ citation: 1, documentId: uuid });
+    expect(events[0].citations[0].content).toContain('20 days of annual leave');
+    expect(generateContentStream).toHaveBeenCalledOnce();
+    expect(JSON.stringify(generateContentStream.mock.calls[0][0].contents))
+      .toContain('20 days of annual leave');
+  });
+
+  it('still abstains for off-topic questions when semantic search is empty', async () => {
+    const uuid = '123e4567-e89b-12d3-a456-426614174001';
+    mockIndexedPolicyWithNoSemanticHits(uuid);
+    const response = await handler(
+      request(
+        { action: 'chat', question: "What is the landlord's private phone number?", documentIds: [uuid], history: [] },
+        { Authorization: 'Bearer <redacted>' }
+      )
+    );
+    expect(response.status).toBe(200);
+    const events = (await response.text()).trim().split('\n').map((l) => JSON.parse(l));
+    expect(events[0]).toMatchObject({ citations: [], mode: 'none' });
+    const text = events.filter((e) => e.type === 'delta').map((e) => e.text).join('');
+    expect(text).toBe('I could not find that in the selected documents.');
+    expect(generateContentStream).not.toHaveBeenCalled();
+  });
+
   it('flushes citations before the first model token arrives', async () => {
     let releaseFirstChunk;
     const gate = new Promise((resolve) => { releaseFirstChunk = resolve; });
