@@ -93,7 +93,7 @@ jobs:
           VITE_SUPABASE_KEY: ci-dummy-publishable-key
         run: |
           git worktree add --detach /tmp/docchat-browser-base "$BASE_SHA"
-          ln -s "$PWD/node_modules" /tmp/docchat-browser-base/node_modules
+          cp -a "$PWD/node_modules" /tmp/docchat-browser-base/node_modules
           (cd /tmp/docchat-browser-base && npm run dev -- --host 127.0.0.1 --port 5174 --strictPort) > /tmp/docchat-browser-base.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
@@ -101,6 +101,7 @@ jobs:
             if curl -fsS http://127.0.0.1:5174/ >/dev/null; then break; fi
             sleep 1
           done
+          DOCCHAT_RELOAD_ONLY=1 DOCCHAT_BROWSER_BASE=http://127.0.0.1:5174 DOCCHAT_BROWSER_OUTPUT=workspace-browser-results/reload-before DOCCHAT_CAPTURE_ONLY=1 node scripts/workspace-browser.mjs
           DOCCHAT_BROWSER_BASE=http://127.0.0.1:5174 DOCCHAT_BROWSER_OUTPUT=workspace-browser-results/before DOCCHAT_CAPTURE_ONLY=1 node scripts/workspace-browser.mjs
       - name: Verify and record both themes
         env:
@@ -114,7 +115,10 @@ jobs:
             if curl -fsS http://127.0.0.1:5173/ >/dev/null; then break; fi
             sleep 1
           done
-          DOCCHAT_BROWSER_OUTPUT=workspace-browser-results/after node scripts/workspace-browser.mjs
+          status=0
+          DOCCHAT_BROWSER_OUTPUT=workspace-browser-results/after node scripts/workspace-browser.mjs || status=1
+          DOCCHAT_RELOAD_ONLY=1 DOCCHAT_BROWSER_OUTPUT=workspace-browser-results/reload-after node scripts/workspace-browser.mjs || status=1
+          exit "$status"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

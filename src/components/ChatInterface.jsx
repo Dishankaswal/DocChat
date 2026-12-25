@@ -28,7 +28,7 @@ export function clampSidebarWidth(width, viewportWidth = window.innerWidth) {
 }
 
 function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail, avatarUrl, onReady, route, onNavigate }) {
-  const chat = useDocChat(userId);
+  const chat = useDocChat(userId, route?.view === 'home' && !route?.chatId);
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     if (window.innerWidth <= 768) return false;
     try {
@@ -163,6 +163,28 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
   const topbarRef = useRef(null);
   const view = route?.view || 'home';
   const routeChatId = route?.chatId || null;
+  // Derive the pending state during render, not after the route effect.
+  // A direct existing-chat URL cannot ever be interpreted as a new chat.
+  const conversationStatus = routeChatId
+    ? (chat.conversationLoad?.id === routeChatId && chat.conversationLoad.status === 'error'
+      ? 'error' : chat.currentChatId === routeChatId && chat.conversationLoad?.status !== 'loading'
+        ? 'ready' : 'loading')
+    : 'ready';
+  const selectionPending = conversationStatus === 'loading' || chat.filesStatus === 'loading';
+  const selectionUnavailable = conversationStatus === 'error' || chat.filesStatus === 'error';
+  const selectionLayoutKey = `docchat-selection-layout:v1:${userId}:${routeChatId || 'new'}`;
+  let pendingChipCount = 0;
+  if (selectionPending) {
+    try { pendingChipCount = Math.min(4, Math.max(0, Number(sessionStorage.getItem(selectionLayoutKey)) || 0)); } catch { /* storage optional */ }
+  }
+  useEffect(() => {
+    if (view !== 'home' || selectionPending || selectionUnavailable) return;
+    const valid = chat.selectedFiles.filter((id) => chat.files.some((file) => file.id === id));
+    try {
+      sessionStorage.setItem(selectionLayoutKey, String(valid.length));
+      if (!routeChatId) sessionStorage.setItem(`docchat-draft-docs:v1:${userId}`, JSON.stringify(valid));
+    } catch { /* storage optional */ }
+  }, [view, selectionPending, selectionUnavailable, selectionLayoutKey, routeChatId, userId, chat.selectedFiles, chat.files]);
   const viewerDocId = route?.params?.get('document') || null;
   const viewerPage = route?.params?.get('page') || null;
   const viewerChunk = route?.params?.get('chunk') || null;
@@ -234,14 +256,14 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
       // Navigating back to /app from a chat starts fresh. A freshly
       // saved chat (route still /app, no previous chat route) must
       // not clear its messages or document selection here.
-      loadedRouteRef.current = null;
+      loadedRouteRef.current = currentChatId;
       newChat();
     }
   }, [view, routeChatId, currentChatId, loadChat, newChat]);
 
   // A freshly saved chat gets its id in the URL (replace, same page).
   useEffect(() => {
-    if (view === 'home' && currentChatId && !routeChatId) {
+    if (view === 'home' && currentChatId && !routeChatId && previousRouteChatIdRef.current === null && loadedRouteRef.current !== currentChatId) {
       loadedRouteRef.current = currentChatId;
       onNavigate?.(chatPath(currentChatId), { replace: true });
     }
@@ -262,7 +284,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
   // switches and selection changes: restore the excerpt from the
   // saved message citations (URL carries document/chunk/citation),
   // independent of the current composer selection.
-  const restoredCitation = viewerDocId
+  const restoredCitation = viewerDocId && conversationStatus === 'ready'
     ? chat.messages.flatMap((msg) => msg.citations || []).find((c) => {
         const docId = c.documentId ?? c.fileId ?? c.file_id;
         if (docId !== viewerDocId) return false;
@@ -279,7 +301,8 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
         (viewerDocId && viewerPage
           ? { documentId: viewerDocId, pageNumber: Number(viewerPage) }
           : null);
-  const viewerFile =
+  const viewerPending = Boolean(viewerDocId && selectionPending);
+  const viewerFile = !viewerPending && (
     (viewerDocId ? chat.files.find((f) => f.id === viewerDocId) : null) ||
     (viewerCitation
       ? {
@@ -289,9 +312,9 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
           storage_path: null,
           page_count: null,
         }
-      : null);
+      : null));
   const viewer = viewerFile ? { file: viewerFile, citation: viewerCitation } : null;
-  const viewerOpen = Boolean(viewer);
+  const viewerOpen = Boolean(viewer || viewerPending);
   // Report the actual clamped size to assistive technology without
   // updating React on each animated sidebar frame.
   useEffect(() => {
@@ -334,8 +357,9 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
     onNavigate?.(base);
   };
 
-  const currentChat = chat.chats.find((c) => c.id === chat.currentChatId);
-  const chatTitle = currentChat?.title || (chat.messages.length ? 'Current chat' : 'New chat');
+  const currentChat = chat.chats.find((c) => c.id === (routeChatId || chat.currentChatId)) ||
+    (routeChatId === chat.currentChatId && chat.loadedTitle ? { id: routeChatId, title: chat.loadedTitle } : null);
+  const chatTitle = currentChat?.title || (routeChatId || chat.messages.length ? 'Current chat' : 'New chat');
   const { files: chatFiles } = chat;
   const openCitation = useCallback((citation) => {
     const file = chatFiles.find(
@@ -407,7 +431,10 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
         onResizeStart={onSidebarResizeStart}
         onResizeKeyDown={onSidebarResizeKeyDown}
         chats={chat.chats}
-        currentChatId={chat.currentChatId}
+        currentChatId={routeChatId || chat.currentChatId}
+        historyStatus={chat.historyStatus}
+        onRetryHistory={chat.refreshChats}
+        selectionPending={selectionPending || selectionUnavailable}
         selectedTokens={chat.selectedTokens}
         selectedCount={chat.selectedFiles.length}
         userDisplayName={userDisplayName}
@@ -429,8 +456,8 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
 
       <div
         ref={workspaceRef}
-        className={`chat-workspace ${viewer ? 'viewer-open' : ''}${viewerDragging ? ' viewer-dragging' : ''}`}
-        style={viewer ? { '--viewer-width': `${viewerWidth}px` } : undefined}
+        className={`chat-workspace ${viewerOpen ? 'viewer-open' : ''}${viewerDragging ? ' viewer-dragging' : ''}`}
+        style={viewerOpen ? { '--viewer-width': `${viewerWidth}px` } : undefined}
       >
       <div className="chat-main-area">
         <div className="chat-topbar" ref={topbarRef}>
@@ -448,7 +475,11 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
               <svg data-icon="panel-left-open" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M9 3v18" /><path d="m14 9 3 3-3 3" /></svg>
             )}
           </button>
-          {renamingHeader && currentChat ? (
+          {view === 'home' && routeChatId && conversationStatus === 'error' ? (
+            <div className="chat-topbar-title">Conversation unavailable</div>
+          ) : view === 'home' && routeChatId && (!currentChat && chat.historyStatus === 'loading' || conversationStatus === 'loading') ? (
+            <span className="reload-placeholder reload-title" role="status" aria-label="Loading conversation title" />
+          ) : renamingHeader && currentChat ? (
             <form
               className="header-rename-form"
               onSubmit={(e) => { e.preventDefault(); submitHeaderRename(); }}
@@ -487,7 +518,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
               {chat.toast}
             </div>
           )}
-          {currentChat && view === 'home' && (
+          {currentChat && view === 'home' && conversationStatus === 'ready' && (
             <button
               type="button"
               className="header-menu-btn"
@@ -554,12 +585,16 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
           <>
         <div className="chat-messages-area">
           <MessageList
-            messages={chat.messages}
+            messages={conversationStatus === 'ready' ? chat.messages : []}
+            conversationStatus={conversationStatus}
+            existingConversation={Boolean(routeChatId)}
+            onRetryConversation={() => loadChat(routeChatId)}
             files={chat.files}
             selectedFiles={chat.selectedFiles}
             loading={chat.loading}
             copiedId={chat.copiedId}
-            onSendPrompt={chat.sendMessage}
+            onSendPrompt={selectionPending || selectionUnavailable ? undefined : chat.sendMessage}
+            promptsDisabled={selectionPending || selectionUnavailable}
             onCopy={chat.copyAnswer}
             onRegenerate={chat.regenerateLastAnswer}
             onOpenCitation={openCitation}
@@ -583,7 +618,11 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
           onUploadFile={chat.uploadFile}
           indexedIds={chat.indexedIds}
           indexingId={chat.indexingId}
-          filesLoading={chat.initialLoading}
+          selectionPending={selectionPending}
+          pendingChipCount={pendingChipCount}
+          selectionUnavailable={selectionUnavailable}
+          onRetrySelection={chat.filesStatus === 'error' && conversationStatus !== 'error' ? chat.refreshFiles : undefined}
+          filesLoading={chat.filesStatus === 'loading'}
           filesError={chat.filesError}
           onRetryLoad={chat.refreshFiles}
           onSelectFiles={chat.selectFiles}
@@ -591,7 +630,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
           </>
         )}
       </div>
-      {viewer && (
+      {viewerOpen && (
         <>
           <div
             className="viewer-divider"
@@ -605,12 +644,14 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
             onPointerDown={onDividerPointerDown}
             onKeyDown={onDividerKeyDown}
           />
-          <DocumentViewer
+          {viewerPending ? <aside className="document-viewer reload-viewer" role="status" aria-label="Loading document preview"><span className="reload-placeholder reload-title" /><span className="reload-placeholder reload-line" /><span className="reload-placeholder reload-line short" /></aside> : <DocumentViewer
+            key={`${userId}:${routeChatId || view}:${viewerDocId}`}
+            preferenceKey={`docchat-pdf-view:v1:${userId}:${routeChatId || view}:${viewerDocId}`}
             file={viewer.file}
             citation={viewer.citation}
             onClose={closeViewer}
             panelResizing={viewerDragging}
-          />
+          />}
         </>
       )}
       </div>

@@ -26,7 +26,9 @@ export function parseRoute(location = window.location) {
   if (path === '/app') return { ...base, name: 'app', view: 'home', chatId: null };
   const chatMatch = path.match(/^\/app\/chat\/([^/]+)$/);
   if (chatMatch) {
-    return { ...base, name: 'app', view: 'home', chatId: decodeURIComponent(chatMatch[1]) };
+    let chatId = chatMatch[1];
+    try { chatId = decodeURIComponent(chatId); } catch { /* invalid ID is handled by the conversation loader */ }
+    return { ...base, name: 'app', view: 'home', chatId };
   }
   if (APP_VIEWS[path]) return { ...base, name: 'app', view: APP_VIEWS[path], chatId: null };
   return { ...base, name: 'not-found' };

@@ -286,6 +286,10 @@ const MessageItem = memo(function MessageItem({
 
 function MessageList({
   messages,
+  conversationStatus = 'ready',
+  existingConversation = false,
+  onRetryConversation,
+  promptsDisabled = false,
   loading,
   copiedId,
   copiedIndex,
@@ -567,6 +571,23 @@ function MessageList({
     };
   }, [messages, loading, latestUserIndex, last, getScroller, distanceToBottom, captureVisibleAnchor]);
 
+  if (conversationStatus === 'loading') {
+    return <div className="messages-list reload-messages" role="status" aria-label="Loading conversation messages">
+      <span className="reload-placeholder reload-user" />
+      <span className="reload-placeholder reload-line" />
+      <span className="reload-placeholder reload-line" />
+      <span className="reload-placeholder reload-line short" />
+    </div>;
+  }
+  if (conversationStatus === 'error') {
+    return <div className="messages-list reload-error" role="alert">
+      <p>Could not load this conversation. It may be unavailable or you may not have access.</p>
+      <button type="button" className="sample-prompt-btn" onClick={onRetryConversation}>Retry conversation</button>
+    </div>;
+  }
+  if (messages.length === 0 && existingConversation) {
+    return <div className="messages-list reload-error"><p>No messages in this conversation yet.</p></div>;
+  }
   if (messages.length === 0) {
     return (
       <div className="chat-empty-state">
@@ -593,7 +614,7 @@ function MessageList({
               type="button"
               className="sample-prompt-btn suggestion-card"
               onClick={() => onSendPrompt(prompt)}
-              disabled={loading}
+              disabled={loading || promptsDisabled}
             >
               <span className="suggestion-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -612,7 +633,7 @@ function MessageList({
   }
 
   return (
-    <div className="messages-list message-scroller" ref={listRef}>
+    <div className="messages-list message-scroller reload-content" ref={listRef}>
       {messages.map((msg, idx) => {
         const key = messageKey(msg, idx);
         const isLatest = idx === messages.length - 1;

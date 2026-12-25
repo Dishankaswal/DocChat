@@ -67,14 +67,24 @@ export function createDeltaBatcher(publish) {
   };
 }
 
-export function useDocChat(userId) {
+export function useDocChat(userId, restoreDraft = false) {
   const [files, setFiles] = useState([]);
-  const [selectedFiles, setSelectedFiles] = useState([]);
+  const [selectedFiles, setSelectedFiles] = useState(() => {
+    if (!restoreDraft) return [];
+    try {
+      const stored = JSON.parse(sessionStorage.getItem(`docchat-draft-docs:v1:${userId}`));
+      return Array.isArray(stored) ? stored.filter((id) => typeof id === 'string') : [];
+    } catch { return []; }
+  });
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [initialLoading, setInitialLoading] = useState(true);
+  const [filesStatus, setFilesStatus] = useState('loading');
+  const [historyStatus, setHistoryStatus] = useState('loading');
+  const [conversationLoad, setConversationLoad] = useState({ id: null, status: 'ready' });
+  const initialLoading = filesStatus === 'loading' || historyStatus === 'loading';
   const [chats, setChats] = useState([]);
+  const [loadedTitle, setLoadedTitle] = useState(null);
   const [currentChatId, setCurrentChatId] = useState(null);
   const [uploadProgress, setUploadProgress] = useState('');
   const [copiedId, setCopiedId] = useState(null);
@@ -123,9 +133,11 @@ export function useDocChat(userId) {
       const data = await docChatRepository.fetchFiles(userId);
       setFiles(data);
       setFilesError('');
+      setFilesStatus('ready');
       setIndexedIds(data.filter((f) => f.indexed_at).map((f) => f.id));
       setSelectedFiles((prev) => prev.filter((id) => data.some((f) => f.id === id)));
     } catch {
+      setFilesStatus('error');
       setFilesError('Could not load your documents. Please try again.');
       showToast('Could not load your documents. Please refresh.');
     }
@@ -134,21 +146,17 @@ export function useDocChat(userId) {
   const refreshChats = useCallback(async () => {
     try {
       setChats(await docChatRepository.fetchChats(userId));
+      setHistoryStatus('ready');
     } catch {
+      setHistoryStatus('error');
       showToast('Could not load chat history. Please refresh.');
     }
   }, [userId, showToast]);
 
   useEffect(() => {
-    // Loading the signed-in user's data is an external-system sync.
-    let active = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    Promise.allSettled([refreshFiles(), refreshChats()]).finally(() => {
-      if (active) setInitialLoading(false);
-    });
-    return () => {
-      active = false;
-    };
+    void refreshFiles();
+    void refreshChats();
   }, [refreshFiles, refreshChats]);
 
   const cancelActiveStream = useCallback(() => {
@@ -164,6 +172,8 @@ export function useDocChat(userId) {
     setMessages([]);
     setSelectedFiles([]);
     setCurrentChatId(null);
+    setLoadedTitle(null);
+    setConversationLoad({ id: null, status: 'ready' });
     setFailedQuestion(null);
   }, [cancelActiveStream]);
 
@@ -172,15 +182,17 @@ export function useDocChat(userId) {
   // guard stops opening a chat from re-saving it (and bumping it to
   // the top of the sidebar); changes during a save queue one more.
   useEffect(() => {
-    if (messages.length === 0 || loading) return;
+    if (messages.length === 0 || loading || conversationLoad.status !== 'ready') return;
     if (messages.some((m) => m.status === 'pending' || m.status === 'streaming')) return;
     const signature = JSON.stringify({ currentChatId, messages, selectedFiles });
     if (signature === lastSavedSignatureRef.current) return;
     if (savingRef.current) { pendingSaveRef.current = true; return; }
     savingRef.current = true;
+    const generation = generationRef.current;
     docChatRepository
       .saveChat({ userId, chatId: currentChatId, messages, selectedFiles })
       .then((chatId) => {
+        if (generation !== generationRef.current) return;
         lastSavedSignatureRef.current = JSON.stringify({ currentChatId: chatId, messages, selectedFiles });
         if (chatId !== currentChatId) setCurrentChatId(chatId);
         refreshChats();
@@ -194,13 +206,22 @@ export function useDocChat(userId) {
         }
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [messages, loading, selectedFiles, saveTick]);
+  }, [messages, loading, selectedFiles, saveTick, conversationLoad.status]);
 
   const loadChat = useCallback(
     async (chatId) => {
       cancelActiveStream();
+      const generation = generationRef.current;
+      setConversationLoad({ id: chatId, status: 'loading' });
+      setCurrentChatId(null);
+      setLoadedTitle(null);
+      setMessages([]);
+      setSelectedFiles([]);
+      setInput('');
+      setFailedQuestion(null);
       try {
-        const loaded = await docChatRepository.loadChat(chatId);
+        const loaded = await docChatRepository.loadChat(chatId, userId);
+        if (generation !== generationRef.current) return;
         setMessages(
           loaded.messages.map((msg, index) => ({
             ...msg,
@@ -210,6 +231,8 @@ export function useDocChat(userId) {
         );
         setSelectedFiles(loaded.selectedFiles);
         setCurrentChatId(chatId);
+        setLoadedTitle(loaded.title || null);
+        setConversationLoad({ id: chatId, status: 'ready' });
         lastSavedSignatureRef.current = JSON.stringify({
           currentChatId: chatId,
           messages: loaded.messages.map((msg, index) => ({
@@ -218,10 +241,12 @@ export function useDocChat(userId) {
           selectedFiles: loaded.selectedFiles,
         });
       } catch (error) {
+        if (generation !== generationRef.current) return;
+        setConversationLoad({ id: chatId, status: 'error' });
         showToast(`Could not load chat: ${error.message}`);
       }
     },
-    [showToast, cancelActiveStream]
+    [showToast, cancelActiveStream, userId]
   );
 
   const deleteChat = useCallback(
@@ -241,6 +266,7 @@ export function useDocChat(userId) {
     async (chatId, title) => {
       const clean = title.trim().slice(0, 120);
       if (!clean) return;
+      if (chatId === currentChatId) setLoadedTitle(clean);
       setChats((prev) =>
         prev.map((chat) => (chat.id === chatId ? { ...chat, title: clean } : chat))
       );
@@ -251,7 +277,7 @@ export function useDocChat(userId) {
         refreshChats();
       }
     },
-    [refreshChats, showToast]
+    [refreshChats, showToast, currentChatId]
   );
 
   const toggleFileSelection = useCallback(
@@ -643,6 +669,10 @@ export function useDocChat(userId) {
     setInput,
     loading,
     initialLoading,
+    filesStatus,
+    historyStatus,
+    conversationLoad,
+    loadedTitle,
     chats,
     currentChatId,
     uploadProgress,
@@ -662,6 +692,7 @@ export function useDocChat(userId) {
     downloadFile,
     filesError,
     refreshFiles,
+    refreshChats,
     sendMessage,
     stopGenerating,
     regenerateLastAnswer,

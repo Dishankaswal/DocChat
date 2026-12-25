@@ -85,7 +85,7 @@ function snapshotPage(root, scrollY) {
 // restored sidebar width) so content replaces it without a flash
 // or layout shift. Theme is already resolved before first paint by
 // public/theme-init.js, and the skeleton reads the same tokens.
-function AppShellSkeleton() {
+function AppShellSkeleton({ route }) {
   let sidebarWidth = 236;
   try {
     if (window.localStorage.getItem('docchat-sidebar-open') === 'false') {
@@ -97,13 +97,20 @@ function AppShellSkeleton() {
       }
     }
   } catch { /* storage unavailable: default width */ }
+  let viewerWidth = 0;
+  if (route?.params?.has('document') && window.innerWidth > 768) {
+    const available = Math.max(320, window.innerWidth - sidebarWidth - 360);
+    try {
+      viewerWidth = Math.min(available, Math.max(320, Number(window.localStorage.getItem('docchat-viewer-width-px')) || Math.round((window.innerWidth - sidebarWidth) * .39)));
+    } catch { viewerWidth = Math.min(available, 460); }
+  }
   return (
     <div
       className="loading-screen app-shell-skeleton"
       role="status"
       aria-label="Loading DocChat"
       aria-busy="true"
-      style={{ '--skeleton-sidebar-width': `${sidebarWidth}px` }}
+      style={{ '--skeleton-sidebar-width': `${sidebarWidth}px`, '--skeleton-viewer-width': `${viewerWidth}px` }}
     >
       <div className="app-shell-skeleton-sidebar" aria-hidden="true">
         <span className="skeleton-block skeleton-brand" />
@@ -127,6 +134,7 @@ function AppShellSkeleton() {
           <span className="skeleton-block skeleton-composer-box" />
         </div>
       </div>
+      {viewerWidth > 0 && <aside className="app-shell-skeleton-viewer" aria-hidden="true"><span className="skeleton-block skeleton-title" /><span className="skeleton-block skeleton-line wide" /><span className="skeleton-block skeleton-line" /></aside>}
     </div>
   );
 }
@@ -134,6 +142,7 @@ function AppShellSkeleton() {
 function App() {
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [authError, setAuthError] = useState(false);
   const [route, setRoute] = useState(() => {
     applyLegacyRedirect();
     return parseRoute();
@@ -215,12 +224,15 @@ function App() {
 
   useEffect(() => {
     prepareInitialScroll();
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    let active = true;
+    supabase.auth.getSession().then(({ data: { session }, error }) => {
+      if (!active) return;
+      if (error && !session) { setAuthError(true); setLoading(false); return; }
       sessionRef.current = session;
       initialSessionCheckedRef.current = true;
       setSession(session);
       setLoading(false);
-    });
+    }).catch(() => { if (active) { setAuthError(true); setLoading(false); } });
 
     const {
       data: { subscription },
@@ -232,6 +244,7 @@ function App() {
         !sessionRef.current &&
         routeRef.current.name === 'auth';
       sessionRef.current = session;
+      if (session) setAuthError(false);
       setSession(session);
       if (event === 'PASSWORD_RECOVERY' && routeRef.current.name !== 'reset') {
         navigate(`/reset-password${window.location.search}${window.location.hash}`, { replace: true });
@@ -250,7 +263,7 @@ function App() {
       }
     });
 
-    return () => subscription.unsubscribe();
+    return () => { active = false; subscription.unsubscribe(); };
   }, []);
 
   const handleLogout = async () => {
@@ -262,7 +275,7 @@ function App() {
   // Route guards, applied once the session check has finished.
   // Redirects replace the current entry so Back never loops.
   useEffect(() => {
-    if (loading) return;
+    if (loading || authError) return;
     if (route.name === 'not-found') {
       navigate(session ? '/app' : '/', { replace: true });
     } else if (!session && route.name === 'app') {
@@ -271,7 +284,7 @@ function App() {
     } else if (session && (route.name === 'auth' || route.name === 'demo' || route.name === 'landing')) {
       navigate(safeNext(route.params.get('next')) || '/app', { replace: true });
     }
-  }, [loading, session, route]);
+  }, [loading, authError, session, route]);
 
   const openAuth = (mode) => navigate(AUTH_PATHS[mode]);
   const openDemo = () => navigate('/demo');
@@ -281,8 +294,15 @@ function App() {
     // Workspace refresh gets the shell skeleton; public routes keep
     // a plain themed screen so they never flash a sidebar.
     return route.name === 'app'
-      ? <AppShellSkeleton />
+      ? <AppShellSkeleton route={route} />
       : <div className="loading-screen" role="status" aria-label="Loading" />;
+  }
+
+  if (authError) {
+    return <div className="loading-screen reload-auth-error" role="alert">
+      <p>Could not verify your session. Please check your connection and retry.</p>
+      <button type="button" className="sample-prompt-btn" onClick={() => window.location.reload()}>Retry</button>
+    </div>;
   }
 
   return (
@@ -393,8 +413,9 @@ function App() {
           </p>
         </div>
       ) : (
-        <Suspense fallback={<AppShellSkeleton />}>
+        <Suspense fallback={<AppShellSkeleton route={route} />}>
           <ChatInterface
+            key={session.user.id}
             userId={session.user.id}
             userDisplayName={userDisplayName(session.user)}
             username={

@@ -3389,3 +3389,39 @@
   outline-offset: 1px;
   border-radius: 3px;
 }
+
+/* Refresh state: same layout, neutral placeholders, no continuous animation. */
+.fullscreen-chat.proposed-layout { animation: none; }
+.app-shell-skeleton .skeleton-block { animation: none; }
+.reload-placeholder {
+  background: var(--sidebar-hover);
+  display: block;
+  border-radius: 6px;
+  flex: none;
+}
+.reload-title { width: 140px; height: 16px; }
+.reload-line { width: 85%; height: 14px; }
+.reload-line.short { width: 54%; }
+.reload-user { width: 28%; height: 38px; align-self: flex-end; }
+.reload-history { display: grid; gap: 18px; padding: 18px 12px; }
+.reload-messages { gap: 18px !important; }
+.reload-tokens { width: min(96px, 100%); height: 11px; }
+.reload-count { width: 24px; height: 13px; }
+.reload-viewer { padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+.reload-error { color: var(--muted-foreground); }
+.reload-error button { align-self: flex-start; }
+.reload-history, .reload-messages, .reload-placeholder, .reload-viewer { animation: app-shell-in 160ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .reload-history, .reload-messages, .reload-placeholder, .reload-viewer { animation: none; }
+}
+.app-shell-skeleton { --sidebar: #f7f7f8; --sidebar-hover: #eeeff2; --composer: #fafafa; --border: #e5e7eb; }
+:root[data-theme='dark'] .app-shell-skeleton { --background: #111113; --sidebar: #18181b; --sidebar-hover: #25252a; --composer: #1a1a1e; --border: #303036; }
+.app-shell-skeleton-sidebar .skeleton-block { max-width: 100%; }
+.app-shell-skeleton-viewer { flex: 0 0 var(--skeleton-viewer-width); border-left: 1px solid var(--border); background: var(--sidebar); padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+.reload-count { background: var(--border); }
+.reload-chip { width: 135px; height: 24px; background: var(--sidebar-hover); }
+.reload-content { animation: app-shell-in 160ms ease-out; }
+.app-shell-skeleton .skeleton-composer-box { height: 111px; }
+.app-shell-skeleton-composer { padding-bottom: 34px; }
+@media (prefers-reduced-motion: reduce) { .reload-content { animation: none; } }
+.reload-auth-error { flex-direction: column; gap: 12px; padding: 24px; text-align: center; }
