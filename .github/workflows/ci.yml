@@ -12,22 +12,24 @@ jobs:
   lint-test-build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - name: Secret scan (full history)
-        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest detect --source /repo --log-opts="--all" --redact -v
+        run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.30.1@sha256:b109bc5f8f76a38196a3e413704fc5b9e3c32360bce4e4b603bd6f45b3721dbb detect --source /repo --log-opts="--all" --redact -v
       - name: Secret scan (pull request range)
-        uses: gitleaks/gitleaks-action@v3
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 20
           cache: npm
       - run: npm ci --ignore-scripts
       - name: Production dependency audit (high+ fails)
         run: npm run audit:prod
+      - name: Full dependency audit incl. dev (high+ fails)
+        run: npm audit --audit-level=high
       - run: npm run lint
       - run: npm run test:coverage
       - run: npm run eval:rag
@@ -41,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: pgvector/pgvector:pg16
+        image: pgvector/pgvector:pg16@sha256:e838cd233b5941791bc946b55c6bfc7daa2eaab344941e33345e734908a940d5
         env:
           POSTGRES_PASSWORD: postgres
           POSTGRES_DB: docchat_test
@@ -55,7 +57,7 @@ jobs:
     env:
       PGPASSWORD: postgres
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Apply bootstrap, setup and migrations twice (idempotency)
         run: |
           for round in 1 2; do
@@ -73,10 +75,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 20
           cache: npm
@@ -121,7 +123,7 @@ jobs:
           DOCCHAT_BROWSER_OUTPUT=workspace-browser-results/after node scripts/workspace-browser.mjs || status=1
           DOCCHAT_RELOAD_ONLY=1 DOCCHAT_BROWSER_OUTPUT=workspace-browser-results/reload-after node scripts/workspace-browser.mjs || status=1
           exit "$status"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: workspace-browser-evidence

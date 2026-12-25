@@ -1,11 +1,9 @@
 // Data-access layer: every Supabase query for documents/chats lives
 // here so components render only and hooks orchestrate state. The
 // client is injectable, which lets tests exercise query shapes and
-// fallbacks against a fake instead of a live project.
+// behaviour against a fake instead of a live project.
 import supabase from '../supabaseClient';
 import {
-  isMissingCitationsColumn,
-  messageToRow,
   messagesToSavePayload,
   rowToMessage,
 } from '../utils/citationPersistence';
@@ -13,22 +11,14 @@ import { estimateTokens } from '../../shared/rag.mjs';
 
 // The file list must never download document text: extracted_info can
 // be ~200k characters per file. token_estimate is stored at upload
-// time (Phase B migration); before that migration the list falls back
-// to estimating from file size, still without fetching the text.
+// time. Migrations are required: a missing column fails explicitly
+// instead of silently degrading to a pre-migration shape.
 export const FILE_LIST_COLUMNS =
   'id, file_name, file_type, file_size, token_estimate, indexed_at, index_truncated, chunk_count, storage_path, page_count, ingestion_status, ingestion_error, extraction_method, created_at';
-const FILE_LIST_COLUMNS_NO_EXTRACTION =
-  'id, file_name, file_type, file_size, token_estimate, indexed_at, index_truncated, chunk_count, storage_path, page_count, ingestion_status, ingestion_error, created_at';
-const FILE_LIST_COLUMNS_PHASE_B =
-  'id, file_name, file_type, file_size, token_estimate, indexed_at, index_truncated, chunk_count, created_at';
-const FILE_LIST_COLUMNS_LEGACY =
-  'id, file_name, file_type, file_size, indexed_at, index_truncated, chunk_count, created_at';
-const FILE_LIST_COLUMNS_OLDEST =
-  'id, file_name, file_type, file_size, created_at';
 
 export function fileTokenEstimate(file) {
   if (Number.isFinite(file?.token_estimate)) return file.token_estimate;
-  // Pre-migration rows: rough estimate from stored size, never text.
+  // Rows without a stored estimate: rough estimate from size, never text.
   return estimateTokens('x'.repeat(file?.file_size || 0));
 }
 
@@ -46,24 +36,14 @@ export function blankCitationsForDocument(messages, fileId) {
 
 export function createDocChatRepository(client = supabase) {
   async function fetchFiles(userId) {
-    for (const columns of [
-      FILE_LIST_COLUMNS,
-      FILE_LIST_COLUMNS_NO_EXTRACTION,
-      FILE_LIST_COLUMNS_PHASE_B,
-      FILE_LIST_COLUMNS_LEGACY,
-      FILE_LIST_COLUMNS_OLDEST,
-    ]) {
-      const { data, error } = await client
-        .from('file_uploads')
-        .select(columns)
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false })
-        .limit(100);
-      if (!error) return data || [];
-      // Only a missing-column error justifies the next fallback shape.
-      if (!/column|schema cache/i.test(error.message || '')) throw error;
-    }
-    throw new Error('Could not load documents.');
+    const { data, error } = await client
+      .from('file_uploads')
+      .select(FILE_LIST_COLUMNS)
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(100);
+    if (error) throw error;
+    return data || [];
   }
 
   async function fetchChats(userId) {
@@ -115,41 +95,7 @@ export function createDocChatRepository(client = supabase) {
       p_chat_id: id,
       p_messages: payload,
     });
-    if (rpcError) {
-      // Pre-migration fallback that cannot duplicate: only insert
-      // after verifying the delete actually removed the old rows.
-      const { data: existing, error: countError } = await client
-        .from('chat_messages')
-        .select('id')
-        .eq('chat_id', id);
-      if (countError) throw countError;
-      const { data: deleted, error: deleteError } = await client
-        .from('chat_messages')
-        .delete()
-        .eq('chat_id', id)
-        .select('id');
-      if (deleteError) throw deleteError;
-      if ((deleted?.length || 0) !== (existing?.length || 0)) {
-        throw new Error(
-          'Chat save needs the latest database migration; history was left unchanged to avoid duplicates.'
-        );
-      }
-      const rows = payload.map((msg, i) => messageToRow(id, msg, i));
-      let { error: insertError } = await client.from('chat_messages').insert(rows);
-      if (insertError && isMissingCitationsColumn(insertError)) {
-        const legacy = rows.map(({ citations, sequence, ...rest }) => {
-          void citations; void sequence;
-          return rest;
-        });
-        ({ error: insertError } = await client.from('chat_messages').insert(legacy));
-      }
-      if (insertError) throw insertError;
-      const { error: touchError } = await client
-        .from('chats')
-        .update({ updated_at: new Date().toISOString() })
-        .eq('id', id);
-      if (touchError) throw touchError;
-    }
+    if (rpcError) throw rpcError;
     return id;
     } catch (error) {
       // A newly created chat whose links/messages failed must not
@@ -172,29 +118,13 @@ export function createDocChatRepository(client = supabase) {
       if (!data) throw new Error('Conversation not found or unavailable.');
       title = data.title;
     }
-    let { data: messagesData, error: messagesError } = await client
+    const { data: messagesData, error: messagesError } = await client
       .from('chat_messages')
       .select('role, content, citations, sequence, created_at')
       .eq('chat_id', chatId)
       .order('sequence', { ascending: true })
       .order('created_at', { ascending: true })
       .limit(500);
-    if (messagesError) {
-      ({ data: messagesData, error: messagesError } = await client
-        .from('chat_messages')
-        .select('role, content, citations, created_at')
-        .eq('chat_id', chatId)
-        .order('created_at', { ascending: true })
-        .limit(500));
-    }
-    if (messagesError && isMissingCitationsColumn(messagesError)) {
-      ({ data: messagesData, error: messagesError } = await client
-        .from('chat_messages')
-        .select('role, content, created_at')
-        .eq('chat_id', chatId)
-        .order('created_at', { ascending: true })
-        .limit(500));
-    }
     if (messagesError) throw messagesError;
     const { data: filesData, error: filesError } = await client
       .from('chat_files')
@@ -235,62 +165,23 @@ export function createDocChatRepository(client = supabase) {
       extraction_method: extractionMethod,
       created_at: new Date().toISOString(),
     };
-    let { data, error } = await client
+    const { data, error } = await client
       .from('file_uploads')
       .insert(row)
       .select('id')
       .single();
-    if (error && /token_estimate|storage_path|ingestion|extraction/i.test(error.message || '')) {
-      // Phase B/C migration not run yet: retry without new columns.
-      const { token_estimate, storage_path, ingestion_status, ingestion_error, extraction_method, ...legacy } = row;
-      void token_estimate; void storage_path; void ingestion_status; void ingestion_error; void extraction_method;
-      ({ data, error } = await client
-        .from('file_uploads')
-        .insert(legacy)
-        .select('id')
-        .single());
-    }
     if (error) throw error;
     return data;
   }
 
   // Saved citations copy document excerpts into chat history, so
-  // deleting a document must also blank those copies. The RPC does
-  // it in one statement; the fallback walks the user's own chats
-  // (RLS-scoped) when the Phase B migration has not been run.
+  // deleting a document must also blank those copies via the RPC.
   async function blankSavedCitations(userId, fileId) {
-    const { error: rpcError } = await client.rpc('blank_document_citations', {
+    void userId;
+    const { error } = await client.rpc('blank_document_citations', {
       p_file_id: fileId,
     });
-    if (!rpcError) return;
-    const { data: chats, error: chatsError } = await client
-      .from('chats')
-      .select('id')
-      .eq('user_id', userId)
-      .limit(500);
-    if (chatsError) throw chatsError;
-    const chatIds = (chats || []).map((chat) => chat.id);
-    if (chatIds.length === 0) return;
-    const { data: rows, error: rowsError } = await client
-      .from('chat_messages')
-      .select('id, citations')
-      .in('chat_id', chatIds)
-      .limit(2000);
-    if (rowsError) throw rowsError;
-    for (const row of rows || []) {
-      const citations = Array.isArray(row.citations) ? row.citations : [];
-      if (!citations.some((c) => c.documentId === fileId)) continue;
-      const blanked = citations.map((c) =>
-        c.documentId === fileId
-          ? { ...c, content: '', fileName: 'Deleted document' }
-          : c
-      );
-      const { error: updateError } = await client
-        .from('chat_messages')
-        .update({ citations: blanked })
-        .eq('id', row.id);
-      if (updateError) throw updateError;
-    }
+    if (error) throw error;
   }
 
   // Originals go to the private 'documents' bucket under the owner
@@ -335,13 +226,7 @@ export function createDocChatRepository(client = supabase) {
     }
     if (pageCount) patch.page_count = pageCount;
     if (extractionMethod) patch.extraction_method = extractionMethod;
-    let { error: updateError } = await client.from('file_uploads').update(patch).eq('id', fileId);
-    if (updateError && /ingestion|page_count|token_estimate|extraction/i.test(updateError.message || '')) {
-      const legacy = extractedInfo !== undefined ? { extracted_info: extractedInfo } : {};
-      if (Object.keys(legacy).length)
-        ({ error: updateError } = await client.from('file_uploads').update(legacy).eq('id', fileId));
-      else return;
-    }
+    const { error: updateError } = await client.from('file_uploads').update(patch).eq('id', fileId);
     if (updateError) throw updateError;
   }
 

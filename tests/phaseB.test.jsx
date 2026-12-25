@@ -62,7 +62,7 @@ describe('document list query', () => {
     expect(fileTokenEstimate({ file_size: 400 })).toBe(100);
   });
 
-  it('falls back to older column shapes without fetching text', async () => {
+  it('fails explicitly when a required column is missing', async () => {
     const selects = [];
     const client = {
       from: () => {
@@ -75,16 +75,14 @@ describe('document list query', () => {
         builder.order = () => builder;
         builder.limit = () =>
           Promise.resolve(
-            selects.length < 3
-              ? { data: null, error: { message: 'column file_uploads.token_estimate does not exist' } }
-              : { data: [{ id: 'f1' }], error: null }
+{ data: null, error: { message: 'column file_uploads.token_estimate does not exist' } }
           );
         return builder;
       },
     };
     const repo = createDocChatRepository(client);
-    await expect(repo.fetchFiles('user-1')).resolves.toEqual([{ id: 'f1' }]);
-    expect(selects).toHaveLength(3);
+    await expect(repo.fetchFiles('user-1')).rejects.toThrow('token_estimate');
+    expect(selects).toHaveLength(1);
     for (const cols of selects) expect(cols).not.toContain('extracted_info');
   });
 });
@@ -106,42 +104,13 @@ describe('document deletion citation cleanup', () => {
     });
   });
 
-  it('falls back to blanking citations chat by chat pre-migration', async () => {
-    const updates = [];
+  it('fails explicitly when the blanking RPC is missing', async () => {
     const client = {
       rpc: vi.fn(async () => ({ data: null, error: { message: 'function not found' } })),
-      from: (table) => {
-        if (table === 'chats') {
-          return chain({ data: [{ id: 'c1' }], error: null }, [], table);
-        }
-        const builder = chain(
-          {
-            data: [
-              {
-                id: 'm1',
-                citations: [
-                  { citation: 1, documentId: 'file-9', content: 'secret excerpt', fileName: 'a.txt' },
-                  { citation: 2, documentId: 'other', content: 'keep me', fileName: 'b.txt' },
-                ],
-              },
-            ],
-            error: null,
-          },
-          [],
-          table
-        );
-        builder.update = (payload) => {
-          updates.push(payload);
-          return builder;
-        };
-        return builder;
-      },
+      from: () => { throw new Error('must not walk chats'); },
     };
     const repo = createDocChatRepository(client);
-    await repo.blankSavedCitations('user-1', 'file-9');
-    expect(updates).toHaveLength(1);
-    expect(updates[0].citations[0]).toMatchObject({ content: '', fileName: 'Deleted document' });
-    expect(updates[0].citations[1].content).toBe('keep me');
+    await expect(repo.blankSavedCitations('user-1', 'file-9')).rejects.toThrow('function not found');
   });
 
   it('blanks citations in local message state', () => {
