@@ -84,8 +84,8 @@ export function createSessionLimit({ send, path = '/.netlify/functions/session' 
     // Both require the account password; the server re-authenticates
     // before revoking. `handle` is the opaque id from a session
     // list entry, never a session id or token.
-    revoke: (handle, password) => action('revoke', { handle, password }),
-    revokeOthers: (password) => action('revoke-others', { password }),
+    revoke: (handle, password, captchaToken) => action('revoke', { handle, password, ...(captchaToken ? { captchaToken } : {}) }),
+    revokeOthers: (password, captchaToken) => action('revoke-others', { password, ...(captchaToken ? { captchaToken } : {}) }),
   };
 }
 

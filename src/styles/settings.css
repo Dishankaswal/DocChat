@@ -422,6 +422,17 @@
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
+/* Row actions such as Export data and Delete account stay on
+   one line; the descriptive text beside them wraps instead. */
+.proposed-layout .settings-btn-nowrap {
+  flex: none;
+  white-space: nowrap;
+}
+
+.proposed-layout .settings-row > * {
+  min-width: 0;
+}
+
 .proposed-layout .settings-btn:disabled {
   cursor: not-allowed;
   opacity: 0.55;
@@ -578,6 +589,25 @@
   color: var(--muted-foreground);
 }
 
+/* Error directly below the password field in confirmation
+   dialogs, then the Turnstile widget when a site key is set. */
+.proposed-layout .settings-dialog-error {
+  margin-top: 8px;
+}
+
+.proposed-layout .settings-turnstile-slot:not(:empty) {
+  margin-top: 16px;
+}
+
+.proposed-layout .settings-dialog-desc p {
+  margin: 0;
+}
+
+.proposed-layout .settings-dialog-desc .settings-dialog-session-meta {
+  margin-top: 6px;
+  font-size: 13px;
+}
+
 .proposed-layout .settings-dialog-footer {
   display: flex;
   justify-content: flex-end;
@@ -709,7 +739,12 @@
   min-width: 0;
   flex: 1;
 }
+.proposed-layout .settings-subsection-heading:focus {
+  outline: none;
+}
+
 .proposed-layout .settings-session-badge {
+  white-space: nowrap;
   margin-left: 8px;
   padding: 2px 7px;
   border-radius: 999px;
@@ -719,7 +754,6 @@
   font-weight: 600;
   vertical-align: 1px;
 }
-.proposed-layout .settings-sessions-password { max-width: 360px; }
 .proposed-layout .settings-sessions-all { margin-top: 20px; }
 @media (max-width: 640px) {
   .proposed-layout .settings-session-row { flex-wrap: wrap; }

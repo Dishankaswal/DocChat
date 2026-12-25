@@ -4,7 +4,7 @@
 // of DocChat (no Tailwind/shadcn stack, no extra dependency). Theme
 // state is the shared global preference in utils/theme; sign out and
 // account deletion call the existing auth operations.
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { authRepository } from '../../data/authRepository';
 import { docChatRepository } from '../../data/docchatRepository';
 import {
@@ -15,6 +15,7 @@ import {
 import { fetchFunction } from '../../utils/authHeaders';
 import { createSessionLimit } from '../../utils/sessionLimit';
 import { formatSessionWhen } from '../DeviceLimit';
+import Turnstile, { TURNSTILE_SITE_KEY } from '../Turnstile';
 
 // Server-side 2-session limit client (see utils/sessionLimit).
 const defaultSessionClient = createSessionLimit({ send: fetchFunction });
@@ -193,15 +194,240 @@ function AppearanceSection() {
   );
 }
 
-// Active sessions list for the 2-session limit. Revoking another
-// device requires the account password, matching the device-limit
-// screen and account deletion. If this device is no longer active
-// (revoked elsewhere), sign out locally instead of showing a list.
-function ActiveSessions({ sessionClient = defaultSessionClient, onSignOut }) {
-  const [state, setState] = useState({ status: 'loading', sessions: [], maxSessions: 2, message: '' });
+// Split the server-provided "Browser on OS" device label for
+// display. Labels without that shape (for example "Unknown
+// device") stay whole, with no invented browser or OS.
+export function parseDeviceLabel(deviceLabel = '') {
+  const label = String(deviceLabel || '').trim() || 'Unknown device';
+  const match = label.match(/^(.+?)\s+on\s+(.+)$/i);
+  if (!match) return { label, browser: '', os: '' };
+  return { label, browser: match[1].trim(), os: match[2].trim() };
+}
+
+// One identification line per fact, omitting anything the server
+// did not provide instead of guessing.
+function sessionMeta(session) {
+  const { browser, os } = parseDeviceLabel(session.deviceLabel);
+  const signedIn = formatSessionWhen(session.createdAt);
+  const lastActive = formatSessionWhen(session.lastSeenAt);
+  return [
+    browser && os ? `Browser: ${browser} · Operating system: ${os}` : '',
+    [
+      signedIn ? `Signed in ${signedIn}` : '',
+      session.isCurrent
+        ? 'Current session'
+        : lastActive
+          ? `Last active ${lastActive}`
+          : '',
+      session.isCurrent && lastActive ? `Last active ${lastActive}` : '',
+    ].filter(Boolean).join(' · '),
+  ].filter(Boolean);
+}
+
+// Shared confirmation-dialog behaviour for the revoke and delete
+// dialogs: initial focus, Tab trap (including the Turnstile
+// iframe), Escape to close, and focus return to the trigger (or a
+// fallback element when the trigger row no longer exists, for
+// example after a successful revoke removes it).
+function useSettingsDialog({ onClose, busy, trigger, fallbackRef }) {
+  const dialogRef = useRef(null);
+  const initialFocusRef = useRef(null);
+
+  useEffect(() => {
+    initialFocusRef.current?.focus();
+  }, []);
+
+  const close = useCallback(() => {
+    if (busy) return;
+    onClose();
+    const target = trigger?.isConnected ? trigger : fallbackRef?.current;
+    target?.focus?.();
+  }, [busy, onClose, trigger, fallbackRef]);
+
+  const onKeyDown = (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      close();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const focusable = dialogRef.current?.querySelectorAll(
+      'button:not([disabled]), input:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])'
+    );
+    if (!focusable?.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
+  const onOverlayMouseDown = (event) => {
+    if (event.target === event.currentTarget) close();
+  };
+
+  return { dialogRef, initialFocusRef, close, onKeyDown, onOverlayMouseDown };
+}
+
+// Password plus Turnstile confirmation shared by the revoke and
+// delete dialogs. Tokens are single-use, so reset() remounts the
+// widget for a fresh token after a failed attempt. When no site
+// key is configured the widget renders nothing and the token
+// stays empty, matching the auth pages.
+function useCaptchaConfirmation(captchaSiteKey) {
+  const siteKey = captchaSiteKey ?? TURNSTILE_SITE_KEY;
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaKey, setCaptchaKey] = useState(0);
+  const resetCaptcha = useCallback(() => {
+    setCaptchaToken('');
+    setCaptchaKey((key) => key + 1);
+  }, []);
+  const captchaReady = !siteKey || Boolean(captchaToken);
+  const captchaField = (
+    <div className="settings-turnstile-slot">
+      <Turnstile key={captchaKey} siteKey={siteKey} onToken={setCaptchaToken} />
+    </div>
+  );
+  return { captchaToken, captchaReady, resetCaptcha, captchaField };
+}
+
+// Confirmation for signing out one other device, or every other
+// device. Mounted fresh per open so password, error and captcha
+// always start reset. The error renders directly below the
+// password field.
+function RevokeSessionDialog({ pending, onClose, onConfirm, fallbackRef, captchaSiteKey }) {
   const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState('');
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const { captchaToken, captchaReady, resetCaptcha, captchaField } =
+    useCaptchaConfirmation(captchaSiteKey);
+  const { dialogRef, initialFocusRef, close, onKeyDown, onOverlayMouseDown } =
+    useSettingsDialog({ onClose, busy, trigger: pending.trigger, fallbackRef });
+
+  const isAll = pending.type === 'all';
+  const title = isAll ? 'Sign out all other devices?' : 'Sign out this device?';
+  const canConfirm = password.length > 0 && captchaReady && !busy;
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (!canConfirm) return;
+    setBusy(true);
+    setError('');
+    try {
+      await onConfirm(password, captchaToken);
+      // Parent closes the dialog and refreshes the list.
+    } catch (err) {
+      setError(err?.message || 'Could not sign out that device. Please try again.');
+      resetCaptcha();
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="settings-dialog-overlay" onMouseDown={onOverlayMouseDown}>
+      <div
+        ref={dialogRef}
+        className="settings-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="settings-revoke-title"
+        aria-describedby="settings-revoke-desc"
+        onKeyDown={onKeyDown}
+      >
+        <div className="settings-dialog-header">
+          <h2 id="settings-revoke-title">{title}</h2>
+          <button
+            type="button"
+            className="settings-dialog-close"
+            aria-label="Close dialog"
+            disabled={busy}
+            onClick={close}
+          >
+            <span className="settings-icon" aria-hidden="true">{ICONS.x}</span>
+          </button>
+        </div>
+        <div id="settings-revoke-desc" className="settings-dialog-desc">
+          {isAll ? (
+            <p>
+              This ends every other session ({pending.count}{' '}
+              {pending.count === 1 ? 'device' : 'devices'}) and keeps this
+              device signed in.
+            </p>
+          ) : (
+            <>
+              <p>
+                This ends the session on {parseDeviceLabel(pending.session.deviceLabel).label}.
+                That device will need to sign in again.
+              </p>
+              {sessionMeta(pending.session).map((line) => (
+                <p key={line} className="settings-dialog-session-meta">{line}</p>
+              ))}
+            </>
+          )}
+        </div>
+        <form onSubmit={submit}>
+          <label className="settings-dialog-label" htmlFor="settings-revoke-password">
+            Re-enter your password to confirm.
+          </label>
+          <input
+            ref={initialFocusRef}
+            id="settings-revoke-password"
+            className="settings-input"
+            type="password"
+            placeholder="Password"
+            autoComplete="current-password"
+            value={password}
+            disabled={busy}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? 'settings-revoke-error' : undefined}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          {error && (
+            <p id="settings-revoke-error" className="settings-error settings-dialog-error" role="alert">
+              {error}
+            </p>
+          )}
+          {captchaField}
+          <div className="settings-dialog-footer">
+            <button
+              type="button"
+              className="settings-btn settings-btn-outline"
+              disabled={busy}
+              onClick={close}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="settings-btn settings-btn-destructive-solid settings-btn-nowrap"
+              disabled={!canConfirm}
+              aria-busy={busy || undefined}
+            >
+              {busy && (
+                <span className="settings-icon" aria-hidden="true">{ICONS.loader}</span>
+              )}
+              {busy ? 'Signing out' : isAll ? 'Sign out all other devices' : 'Sign out'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// Active sessions list for the session limit. There is no
+// permanent password field: signing out another device (one or
+// all) opens a confirmation dialog asking for the password and
+// a Turnstile token. If this device is no longer active
+// (revoked elsewhere), sign out locally instead of showing a list.
+function ActiveSessions({ sessionClient = defaultSessionClient, onSignOut, captchaSiteKey }) {
+  const [state, setState] = useState({ status: 'loading', sessions: [], maxSessions: 2, message: '' });
+  const [pending, setPending] = useState(null);
+  const headingRef = useRef(null);
 
   const applyResult = async (result) => {
     if (result.status !== 'active') {
@@ -232,40 +458,45 @@ function ActiveSessions({ sessionClient = defaultSessionClient, onSignOut }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const run = async (key, fn) => {
-    if (busy) return;
-    if (!password) {
-      setError('Re-enter your password to sign out another device.');
-      return;
-    }
-    setBusy(key);
-    setError('');
+  const confirmRevoke = async (password, captchaToken) => {
     try {
-      const result = await fn(password);
-      setPassword('');
+      const result = pending.type === 'all'
+        ? await sessionClient.revokeOthers(password, captchaToken)
+        : await sessionClient.revoke(pending.session.handle, password, captchaToken);
+      setPending(null);
       if (await applyResult(result)) {
         // Refresh so last-active times and labels are current.
         await load();
       }
+      // The revoked row (and its button) is gone, so focus lands
+      // on the section heading instead of being lost.
+      if (!pending.trigger?.isConnected) headingRef.current?.focus();
+      else pending.trigger.focus();
     } catch (err) {
       if (err?.code === 'session_not_active' || err?.status === 403) {
+        setPending(null);
         await onSignOut?.();
         return;
       }
-      setError(err?.message || 'Could not sign out that device. Please try again.');
-    } finally {
-      setBusy('');
+      // Rethrow so the dialog shows the error below the password
+      // field and resets the single-use captcha token.
+      throw err;
     }
   };
 
   const sessions = state.sessions.filter((session) => session.status === 'active');
   const others = sessions.filter((session) => !session.isCurrent);
+  const openDialog = (next) => (event) => {
+    setPending({ ...next, trigger: event.currentTarget });
+  };
 
   return (
     <>
-      <h3 className="settings-subsection-heading">Active sessions</h3>
+      <h3 ref={headingRef} tabIndex={-1} className="settings-subsection-heading">Active sessions</h3>
       <p className="settings-section-desc">
-        Your account can be signed in on {state.maxSessions} devices at a time.
+        {state.status === 'ready'
+          ? `You are signed in on ${sessions.length} of ${state.maxSessions} devices. Your account can be signed in on ${state.maxSessions} devices at a time.`
+          : `Your account can be signed in on ${state.maxSessions} devices at a time.`}
       </p>
       {state.status === 'loading' && (
         <p className="settings-row-desc settings-sessions-status" role="status">Loading active sessions</p>
@@ -289,22 +520,20 @@ function ActiveSessions({ sessionClient = defaultSessionClient, onSignOut }) {
                   </span>
                   <span className="settings-session-text">
                     <span className="settings-row-label">
-                      {session.deviceLabel}
+                      {parseDeviceLabel(session.deviceLabel).label}
                       {session.isCurrent && <span className="settings-session-badge">This device</span>}
                     </span>
-                    <span className="settings-row-desc">
-                      Last active {formatSessionWhen(session.lastSeenAt)}
-                    </span>
+                    {sessionMeta(session).map((line) => (
+                      <span key={line} className="settings-row-desc">{line}</span>
+                    ))}
                   </span>
                   {!session.isCurrent && (
                     <button
                       type="button"
-                      className="settings-btn settings-btn-outline"
-                      disabled={Boolean(busy)}
-                      aria-busy={busy === session.handle || undefined}
-                      onClick={() => run(session.handle, (pw) => sessionClient.revoke(session.handle, pw))}
+                      className="settings-btn settings-btn-outline settings-btn-nowrap"
+                      onClick={openDialog({ type: 'one', session })}
                     >
-                      {busy === session.handle ? 'Signing out' : 'Sign out'}
+                      Sign out
                     </button>
                   )}
                 </li>
@@ -312,46 +541,36 @@ function ActiveSessions({ sessionClient = defaultSessionClient, onSignOut }) {
             </ul>
           </div>
           {others.length > 0 && (
-            <>
-              <div className="settings-sessions-password">
-                <label className="settings-dialog-label" htmlFor="settings-sessions-password">
-                  Confirm your password to sign out another device.
-                </label>
-                <input
-                  id="settings-sessions-password"
-                  className="settings-input"
-                  type="password"
-                  placeholder="Password"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
+            <div className="settings-row settings-sessions-all">
+              <div>
+                <p className="settings-row-label">Sign out all other devices</p>
+                <p className="settings-row-desc">Keep this device signed in and end every other session.</p>
               </div>
-              <div className="settings-row settings-sessions-all">
-                <div>
-                  <p className="settings-row-label">Sign out all other devices</p>
-                  <p className="settings-row-desc">Keep this device signed in and end every other session.</p>
-                </div>
-                <button
-                  type="button"
-                  className="settings-btn settings-btn-outline"
-                  disabled={Boolean(busy)}
-                  aria-busy={busy === 'all' || undefined}
-                  onClick={() => run('all', (pw) => sessionClient.revokeOthers(pw))}
-                >
-                  {busy === 'all' ? 'Signing out' : 'Sign out all other devices'}
-                </button>
-              </div>
-            </>
+              <button
+                type="button"
+                className="settings-btn settings-btn-outline settings-btn-nowrap"
+                onClick={openDialog({ type: 'all', count: others.length })}
+              >
+                Sign out all other devices
+              </button>
+            </div>
           )}
-          {error && <p className="settings-error" role="alert">{error}</p>}
         </>
+      )}
+      {pending && (
+        <RevokeSessionDialog
+          pending={pending}
+          onClose={() => setPending(null)}
+          onConfirm={confirmRevoke}
+          fallbackRef={headingRef}
+          captchaSiteKey={captchaSiteKey}
+        />
       )}
     </>
   );
 }
 
-function AccountSection({ userDisplayName, username, userEmail, avatarUrl, onSignOut, sessionClient }) {
+function AccountSection({ userDisplayName, username, userEmail, avatarUrl, onSignOut, sessionClient, captchaSiteKey }) {
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState('');
   const initials = (userDisplayName || 'DocChat')
@@ -401,7 +620,7 @@ function AccountSection({ userDisplayName, username, userEmail, avatarUrl, onSig
         </dl>
       </div>
 
-      <ActiveSessions sessionClient={sessionClient} onSignOut={onSignOut} />
+      <ActiveSessions sessionClient={sessionClient} onSignOut={onSignOut} captchaSiteKey={captchaSiteKey} />
 
       <h3 className="settings-subsection-heading">Session</h3>
       <div className="settings-row">
@@ -427,49 +646,22 @@ function AccountSection({ userDisplayName, username, userEmail, avatarUrl, onSig
   );
 }
 
-function DeleteAccountDialog({ open, onClose, onDeleted, deleteAccount }) {
+function DeleteAccountDialog({ open, onClose, onDeleted, deleteAccount, trigger, captchaSiteKey }) {
   const [confirmText, setConfirmText] = useState('');
   const [password, setPassword] = useState('');
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
-  const dialogRef = useRef(null);
-  const confirmRef = useRef(null);
-
-  // Parent mounts a fresh dialog per open, so confirmation input
-  // always starts reset.
-  useEffect(() => {
-    confirmRef.current?.focus();
-  }, []);
+  const { captchaToken, captchaReady, resetCaptcha, captchaField } =
+    useCaptchaConfirmation(captchaSiteKey);
+  // Parent mounts a fresh dialog per open, so confirmation input,
+  // error and captcha always start reset.
+  const { dialogRef, initialFocusRef, close, onKeyDown, onOverlayMouseDown } =
+    useSettingsDialog({ onClose, busy: deleting, trigger });
 
   if (!open) return null;
 
-  const canDelete = confirmText === 'DELETE' && password.length > 0 && !deleting;
-
-  const close = () => {
-    if (!deleting) onClose();
-  };
-
-  const onKeyDown = (event) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      close();
-      return;
-    }
-    if (event.key !== 'Tab') return;
-    const focusable = dialogRef.current?.querySelectorAll(
-      'button:not([disabled]), input:not([disabled])'
-    );
-    if (!focusable?.length) return;
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  };
+  const canDelete =
+    confirmText === 'DELETE' && password.length > 0 && captchaReady && !deleting;
 
   const submit = async (event) => {
     event.preventDefault();
@@ -477,16 +669,17 @@ function DeleteAccountDialog({ open, onClose, onDeleted, deleteAccount }) {
     setDeleting(true);
     setError('');
     try {
-      await deleteAccount(password);
+      await deleteAccount(password, captchaToken);
       onDeleted?.();
     } catch (err) {
       setError(err?.message || 'Account deletion failed. Please try again.');
+      resetCaptcha();
       setDeleting(false);
     }
   };
 
   return (
-    <div className="settings-dialog-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+    <div className="settings-dialog-overlay" onMouseDown={onOverlayMouseDown}>
       <div
         ref={dialogRef}
         className="settings-dialog"
@@ -518,7 +711,7 @@ function DeleteAccountDialog({ open, onClose, onDeleted, deleteAccount }) {
             Type DELETE to confirm.
           </label>
           <input
-            ref={confirmRef}
+            ref={initialFocusRef}
             id="settings-delete-confirm"
             className="settings-input"
             type="text"
@@ -539,9 +732,16 @@ function DeleteAccountDialog({ open, onClose, onDeleted, deleteAccount }) {
             autoComplete="current-password"
             value={password}
             disabled={deleting}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? 'settings-delete-error' : undefined}
             onChange={(e) => setPassword(e.target.value)}
           />
-          {error && <p className="settings-error" role="alert">{error}</p>}
+          {error && (
+            <p id="settings-delete-error" className="settings-error settings-dialog-error" role="alert">
+              {error}
+            </p>
+          )}
+          {captchaField}
           <div className="settings-dialog-footer">
             <button
               type="button"
@@ -553,7 +753,7 @@ function DeleteAccountDialog({ open, onClose, onDeleted, deleteAccount }) {
             </button>
             <button
               type="submit"
-              className="settings-btn settings-btn-destructive-solid"
+              className="settings-btn settings-btn-destructive-solid settings-btn-nowrap"
               disabled={!canDelete}
               aria-busy={deleting || undefined}
             >
@@ -569,14 +769,12 @@ function DeleteAccountDialog({ open, onClose, onDeleted, deleteAccount }) {
   );
 }
 
-function DataPrivacySection({ onAccountDeleted, deleteAccount }) {
+function DataPrivacySection({ onAccountDeleted, deleteAccount, captchaSiteKey }) {
   const [dialogOpen, setDialogOpen] = useState(false);
-  const triggerRef = useRef(null);
+  const [deleteTrigger, setDeleteTrigger] = useState(null);
 
-  const closeDialog = () => {
-    setDialogOpen(false);
-    triggerRef.current?.focus();
-  };
+  // Focus return is handled by the dialog itself.
+  const closeDialog = () => setDialogOpen(false);
 
   return (
     <section aria-labelledby="settings-data-heading">
@@ -592,7 +790,7 @@ function DataPrivacySection({ onAccountDeleted, deleteAccount }) {
               records are purged after 90 days.
             </p>
           </div>
-          <button type="button" className="settings-btn" onClick={async () => {
+          <button type="button" className="settings-btn settings-btn-nowrap" onClick={async () => {
             const data = await docChatRepository.exportUserData();
             const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
             const link = document.createElement('a');
@@ -616,10 +814,9 @@ function DataPrivacySection({ onAccountDeleted, deleteAccount }) {
             </p>
           </div>
           <button
-            ref={triggerRef}
             type="button"
-            className="settings-btn settings-btn-destructive-outline"
-            onClick={() => setDialogOpen(true)}
+            className="settings-btn settings-btn-destructive-outline settings-btn-nowrap"
+            onClick={(event) => { setDeleteTrigger(event.currentTarget); setDialogOpen(true); }}
           >
             <span className="settings-icon" aria-hidden="true">{ICONS.trash}</span>
             Delete account
@@ -629,9 +826,11 @@ function DataPrivacySection({ onAccountDeleted, deleteAccount }) {
       {dialogOpen && (
         <DeleteAccountDialog
           open={dialogOpen}
-        onClose={closeDialog}
-        onDeleted={onAccountDeleted}
+          onClose={closeDialog}
+          onDeleted={onAccountDeleted}
           deleteAccount={deleteAccount}
+          trigger={deleteTrigger}
+          captchaSiteKey={captchaSiteKey}
         />
       )}
     </section>
@@ -645,8 +844,9 @@ export default function SettingsPage({
   avatarUrl,
   onSignOut,
   onAccountDeleted,
-  deleteAccount = (password) => authRepository.deleteAccount(password),
+  deleteAccount = (password, captchaToken) => authRepository.deleteAccount(password, captchaToken),
   sessionClient,
+  captchaSiteKey,
   settingsTab = 'general',
   onTabChange,
 }) {
@@ -721,12 +921,14 @@ export default function SettingsPage({
             avatarUrl={avatarUrl}
             onSignOut={onSignOut}
             sessionClient={sessionClient}
+            captchaSiteKey={captchaSiteKey}
           />
         )}
         {activeTab === 'data' && (
           <DataPrivacySection
             onAccountDeleted={onAccountDeleted}
             deleteAccount={deleteAccount}
+            captchaSiteKey={captchaSiteKey}
           />
         )}
       </div>

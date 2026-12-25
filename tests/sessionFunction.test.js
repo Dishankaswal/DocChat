@@ -276,6 +276,17 @@ describe('session function revoke', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it('forwards the captcha token to re-auth and distinguishes captcha failure', async () => {
+    rpc.mockResolvedValue({ data: [{ ...activeRow, revoked_count: 1 }], error: null });
+    const ok = await handler(request({ action: 'revoke', handle: HANDLE, password: 'correct', captchaToken: 'tok-1' }));
+    expect(ok.status).toBe(200);
+    expect(signInWithPassword).toHaveBeenCalledWith(expect.objectContaining({ options: { captchaToken: 'tok-1' } }));
+    signInWithPassword.mockResolvedValue({ data: { user: null, session: null }, error: { message: 'captcha_failed' } });
+    const bad = await handler(request({ action: 'revoke', handle: HANDLE, password: 'correct' }));
+    expect(bad.status).toBe(401);
+    expect((await bad.json()).code).toBe('captcha_failed');
+  });
+
   it('revokes one device after password re-auth and kills the throwaway session', async () => {
     rpc.mockResolvedValue({
       data: [{ ...activeRow, revoked_count: 1 }],

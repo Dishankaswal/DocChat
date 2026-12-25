@@ -308,8 +308,6 @@ export default async function handler(request) {
   if (recent.length >= 5) {
     return json({ error: 'Too many attempts. Try again later.' }, 429);
   }
-  recent.push(Date.now());
-  passwordAttempts.set(user.id, recent);
 
   const reauth = createClient(url, publishable, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -318,9 +316,17 @@ export default async function handler(request) {
     await reauth.auth.signInWithPassword({
       email: user.email,
       password: body.password,
+      // Supabase Auth CAPTCHA (Turnstile) is enabled: without the
+      // token collected in the confirmation dialog this always
+      // failed and was masked as a wrong password.
+      ...(body.captchaToken ? { options: { captchaToken: body.captchaToken } } : {}),
     });
   if (signError || signed?.user?.id !== user.id) {
-    return json({ error: 'Password confirmation failed.' }, 401);
+    recent.push(Date.now()); passwordAttempts.set(user.id, recent);
+    if (/captcha/i.test(signError?.message || signError?.code || '')) {
+      return json({ error: 'Complete the verification below and try again.', code: 'captcha_failed' }, 401);
+    }
+    return json({ error: 'Password confirmation failed.', code: 'password_confirmation_failed' }, 401);
   }
   // Kill the throwaway re-authentication session immediately. It is
   // never registered, so it cannot consume a slot or read data, but
