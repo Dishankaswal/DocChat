@@ -49,7 +49,7 @@ describe('conversational intent', () => {
   it('server skips retrieval and client labels pending state for conversation', () => {
     const fn = readFileSync('netlify/functions/gemini.mjs', 'utf8');
     expect(fn).toContain('isConversationalMessage(question)');
-    expect(fn).toContain('const documentIds = conversational ? [] : body.documentIds || [];');
+    expect(fn).toContain('const rawDocumentIds = conversational ? [] : body.documentIds || [];');
     expect(fn).toContain("mode = conversational ? 'conversation'");
     const hook = readFileSync('src/hooks/useDocChat.js', 'utf8');
     expect(hook).toContain("retrieval: { mode: 'conversation', count: 0 }");
