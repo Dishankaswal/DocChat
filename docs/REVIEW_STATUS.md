@@ -44,7 +44,7 @@ non-sensitive documents.
 | 3 | Server prompts, durable quotas | Done | Server-built prompts, forged assistant history dropped, quota fails closed with 503, no in-memory fallback (#151). |
 | 4 | Retrieval correctness | Mostly done | Mixed indexed/unindexed, threshold and truncation handling; pgvector schema exercised in CI. Live semantic ranking quality still unmeasured. |
 | 5 | Document ingestion | Mostly done | Private originals, status, aligned limits, storage errors surfaced, orphan cleanup, failed/processing documents unselectable, verbatim text/PDF text layer, AI-extracted labelling (#152, #153). |
-| 6 | Grounding and evals | Partial | Local lexical + semantic-simulation evals and demo live results above; authenticated semantic live eval blocked on token/document IDs. |
+| 6 | Grounding and evals | Partial | Local lexical + semantic-simulation evals and demo live results above; authenticated production eval prepared (3-doc corpus, 24 cases, docs/EVAL_PRODUCTION.md) but blocked on DOCCHAT_TOKEN/DOCCHAT_DOCUMENT_IDS env credentials. |
 | 7 | Prompt injection, markdown, CSP | Done | Markdown/link neutralisation; viewer uses in-panel PDF.js instead of framing Supabase, live-verified; CSP tests in suite. |
 | 8 | Error handling, observability | Mostly done | Retry, request IDs, stop/retry UI; deletion and upload paths now check errors (#151, #152). |
 | 9 | CI hardening | Done | Audit gate, coverage, eval, full-history secret scan, real-Postgres job, branch protection with required checks (#155). |
@@ -83,9 +83,7 @@ non-sensitive documents.
     JSON export (#155).
 15. Dev vulnerabilities: Dependabot open alerts 0 on 25 Dec 2026;
     full npm audit (including dev, high+) is now a CI gate (#170),
-    which caught and fixed parse5 via an 8.1.1 override. A medium
-    semver ReDoS advisory in a dev transitive (6.3.1) remains below
-    the high gate. Actions/images are pinned to SHAs/digests (#170).
+    which caught and fixed parse5 via an 8.1.1 override. Semver dev transitive updated to 6.3.2 via override for GHSA-rfgr-cjwv-66j6; CI audit verifies. Actions/images are pinned to SHAs/digests (#170).
     One secret-scanning alert remains open: the revoked historical
     key in git history (see issue 1).
 
@@ -94,9 +92,8 @@ non-sensitive documents.
 Strong prototype / MVP for non-sensitive documents. Not
 production-ready for confidential documents while on the Gemini free
 tier. Open/blocked items: authenticated semantic live eval (needs
-token/document IDs), applying the usage-cleanup migration and
-enabling pg_cron in the Supabase dashboard, paid-plan auth features,
+token/document IDs), paid-plan auth features,
 production dashboard re-verification (CAPTCHA/password/session
 settings were verified 24-25 Dec; no destructive production tests
 were run), and the revoked key's presence in history. Monitoring:
-structured function logs only; no external alerting is configured.
+structured logs only; minimal free UptimeRobot + Sentry plan in docs/MONITORING.md, blocked on operator account approval.

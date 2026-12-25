@@ -1,0 +1,6 @@
+The Pro plan costs AUD 29 per user per month billed annually, or AUD 35 billed monthly.
+Data is backed up every six hours and retained for 35 days. Backups use AES-256 encryption at rest.
+Support hours are 9am to 6pm AEST Monday to Friday. Critical incidents are acknowledged within one hour.
+Customers may export data as CSV or JSON from settings.
+The service targets 99.9 percent monthly uptime, excluding maintenance announced seven days ahead.
+Vendor onboarding takes five business days after the signed agreement is received.
