@@ -68,6 +68,8 @@ jobs:
           done
       - name: Two-user and anonymous isolation checks
         run: psql -h localhost -U postgres -d docchat_test -v ON_ERROR_STOP=1 -f supabase/tests/rls_isolation.sql
+      - name: RLS mutation checks (weakened policies must fail the suite)
+        run: bash supabase/tests/mutation_checks.sh
       - name: Session limit checks
         run: psql -h localhost -U postgres -d docchat_test -v ON_ERROR_STOP=1 -f supabase/tests/session_limit.sql
 
