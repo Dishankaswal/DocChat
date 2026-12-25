@@ -178,7 +178,9 @@ async function sidebarSequence(page, theme, withPdf) {
     await page.locator('.sidebar-topbar-toggle').evaluate((el) => el.click());
     await pause(page, 55);
   }
-  await pause(page);
+  if (!captureOnly) {
+    await page.waitForFunction((target) => Math.abs(document.querySelector('.minimalist-sidebar').getBoundingClientRect().width - target) <= 2, start, { timeout: 2000 });
+  } else await pause(page);
   check(near((await aside.boundingBox()).width, start), `${theme}: rapid toggles restore expanded width`);
   if (withPdf) check(near((await viewer.boundingBox()).width, width), `${theme}: PDF width survives rapid toggles`);
   const handle = page.getByRole('separator', { name: 'Resize sidebar' });
@@ -251,7 +253,9 @@ async function reloadSequence(context, page, theme, options) {
   await page.getByRole('heading', { name: 'Ready when you are.' }).waitFor();
   await page.reload();
   await page.getByRole('heading', { name: 'Ready when you are.' }).waitFor();
-  check(await page.getByRole('button', { name: /Documents, 0 of 3/ }).isVisible(), `${theme}: new-chat reload shows genuine empty selection`);
+  const newCount = page.getByRole('button', { name: /Documents, 0 of 3/ });
+  await newCount.waitFor();
+  check(await newCount.isVisible(), `${theme}: new-chat reload shows genuine empty selection`);
   await page.goto(base + '/app/chat/invalid-chat');
   await page.getByRole('alert').filter({ hasText: 'Could not load this conversation' }).waitFor();
   check(!await page.locator('.chat-empty-state').count(), `${theme}: invalid URL has error not welcome`);
@@ -279,6 +283,7 @@ async function reloadSequence(context, page, theme, options) {
   await page.getByRole('button', { name: /Documents, 0 of 3/ }).click();
   await page.getByRole('checkbox', { name: /Select document Acceptance sample/ }).check();
   await page.getByRole('checkbox', { name: /Select document Research notes/ }).check();
+  await page.getByRole('button', { name: /Documents, 2 of 3/ }).waitFor();
   await page.reload();
   await page.getByRole('button', { name: /Documents, 2 of 3/ }).waitFor();
   check(await page.getByRole('heading', { name: 'Ready when you are.' }).isVisible(), `${theme}: unsent new-chat document selections survive reload`);
