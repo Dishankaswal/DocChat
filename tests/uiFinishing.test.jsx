@@ -63,9 +63,9 @@ describe('pdf viewer finishing', () => {
     expect(css).toContain('.pdf-highlight { position: absolute; background: #FFF1AB;');
     expect(css).toContain('background: var(--excerpt-surface)');
     expect(css).not.toContain('background: #FFF1AB; color: #202938');
-    expect(css).toContain('ui-page-in 200ms');
-    expect(css).toContain('ui-chip-in 120ms');
-    expect(css).toContain('ui-menu-in 150ms');
+    expect(css).toContain('ui-page-in var(--motion-base)');
+    expect(css).toContain('ui-chip-in var(--motion-fast)');
+    expect(css).toContain('ui-menu-in var(--motion-fast)');
     expect(css).toContain("fill='%232563EB'");
     expect(css).toContain('prefers-reduced-motion: reduce');
   });

@@ -158,12 +158,12 @@ describe('sign-in page', () => {
     // Smooth 220ms expansion and chevron rotation, reduced-motion safe.
     const animated = ruleBody('.si-page .privacy-notice-animated');
     expect(animated).toContain('grid-template-rows: 0fr');
-    expect(animated).toContain('transition: grid-template-rows 220ms ease');
+    expect(animated).toContain('transition: grid-template-rows var(--motion-slow) var(--ease-standard)');
     expect(ruleBody('.si-page .privacy-notice-animated.is-open')).toContain(
       'grid-template-rows: 1fr',
     );
     expect(ruleBody('.si-page .privacy-notice-chevron')).toContain(
-      'transition: transform 220ms ease',
+      'transition: transform var(--motion-slow) var(--ease-standard)',
     );
     expect(css).toContain('@media (prefers-reduced-motion: reduce)');
   });

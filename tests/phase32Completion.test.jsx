@@ -283,7 +283,7 @@ describe('resizable source viewer and palette', () => {
     expect(workspace).toContain('var(--viewer-width, 460px)');
     expect(workspace).toContain('.viewer-divider');
     expect(workspace).toContain('prefers-reduced-motion');
-    expect(workspace).toContain('200ms');
+    expect(workspace).toContain('var(--motion-base)');
     const tokens = readFileSync('src/styles/design-system.css', 'utf8');
     expect(tokens).toContain('--viewer-background: #FAFAFA');
     expect(tokens).toContain('--viewer-background: #151515');

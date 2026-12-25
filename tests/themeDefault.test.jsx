@@ -206,7 +206,7 @@ describe('appearance preference', () => {
 
   it('200ms theme transitions keep palettes and cursor intact', () => {
     const tokens = readFileSync('src/styles/design-system.css', 'utf8');
-    expect(tokens).toContain('background-color 200ms ease');
+    expect(tokens).toContain('background-color var(--motion-base) var(--ease-standard)');
     expect(tokens).toContain('.public-shell');
     expect(tokens).toContain('.lp-nav');
     expect(tokens).toContain('.si-page');
@@ -215,8 +215,8 @@ describe('appearance preference', () => {
     expect(tokens).toContain('--landing-background: #FFFFFF');
     expect(tokens).toContain('--landing-background: #0F0F0F');
     const settings = readFileSync('src/styles/settings.css', 'utf8');
-    expect(settings).toContain('background-color 200ms ease');
-    expect(settings).not.toContain('180ms ease, color 180ms');
+    expect(settings).toContain('background-color var(--motion-base) var(--ease-standard)');
+    expect(settings).not.toContain('180ms');
     const workspace = readFileSync('src/styles/workspace.css', 'utf8');
     expect(workspace).toContain("fill='%232563EB'");
   });

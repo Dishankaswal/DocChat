@@ -129,7 +129,7 @@ describe('forgot password page', () => {
   it('css keeps 44px/8px controls, tinted icon and 250ms state transition', () => {
     expect(css).toMatch(/\.si-page \.auth-input \{[^}]*height: 44px;[^}]*border-radius: 8px;[^}]*font-size: 14px;[^}]*font-weight: 400;/s);
     expect(css).toMatch(/\.si-page \.auth-state-icon \{[^}]*background: var\(--si-tint\);[^}]*color: var\(--si-accent-text\);/s);
-    expect(css).toMatch(/\.si-page \.auth-state-enter \{ animation: si-state-enter 250ms ease both; \}/);
+    expect(css).toMatch(/\.si-page \.auth-state-enter \{ animation: si-state-enter var\(--motion-panel\) var\(--ease-standard\) both; \}/);
     expect(css).toMatch(/scrollbar-gutter: stable/);
   });
 });

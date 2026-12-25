@@ -89,9 +89,9 @@
   font-size: 14px;
   font-weight: 400;
   transition:
-    width 180ms ease,
-    flex-basis 180ms ease,
-    transform 180ms ease;
+    width var(--motion-base) var(--ease-standard),
+    flex-basis var(--motion-base) var(--ease-standard),
+    transform var(--motion-base) var(--ease-standard);
   z-index: 60;
 }
 .fullscreen-chat.anything-layout .minimalist-sidebar.collapsed {
@@ -151,7 +151,7 @@
   background: transparent;
   color: var(--icon);
   cursor: pointer;
-  transition: background-color 160ms ease, color 160ms ease;
+  transition: background-color var(--motion-base) var(--ease-standard), color var(--motion-base) var(--ease-standard);
 }
 .minimalist-sidebar .sidebar-collapse-btn svg { width: 17px; height: 17px; }
 .minimalist-sidebar .sidebar-collapse-btn:hover {
@@ -183,7 +183,7 @@
   font-weight: 400;
   text-align: left;
   cursor: pointer;
-  transition: background-color 160ms ease, color 160ms ease;
+  transition: background-color var(--motion-base) var(--ease-standard), color var(--motion-base) var(--ease-standard);
 }
 .minimalist-sidebar .sidebar-new-chat-btn {
   border: 1px solid var(--border);
@@ -255,7 +255,7 @@
   border-radius: 7px;
   background: transparent;
   color: var(--text-secondary);
-  transition: background-color 160ms ease, color 160ms ease;
+  transition: background-color var(--motion-base) var(--ease-standard), color var(--motion-base) var(--ease-standard);
 }
 .minimalist-sidebar .sidebar-chat-item:hover { background: var(--sidebar-hover); }
 .minimalist-sidebar .sidebar-chat-item.active {
@@ -293,7 +293,7 @@
   color: var(--icon);
   cursor: pointer;
   opacity: 0;
-  transition: opacity 160ms ease, background-color 160ms ease, color 160ms ease;
+  transition: opacity var(--motion-base) var(--ease-standard), background-color var(--motion-base) var(--ease-standard), color var(--motion-base) var(--ease-standard);
 }
 .minimalist-sidebar .sidebar-chat-menu-btn svg { width: 16px; height: 16px; }
 .minimalist-sidebar .sidebar-chat-item:hover .sidebar-chat-menu-btn,
@@ -354,7 +354,7 @@
   font-size: 14px;
   text-align: left;
   cursor: pointer;
-  transition: background-color 160ms ease;
+  transition: background-color var(--motion-base) var(--ease-standard);
 }
 .minimalist-sidebar .sidebar-dropdown button:hover { background: var(--sidebar-hover); }
 .minimalist-sidebar .sidebar-dropdown button.destructive { color: var(--destructive); }
@@ -406,7 +406,7 @@
   font: inherit;
   text-align: left;
   cursor: pointer;
-  transition: background-color 160ms ease;
+  transition: background-color var(--motion-base) var(--ease-standard);
 }
 .minimalist-sidebar .sidebar-account:hover { background: var(--sidebar-hover); }
 .minimalist-sidebar .sidebar-avatar {
@@ -496,7 +496,7 @@
   pointer-events: none;
   opacity: 0;
   transform: translate(-3px, -50%);
-  transition: opacity 160ms ease, transform 160ms ease;
+  transition: opacity var(--motion-base) var(--ease-standard), transform var(--motion-base) var(--ease-standard);
 }
 .minimalist-sidebar [data-tooltip]:hover::after,
 .minimalist-sidebar [data-tooltip]:focus-visible::after {
@@ -847,7 +847,7 @@
   color: var(--foreground);
   box-shadow: 0 14px 36px color-mix(in srgb, var(--foreground) 16%, transparent);
   font-family: inherit;
-  animation: account-popover-in 150ms ease-out;
+  animation: account-popover-in var(--motion-fast) var(--ease-out);
 }
 @keyframes account-popover-in {
   from { opacity: 0; transform: translateY(4px); }
@@ -928,7 +928,7 @@
   opacity: 0;
   pointer-events: none;
   transform: translateY(-2px);
-  transition: opacity 140ms ease, transform 140ms ease;
+  transition: opacity var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
 }
 .account-info-wrap:hover .account-info-tooltip,
 .account-info-wrap:focus-within .account-info-tooltip {
@@ -954,7 +954,7 @@
   height: 100%;
   border-radius: inherit;
   background: var(--primary);
-  transition: width 180ms ease;
+  transition: width var(--motion-base) var(--ease-standard);
 }
 .account-context-progress.warning span { background: var(--warning-text); }
 .account-context-note {
@@ -981,7 +981,7 @@
   font-size: 14px;
   text-align: left;
   cursor: pointer;
-  transition: background-color 140ms ease;
+  transition: background-color var(--motion-fast) var(--ease-standard);
 }
 .account-popover-actions button:hover:not(:disabled) { background: var(--account-menu-hover); }
 .account-popover-actions button:disabled { opacity: 0.6; cursor: wait; }
@@ -1019,9 +1019,9 @@
 .fullscreen-chat.proposed-layout .minimalist-sidebar {
   padding: 14px 11px;
   transition:
-    width 220ms cubic-bezier(0.2, 0.7, 0.2, 1),
-    flex-basis 220ms cubic-bezier(0.2, 0.7, 0.2, 1),
-    transform 220ms cubic-bezier(0.2, 0.7, 0.2, 1);
+    width var(--motion-slow) var(--ease-standard),
+    flex-basis var(--motion-slow) var(--ease-standard),
+    transform var(--motion-slow) var(--ease-standard);
 }
 .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed {
   padding-inline: 10px;
@@ -1523,7 +1523,7 @@
   width: 2px;
   transform: translateX(-50%);
   background: transparent;
-  transition: background-color 160ms ease;
+  transition: background-color var(--motion-base) var(--ease-standard);
 }
 .fullscreen-chat.proposed-layout .sidebar-resize-handle:hover::after,
 .fullscreen-chat.proposed-layout .sidebar-resize-handle:focus-visible::after,
@@ -1664,7 +1664,7 @@
     min-width: 0;
     margin-left: 0;
     padding-inline: 10px;
-    transition: width 280ms cubic-bezier(.2,.7,.2,1), background-color 200ms ease, color 200ms ease, border-color 200ms ease;
+    transition: width var(--motion-panel) var(--ease-standard), background-color var(--motion-base) var(--ease-standard), color var(--motion-base) var(--ease-standard), border-color var(--motion-base) var(--ease-standard);
   }
   .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed {
     width: 58px;
@@ -1705,16 +1705,16 @@
     gap: 10px;
   }
   .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav-icon {
-    transition: width 280ms ease, height 280ms ease, flex-basis 280ms ease;
+    transition: width var(--motion-panel) var(--ease-standard), height var(--motion-panel) var(--ease-standard), flex-basis var(--motion-panel) var(--ease-standard);
   }
   .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav-icon svg {
-    transition: width 280ms ease, height 280ms ease;
+    transition: width var(--motion-panel) var(--ease-standard), height var(--motion-panel) var(--ease-standard);
   }
   .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-label,
   .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-content {
     opacity: 1;
     visibility: visible;
-    transition: opacity 160ms ease 70ms, visibility 0s;
+    transition: opacity var(--motion-base) var(--ease-standard) var(--motion-fast), visibility 0s;
   }
   .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav-item .sidebar-label,
   .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-new-chat-btn .sidebar-label {
@@ -1728,7 +1728,7 @@
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
-    transition: opacity 120ms ease, visibility 0s 120ms;
+    transition: opacity var(--motion-fast) var(--ease-standard), visibility 0s var(--motion-fast);
   }
   .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-content,
   .fullscreen-chat.proposed-layout.documents-mode .minimalist-sidebar.collapsed .sidebar-content {
@@ -1743,7 +1743,7 @@
     gap: 8px;
     justify-content: flex-start;
     align-items: center;
-    transition: background-color 160ms ease;
+    transition: background-color var(--motion-base) var(--ease-standard);
   }
   .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account-text,
   .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-account-text {
@@ -1756,13 +1756,13 @@
     display: grid;
     width: 13px;
     overflow: hidden;
-    transition: opacity 160ms ease, width 280ms cubic-bezier(.2,.7,.2,1), visibility 0s;
+    transition: opacity var(--motion-base) var(--ease-standard), width var(--motion-panel) var(--ease-standard), visibility 0s;
   }
   .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-account-chevron {
     width: 0;
     opacity: 0;
     visibility: hidden;
-    transition: opacity 120ms ease, width 280ms cubic-bezier(.2,.7,.2,1), visibility 0s 120ms;
+    transition: opacity var(--motion-fast) var(--ease-standard), width var(--motion-panel) var(--ease-standard), visibility 0s var(--motion-fast);
   }
   .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account .user-name-sidebar {
     font-size: calc(12px * var(--sidebar-type-scale, 1));
@@ -1771,7 +1771,7 @@
     font-size: calc(10px * var(--sidebar-type-scale, 1));
   }
   .fullscreen-chat.proposed-layout .minimalist-sidebar [data-tooltip]::after {
-    transition: opacity 100ms ease, transform 100ms ease;
+    transition: opacity var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
   }
   .fullscreen-chat.proposed-layout.sidebar-resizing .minimalist-sidebar .sidebar-nav-icon,
   .fullscreen-chat.proposed-layout.sidebar-resizing .minimalist-sidebar .sidebar-nav-icon svg {
@@ -1792,7 +1792,7 @@
 }
 @media (min-width: 769px) {
   .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account {
-    transition: background-color 160ms ease, gap 280ms cubic-bezier(.2,.7,.2,1);
+    transition: background-color var(--motion-base) var(--ease-standard), gap var(--motion-panel) var(--ease-standard);
   }
   .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-account {
     gap: 0;
@@ -1818,7 +1818,7 @@
   align-items: start;
   padding: max(16px, calc((100dvh - min(560px, calc(100dvh - 32px))) / 2)) 16px 16px;
   background: rgba(0, 0, 0, 0.45);
-  animation: chat-search-fade 180ms ease-out;
+  animation: chat-search-fade var(--motion-base) var(--ease-out);
 }
 .chat-search-dialog {
   display: flex;
@@ -1833,7 +1833,7 @@
   box-shadow:
     0 24px 64px rgba(0, 0, 0, 0.28),
     0 4px 16px rgba(0, 0, 0, 0.14);
-  animation: chat-search-in 180ms ease-out;
+  animation: chat-search-in var(--motion-base) var(--ease-out);
 }
 @keyframes chat-search-fade {
   from { opacity: 0; }
@@ -1843,8 +1843,8 @@
   from { opacity: 0; transform: translateY(4px) scale(0.99); }
   to { opacity: 1; transform: none; }
 }
-.chat-search-overlay.closing { opacity: 0; transition: opacity 180ms ease-in; pointer-events: none; }
-.chat-search-dialog.closing { opacity: 0; transform: translateY(4px) scale(0.99); transition: opacity 180ms ease-in, transform 180ms ease-in; }
+.chat-search-overlay.closing { opacity: 0; transition: opacity var(--motion-base) var(--ease-in); pointer-events: none; }
+.chat-search-dialog.closing { opacity: 0; transform: translateY(4px) scale(0.99); transition: opacity var(--motion-base) var(--ease-in), transform var(--motion-base) var(--ease-in); }
 .chat-search-header {
   display: flex;
   align-items: center;
@@ -1886,7 +1886,7 @@
   background: transparent;
   color: var(--icon);
   cursor: pointer;
-  transition: background-color 150ms ease, color 150ms ease;
+  transition: background-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
 }
 .chat-search-close svg { width: 16px; height: 16px; }
 .chat-search-close:hover {
@@ -1900,7 +1900,7 @@
 .chat-search-body {
   min-height: 0;
   overflow: hidden;
-  transition: height 200ms ease;
+  transition: height var(--motion-base) var(--ease-standard);
 }
 .chat-search-body-inner {
   max-height: calc(min(560px, calc(100dvh - 32px)) - 57px);
@@ -1930,7 +1930,7 @@
   color: var(--text-secondary);
   font-size: 14px;
   cursor: pointer;
-  transition: background-color 150ms ease, color 150ms ease;
+  transition: background-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
 }
 .chat-search-item.active {
   background: var(--sidebar-hover);
@@ -1970,7 +1970,7 @@
    keyboard focus, 150ms. Covers the sidebar chat menu; the header
    menu, documents menu and Settings rules mirror this. */
 .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-dropdown button.destructive {
-  transition: background-color 150ms ease, color 150ms ease;
+  transition: background-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard);
 }
 .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-dropdown button.destructive:hover,
 .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-dropdown button.destructive:focus-visible {

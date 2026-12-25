@@ -56,7 +56,7 @@
 .gd-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .gd-card { display: flex; align-items: center; gap: 12px; text-align: left; padding: 14px 16px; min-height: 72px;
   border: 1px solid var(--gd-border); border-radius: 12px; background: var(--gd-surface); color: var(--gd-text);
-  transition: border-color 150ms ease, background-color 150ms ease; }
+  transition: border-color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard); }
 .gd-card:hover:not(:disabled), .gd-card:focus-visible { border-color: var(--gd-accent); background: var(--gd-tint); }
 .gd-card:disabled { opacity: 0.6; }
 .gd-card-icon { width: 36px; height: 36px; flex-shrink: 0; border-radius: 9px; background: var(--gd-tint); color: var(--gd-accent-text); display: grid; place-items: center; }

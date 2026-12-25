@@ -50,7 +50,7 @@ body {
   width: 100%;
   height: 100%;
   background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, transparent 70%);
-  animation: float 20s infinite ease-in-out;
+  animation: float 20s infinite var(--ease-standard);
   pointer-events: none;
 }
 
@@ -75,7 +75,7 @@ body {
   margin: auto;
   position: relative;
   z-index: 1;
-  animation: slideUp 0.5s ease-out;
+  animation: slideUp 0.5s var(--ease-out);
 }
 
 @keyframes slideUp {
@@ -156,7 +156,7 @@ body {
   border: 1px solid #4a4a4a;
   border-radius: 10px;
   font-size: 1rem;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: border-color var(--motion-base) var(--ease-standard), box-shadow var(--motion-base) var(--ease-standard);
   background: #1e1e1e;
   color: #f2f2f2;
   caret-color: #f2f2f2;
@@ -261,7 +261,7 @@ body {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  animation: slideDown 0.3s ease-out;
+  animation: slideDown var(--motion-panel) var(--ease-out);
 }
 
 @keyframes slideDown {
@@ -303,7 +303,7 @@ body {
   font-size: 1rem;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: background-color var(--motion-base) var(--ease-standard), color var(--motion-base) var(--ease-standard), border-color var(--motion-base) var(--ease-standard), transform var(--motion-base) var(--ease-standard);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -364,7 +364,7 @@ body {
   font-weight: 600;
   cursor: pointer;
   text-decoration: none;
-  transition: all 0.2s ease;
+  transition: background-color var(--motion-base) var(--ease-standard), color var(--motion-base) var(--ease-standard), border-color var(--motion-base) var(--ease-standard);
 }
 
 .auth-toggle-button:hover {
@@ -390,7 +390,7 @@ body {
   border-radius: 5px;
   font-size: 1rem;
   cursor: pointer;
-  transition: background 0.3s;
+  transition: background var(--motion-panel);
 }
 
 .button:hover {
@@ -456,7 +456,7 @@ body {
   font-size: 1rem;
   color: #666;
   border-bottom: 3px solid transparent;
-  transition: all 0.3s;
+  transition: color var(--motion-base) var(--ease-standard), border-color var(--motion-base) var(--ease-standard);
 }
 
 .tab:hover {
@@ -558,7 +558,7 @@ body {
   padding: 1rem;
   border-radius: 8px;
   border: 1px solid #e0e0e0;
-  transition: transform 0.2s, box-shadow 0.2s;
+  transition: transform var(--motion-base), box-shadow var(--motion-base);
 }
 
 .file-card:hover {
@@ -696,7 +696,7 @@ body {
   background: #171717;
   display: flex;
   flex-direction: column;
-  transition: transform 0.3s ease;
+  transition: transform var(--motion-panel) var(--ease-standard);
   border-right: 1px solid #2f2f2f;
 }
 
@@ -722,7 +722,7 @@ body {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  transition: background 0.2s;
+  transition: background var(--motion-base);
 }
 
 .new-chat-btn:hover {
@@ -773,7 +773,7 @@ body {
   padding: 0.65rem 0.5rem;
   border-radius: 6px;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background var(--motion-base);
   gap: 0.5rem;
 }
 
@@ -816,7 +816,7 @@ body {
   align-items: center;
   justify-content: center;
   border-radius: 4px;
-  transition: all 0.2s;
+  transition: background-color var(--motion-base) var(--ease-standard), color var(--motion-base) var(--ease-standard);
   flex-shrink: 0;
 }
 
@@ -841,7 +841,7 @@ body {
   font-size: 0.85rem;
   cursor: pointer;
   text-align: center;
-  transition: background 0.2s;
+  transition: background var(--motion-base);
 }
 
 .upload-btn-sidebar:hover {
@@ -877,7 +877,7 @@ body {
   gap: 0.5rem;
   padding: 0.65rem 0.5rem;
   border-radius: 6px;
-  transition: background 0.2s;
+  transition: background var(--motion-base);
 }
 
 .sidebar-file-item:hover {
@@ -953,7 +953,7 @@ body {
   align-items: center;
   justify-content: center;
   border-radius: 4px;
-  transition: all 0.2s;
+  transition: background-color var(--motion-base) var(--ease-standard), color var(--motion-base) var(--ease-standard);
   flex-shrink: 0;
 }
 
@@ -982,7 +982,7 @@ body {
 
 .token-usage-bar {
   height: 100%;
-  transition: width 0.3s ease, background-color 0.3s ease;
+  transition: width var(--motion-panel) var(--ease-standard), background-color var(--motion-panel) var(--ease-standard);
   border-radius: 4px;
 }
 
@@ -1055,7 +1055,7 @@ body {
   border-radius: 6px;
   font-size: 0.75rem;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background var(--motion-base);
 }
 
 .logout-btn-sidebar:hover {
@@ -1087,7 +1087,7 @@ body {
   cursor: pointer;
   padding: 0.5rem;
   border-radius: 6px;
-  transition: background 0.2s;
+  transition: background var(--motion-base);
 }
 
 .sidebar-toggle:hover {
@@ -1246,7 +1246,7 @@ body {
   font-size: 1.2rem;
   font-weight: bold;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: background var(--motion-base);
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -1298,7 +1298,7 @@ body {
   background: white;
   border-radius: 6px;
   border: 1px solid #e0e0e0;
-  transition: transform 0.2s;
+  transition: transform var(--motion-base);
 }
 
 .token-item:hover {
@@ -1613,7 +1613,7 @@ body {
   padding: 0.55rem 1rem;
   font-size: 0.88rem;
   cursor: pointer;
-  transition: background 0.2s, border-color 0.2s;
+  transition: background var(--motion-base), border-color var(--motion-base);
 }
 .sample-prompt-btn:hover:not(:disabled) {
   background: #3a3a3a;
@@ -1905,7 +1905,7 @@ body { background: #f7f7f8; color: #1a1a1a; }
 .demo-exit-btn {
   flex-shrink: 0; background: #ffffff; color: #4c3a8f; border: none;
   border-radius: 999px; padding: 0.65rem 1.1rem; font-weight: 700; cursor: pointer;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2); transition: transform 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2); transition: transform var(--motion-fast) var(--ease-standard), box-shadow var(--motion-fast) var(--ease-standard);
 }
 .demo-exit-btn:hover { transform: translateY(-1px); box-shadow: 0 10px 22px rgba(0, 0, 0, 0.24); }
 .demo-layout { display: grid; grid-template-columns: 320px 1fr; gap: 1.25rem; align-items: start; }
@@ -2164,8 +2164,8 @@ body { background: #f7f7f8; color: #1a1a1a; }
     linear-gradient(180deg, rgba(5, 24, 38, 0.34), rgba(5, 24, 38, 0.08) 45%, rgba(5, 24, 38, 0.48)),
     url('./assets/auth-ocean.webp') center / cover no-repeat;
   opacity: 1;
-  transition: opacity 350ms ease;
-  animation: ocean-splash-in 450ms ease both;
+  transition: opacity var(--motion-panel) var(--ease-standard);
+  animation: ocean-splash-in 450ms var(--ease-standard) both;
   z-index: 50;
 }
 .ocean-splash-leaving { opacity: 0; pointer-events: none; }
@@ -2174,7 +2174,7 @@ body { background: #f7f7f8; color: #1a1a1a; }
   justify-items: center;
   text-align: center;
   text-shadow: 0 2px 28px rgba(0, 0, 0, 0.58);
-  animation: ocean-splash-copy-in 700ms ease both;
+  animation: ocean-splash-copy-in 700ms var(--ease-standard) both;
 }
 .ocean-splash-eyebrow {
   text-transform: uppercase;
@@ -2263,7 +2263,7 @@ body { background: #f7f7f8; color: #1a1a1a; }
   border-right: 1px solid rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(22px) saturate(1.15);
   -webkit-backdrop-filter: blur(22px) saturate(1.15);
-  transition: transform 0.32s ease, margin-left 0.32s ease, opacity 0.25s ease;
+  transition: transform var(--motion-panel) var(--ease-standard), margin-left var(--motion-panel) var(--ease-standard), opacity var(--motion-panel) var(--ease-standard);
   z-index: 20;
 }
 .chat-sidebar.closed {
@@ -2280,7 +2280,7 @@ body { background: #f7f7f8; color: #1a1a1a; }
   display: flex; align-items: center; gap: 0.8rem; width: 100%;
   padding: 0.72rem 0.8rem; border: 1px solid transparent; border-radius: 12px;
   background: transparent; color: rgba(244,247,248,0.88); font: inherit; font-weight: 650;
-  text-align: left; cursor: pointer; transition: background 0.2s ease, transform 0.2s ease;
+  text-align: left; cursor: pointer; transition: background var(--motion-base) var(--ease-standard), transform var(--motion-base) var(--ease-standard);
 }
 .sidebar-nav button span { width: 1.25rem; text-align: center; font-size: 1.05rem; }
 .sidebar-nav button:hover { background: rgba(255,255,255,0.1); transform: translateX(2px); }
@@ -2312,7 +2312,7 @@ body { background: #f7f7f8; color: #1a1a1a; }
 .empty-hint { color: #47606d; }
 .sample-prompt-btn {
   background: rgba(255,255,255,0.78); color: #17303d; border: 1px solid rgba(20,48,61,0.12);
-  box-shadow: 0 8px 24px rgba(16,43,57,0.08); transition: transform 0.2s ease, background 0.2s ease;
+  box-shadow: 0 8px 24px rgba(16,43,57,0.08); transition: transform var(--motion-base) var(--ease-standard), background var(--motion-base) var(--ease-standard);
 }
 .sample-prompt-btn:hover:not(:disabled) { background: #fff; transform: translateY(-2px); }
 .messages-list { gap: 1rem; padding: 1.5rem 1rem 2rem; }
@@ -2949,7 +2949,7 @@ body { background: #f7f7f8; color: #1a1a1a; }
   width: 384px; flex: 0 0 384px; height: 100%; margin: 0; border-radius: 0;
   background: #0d0d0d; color: #ececec; border-right: 1px solid #262626;
   backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none;
-  display: flex; flex-direction: column; transition: margin-left 0.25s ease, transform 0.25s ease;
+  display: flex; flex-direction: column; transition: margin-left var(--motion-panel) var(--ease-standard), transform var(--motion-panel) var(--ease-standard);
 }
 .docsgpt-layout .chat-sidebar.closed { margin-left: -384px; transform: none; }
 .docsgpt-layout .sidebar-header { padding: 18px 16px 8px; background: transparent; border: 0; }

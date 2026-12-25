@@ -191,7 +191,7 @@ describe('stability and delete-hover CSS', () => {
     expect(sidebar).toContain('box-shadow:');
     expect(sidebar).toContain('z-index: 10020');
     expect(sidebar).toContain('align-items: start');
-    expect(sidebar).toContain('transition: height 200ms ease');
+    expect(sidebar).toContain('transition: height var(--motion-base) var(--ease-standard)');
     expect(sidebar).toContain('.chat-search-body-inner');
     expect(sidebar).toContain('overscroll-behavior: contain');
     expect(sidebar).not.toContain('.sidebar-chat-search');
@@ -209,7 +209,7 @@ describe('stability and delete-hover CSS', () => {
       const text = css(path);
       expect(text, path).toContain('background: var(--destructive-solid)');
       expect(text, path).toContain('color: #FFFFFF');
-      expect(text, path).toContain('150ms ease');
+      expect(text, path).toContain('var(--motion-fast) var(--ease-standard)');
     }
     expect(css('src/styles/sidebar.css'))
       .toContain('button.destructive:hover');
