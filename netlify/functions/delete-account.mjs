@@ -42,7 +42,6 @@ export default async function handler(request) {
 
   const recent = (attempts.get(user.id) || []).filter((t) => Date.now() - t < 900_000);
   if (recent.length >= 5) return json({ error: 'Too many attempts. Try again later.' }, 429);
-  recent.push(Date.now()); attempts.set(user.id, recent);
 
   // Re-authenticate: a stolen session alone cannot delete the account.
   const reauth = createClient(url, publishable, {
@@ -50,9 +49,14 @@ export default async function handler(request) {
   });
   const { data: signed, error: signError } = await reauth.auth.signInWithPassword({
     email: user.email, password: body.password,
+    ...(body.captchaToken ? { options: { captchaToken: body.captchaToken } } : {}),
   });
-  if (signError || signed?.user?.id !== user.id)
-    return json({ error: 'Password confirmation failed.' }, 401);
+  if (signError || signed?.user?.id !== user.id) {
+    recent.push(Date.now()); attempts.set(user.id, recent);
+    if (/captcha/i.test(signError?.message || signError?.code || ''))
+      return json({ error: 'Complete the verification below and try again.', code: 'captcha_failed' }, 401);
+    return json({ error: 'Password confirmation failed.', code: 'password_confirmation_failed' }, 401);
+  }
 
   const admin = createClient(url, secret, {
     auth: { persistSession: false, autoRefreshToken: false },

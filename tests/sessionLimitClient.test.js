@@ -89,7 +89,7 @@ describe('createSessionLimit', () => {
     });
   });
 
-  it('sends handle and password for revoke, password only for revoke-others', async () => {
+  it('sends handle, password and captcha token for revoke, password and token for revoke-others', async () => {
     const send = vi.fn(async () =>
       response({ status: 'active', code: 'ok', sessions: [], revokedCount: 1 })
     );
@@ -104,6 +104,20 @@ describe('createSessionLimit', () => {
     expect(send).toHaveBeenLastCalledWith('/.netlify/functions/session', {
       action: 'revoke-others',
       password: 'pw',
+    });
+    // Turnstile token rides along when the dialog collected one.
+    await client.revoke('b2222222-2222-4222-8222-222222222222', 'pw', 'tok-123');
+    expect(send).toHaveBeenLastCalledWith('/.netlify/functions/session', {
+      action: 'revoke',
+      handle: 'b2222222-2222-4222-8222-222222222222',
+      password: 'pw',
+      captchaToken: 'tok-123',
+    });
+    await client.revokeOthers('pw', 'tok-456');
+    expect(send).toHaveBeenLastCalledWith('/.netlify/functions/session', {
+      action: 'revoke-others',
+      password: 'pw',
+      captchaToken: 'tok-456',
     });
     await client.release();
     expect(send).toHaveBeenLastCalledWith('/.netlify/functions/session', {

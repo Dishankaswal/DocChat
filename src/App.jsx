@@ -453,8 +453,8 @@ function App() {
             <DeviceLimit
               sessions={gate.sessions}
               maxSessions={gate.maxSessions}
-              onRevoke={async (handle, password) => applyGateResult(await sessionClient.revoke(handle, password))}
-              onRevokeOthers={async (password) => applyGateResult(await sessionClient.revokeOthers(password))}
+              onRevoke={async (handle, password, captchaToken) => applyGateResult(await sessionClient.revoke(handle, password, captchaToken))}
+              onRevokeOthers={async (password, captchaToken) => applyGateResult(await sessionClient.revokeOthers(password, captchaToken))}
               onRetry={async () => { await registerGate(); }}
               onSignOut={() => endSessionLocally('', '/signin')}
             />

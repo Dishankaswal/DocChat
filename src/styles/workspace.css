@@ -107,10 +107,16 @@
   white-space: nowrap;
 }
 
+/* Keep the 4px gutter from sidebar.css: the negative margin and
+   matching padding leave room inside the scrollport for focus
+   outlines and menu shadows, which overflow-x: hidden on
+   .sidebar-content otherwise clips flush against the history
+   rows. Row alignment is unchanged. */
 .proposed-layout .minimalist-sidebar .sidebar-content {
-  margin: 8px 0 0;
-  padding: 0 0 8px;
+  margin: 8px -4px 0;
+  padding: 0 4px 8px;
   border-left: 0;
+  scroll-padding-block: 4px;
 }
 
 .proposed-layout .minimalist-sidebar .sidebar-footer {

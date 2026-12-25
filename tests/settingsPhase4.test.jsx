@@ -201,6 +201,9 @@ describe('data and privacy deletion', () => {
   it('opens dialog without deleting, gates on DELETE and password, cancel restores focus', () => {
     const deleteAccount = vi.fn();
     const { trigger } = openDialog({ deleteAccount });
+    // Export and delete actions stay on one line.
+    expect(trigger.className).toContain('settings-btn-nowrap');
+    expect(screen.getByRole('button', { name: 'Export data' }).className).toContain('settings-btn-nowrap');
     expect(deleteAccount).not.toHaveBeenCalled();
     expect(screen.getByRole('alertdialog')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Delete your account?' })).toBeTruthy();
@@ -234,7 +237,7 @@ describe('data and privacy deletion', () => {
     fireEvent.click(confirm);
     fireEvent.click(confirm);
     expect(deleteAccount).toHaveBeenCalledTimes(1);
-    expect(deleteAccount).toHaveBeenCalledWith('secret');
+    expect(deleteAccount).toHaveBeenCalledWith('secret', '');
     expect(onAccountDeleted).not.toHaveBeenCalled();
     await act(async () => { resolveDelete({ deleted: true }); });
     expect(onAccountDeleted).toHaveBeenCalledTimes(1);

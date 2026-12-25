@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useCursorRipple } from '../hooks/useCursorRipple';
 import { THEME_CHANGE_EVENT, resolvedTheme, setThemePreference } from '../utils/theme';
+import Turnstile from './Turnstile';
 import '../styles/signin.css';
 
 // Device-limit screen, styled to the approved split-screen auth
@@ -52,6 +53,8 @@ export default function DeviceLimit({
   onSignOut,
 }) {
   const [password, setPassword] = useState('');
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaKey, setCaptchaKey] = useState(0);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [theme, setTheme] = useState(() => resolvedTheme());
@@ -86,10 +89,11 @@ export default function DeviceLimit({
     setBusy(key);
     setError('');
     try {
-      await fn(password);
+      await fn(password, captchaToken);
       setPassword('');
     } catch (err) {
       setError(err?.message || 'Could not sign out that device. Please try again.');
+      setCaptchaToken(''); setCaptchaKey((k) => k + 1);
     } finally {
       setBusy('');
     }
@@ -173,7 +177,7 @@ export default function DeviceLimit({
                       disabled={Boolean(busy)}
                       aria-busy={busy === session.handle || undefined}
                       onClick={() =>
-                        run(session.handle, (pw) => onRevoke?.(session.handle, pw))
+                        run(session.handle, (pw, tok) => onRevoke?.(session.handle, pw, tok))
                       }
                     >
                       {busy === session.handle ? 'Signing out' : 'Sign out'}
@@ -195,24 +199,20 @@ export default function DeviceLimit({
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                 />
+                {error && <p className="auth-message error" role="alert">{error}</p>}
+                <Turnstile key={captchaKey} onToken={setCaptchaToken} />
                 <p className="form-hint">
                   Your password confirms it is you before another device is
                   signed out.
                 </p>
               </div>
 
-              {error && (
-                <p className="auth-message error device-limit-error" role="alert">
-                  {error}
-                </p>
-              )}
-
               <button
                 type="button"
                 className="auth-button device-limit-all"
                 disabled={Boolean(busy)}
                 aria-busy={busy === 'all' || undefined}
-                onClick={() => run('all', (pw) => onRevokeOthers?.(pw))}
+                onClick={() => run('all', (pw, tok) => onRevokeOthers?.(pw, tok))}
               >
                 {busy === 'all' ? 'Signing out' : 'Sign out all other devices'}
               </button>

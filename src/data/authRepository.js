@@ -42,7 +42,7 @@ export function createAuthRepository(client = supabase, origin) {
 
     // Server function verifies session + password and uses the
     // secret key from Netlify env only; 501 when not enabled.
-    deleteAccount: async (password, fetchImpl = fetch) => {
+    deleteAccount: async (password, captchaToken, fetchImpl = fetch) => {
       const { data: { session } } = await client.auth.getSession();
       if (!session) throw new Error('Please sign in again to delete your account.');
       const response = await fetchImpl('/.netlify/functions/delete-account', {
@@ -51,7 +51,7 @@ export function createAuthRepository(client = supabase, origin) {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${session.access_token}`,
         },
-        body: JSON.stringify({ confirm: 'DELETE', password }),
+        body: JSON.stringify({ confirm: 'DELETE', password, ...(captchaToken ? { captchaToken } : {}) }),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || 'Account deletion failed.');
