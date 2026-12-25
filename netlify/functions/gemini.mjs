@@ -446,21 +446,20 @@ async function chatAnswer({ supabase, ai, user, body, signal, requestId, started
   // so they cannot attach irrelevant citations. The classifier is
   // conservative: any real question keeps the full RAG pipeline.
   const conversational = isConversationalMessage(question);
-  const documentIds = conversational ? [] : body.documentIds || [];
+  const rawDocumentIds = conversational ? [] : body.documentIds || [];
+  if (!Array.isArray(rawDocumentIds) || rawDocumentIds.length > 50 ||
+      rawDocumentIds.some((id) => typeof id !== 'string' ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))) {
+    return jsonError('Invalid document selection', 400);
+  }
+  const documentIds = [...new Set(rawDocumentIds)];
   let documents = [];
   if (documentIds.length) {
-    let result = await supabase
+    const result = await supabase
       .from('file_uploads')
       .select('id, file_name, extracted_info, indexed_at, index_truncated, ingestion_status')
       .eq('user_id', user.id)
       .in('id', documentIds);
-    if (result.error) {
-      result = await supabase
-        .from('file_uploads')
-        .select('id, file_name, extracted_info')
-        .eq('user_id', user.id)
-        .in('id', documentIds);
-    }
     if (result.error) return jsonError('Unable to load selected documents', 500);
     documents = result.data || [];
     if (documents.length !== documentIds.length) {
