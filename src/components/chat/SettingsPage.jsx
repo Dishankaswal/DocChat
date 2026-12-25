@@ -494,9 +494,9 @@ function ActiveSessions({ sessionClient = defaultSessionClient, onSignOut, captc
     <>
       <h3 ref={headingRef} tabIndex={-1} className="settings-subsection-heading">Active sessions</h3>
       <p className="settings-section-desc">
-        {state.status === 'ready'
-          ? `You are signed in on ${sessions.length} of ${state.maxSessions} devices. Your account can be signed in on ${state.maxSessions} devices at a time.`
-          : `Your account can be signed in on ${state.maxSessions} devices at a time.`}
+        {state.status === 'ready' ? (
+          <>You are signed in on <span className="settings-sessions-count">{sessions.length} of {state.maxSessions} devices</span>. Your account can be signed in on {state.maxSessions} devices at a time.</>
+        ) : `Your account can be signed in on ${state.maxSessions} devices at a time.`}
       </p>
       {state.status === 'loading' && (
         <p className="settings-row-desc settings-sessions-status" role="status">Loading active sessions</p>
@@ -790,7 +790,7 @@ function DataPrivacySection({ onAccountDeleted, deleteAccount, captchaSiteKey })
               records are purged after 90 days.
             </p>
           </div>
-          <button type="button" className="settings-btn settings-btn-nowrap" onClick={async () => {
+          <button type="button" className="settings-btn settings-btn-outline settings-btn-nowrap" onClick={async () => {
             const data = await docChatRepository.exportUserData();
             const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
             const link = document.createElement('a');

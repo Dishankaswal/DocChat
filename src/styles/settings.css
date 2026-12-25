@@ -425,11 +425,16 @@
 /* Row actions such as Export data and Delete account stay on
    one line; the descriptive text beside them wraps instead. */
 .proposed-layout .settings-btn-nowrap {
-  flex: none;
+  flex: 0 0 auto;
+  width: max-content;
+  min-width: max-content;
+  max-width: none;
   white-space: nowrap;
 }
+.proposed-layout .settings-row > div:first-child { flex: 1 1 auto; min-width: 0; }
+.proposed-layout .settings-sessions-count { font-weight: 600; color: var(--foreground); white-space: nowrap; }
 
-.proposed-layout .settings-row > * {
+.proposed-layout .settings-row > *:not(.settings-btn-nowrap) {
   min-width: 0;
 }
 
