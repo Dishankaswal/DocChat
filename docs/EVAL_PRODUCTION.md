@@ -71,3 +71,31 @@ Run: `npm run eval:live -- eval/production-cases.json`
 The script output does not save the token or document IDs. For
 timing, use the script's streaming measurements rather than UI
 observation before quoting TTFT or p50/p95.
+
+## Reported rerun on 25 December 2026: invalid, not comparable
+
+A rerun after the hybrid-retrieval merge was reported as unchanged
+at 11/24, but its questions do not match
+`eval/production-cases.json`: it described q07 as an insurance
+excess question, while q07 in the case file is "How many annual
+leave days are provided?" expecting "20 days" from the policy
+document. No case file in this repository contains an excess or
+insurance question, and the corpus contains no insurance document.
+That rerun is therefore a cases/corpus mismatch, not an identical
+post-fix rerun, and neither improvement nor regression is claimed
+from it. Both result sets are recorded here and in
+`docs/eval-production-results.json`: baseline 11/24 (valid), rerun
+11/24 as reported (invalid).
+
+Deployment of the hybrid-retrieval merge also could not be
+confirmed from GitHub: the merge commit has all required CI checks
+green but no Netlify deployment record or status. Before the next
+rerun, confirm the deployed production build contains the fix,
+then ask the exact `eval/production-cases.json` questions with
+only lease, policy and handbook selected. A consistency test now
+asserts every answerable case's expected fact exists in its
+labelled corpus document and is found by lexical retrieval
+(22/22 offline after generic question words such as "available"
+stopped counting toward the two-term minimum; q20 previously
+retrieved nothing). That remains an offline check, not a
+production result.
