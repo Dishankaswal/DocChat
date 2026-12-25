@@ -3,7 +3,7 @@
 // collapsed state), implemented with plain React because DocChat has
 // no Tailwind/shadcn stack. Icons are Lucide-style inline SVGs so no
 // dependency is added. All colours come from semantic theme tokens.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { GEMINI_TOKEN_LIMIT } from '../../hooks/useDocChat';
 import { THEME_CHANGE_EVENT, resolvedTheme, setThemePreference } from '../../utils/theme';
@@ -40,6 +40,7 @@ const ICONS = {
   info: <svg {...iconProps} data-icon="info"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></svg>,
   message: <svg {...iconProps} data-icon="message-square"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>,
   chevronRight: <svg {...iconProps} data-icon="chevron-right"><path d="m9 18 6-6-6-6" /></svg>,
+  x: <svg {...iconProps} data-icon="x"><path d="M18 6 6 18M6 6l12 12" /></svg>,
   loader: <svg {...iconProps} data-icon="loader-circle" className="account-spinner"><path d="M21 12a9 9 0 1 1-6.219-8.56" /></svg>,
 };
 
@@ -100,18 +101,15 @@ function Sidebar({
   onRenameChat,
   onDeleteChat,
   onCollapse,
-  onExpand,
   onOpenSettingsTab,
   onSignOut,
 }) {
-  // Search input is temporary and scoped to the route it was opened
-  // on, so it never lingers across navigation.
-  const [searchState, setSearchState] = useState({ view: null, query: '' });
-  const searchOpen = searchState.view === view;
-  const query = searchOpen ? searchState.query : '';
-  const setQuery = (value) => setSearchState({ view, query: value });
-  const setSearchOpen = (open) =>
-    setSearchState(open ? { view, query: '' } : { view: null, query: '' });
+  // Search lives in a centred dialog portalled above the shell, not
+  // inline in the sidebar, so opening it never shifts history or
+  // expands a collapsed rail. It closes on route changes.
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [activeSearchIndex, setActiveSearchIndex] = useState(0);
   const [menuChatId, setMenuChatId] = useState(null);
   const [renamingId, setRenamingId] = useState(null);
   const [renameValue, setRenameValue] = useState('');
@@ -122,6 +120,9 @@ function Sidebar({
   const [resolved, setResolved] = useState(() => resolvedTheme());
   const [activeNav, setActiveNav] = useState(null);
   const searchRef = useRef(null);
+  const searchTriggerRef = useRef(null);
+  const searchDialogRef = useRef(null);
+  const searchListId = useId().replace(/:/g, '');
   const rootRef = useRef(null);
   const accountTriggerRef = useRef(null);
   const accountNameRef = useRef(null);
@@ -139,10 +140,24 @@ function Sidebar({
   }, [measureAccountName, userDisplayName, open, width]);
   const accountPopoverRef = useRef(null);
 
-  const visibleChats = chats.filter((c) =>
-    c.title.toLowerCase().includes(query.trim().toLowerCase())
+  const groups = useMemo(() => groupChats(chats), [chats]);
+  const sortedChats = useMemo(
+    () => [...chats].sort(
+      (a, b) =>
+        (Date.parse(b.updated_at || b.created_at || '') || 0) -
+        (Date.parse(a.updated_at || a.created_at || '') || 0)
+    ),
+    [chats]
   );
-  const groups = useMemo(() => groupChats(visibleChats), [visibleChats]);
+  const searchQuery = query.trim().toLowerCase();
+  const searchResults = searchQuery
+    ? sortedChats.filter((c) => c.title.toLowerCase().includes(searchQuery))
+    : sortedChats.slice(0, 10);
+  const activeSearch = Math.min(
+    activeSearchIndex,
+    Math.max(0, searchResults.length - 1)
+  );
+  const searchOptionId = (index) => `${searchListId}-option-${index}`;
   const initials = (userDisplayName || 'DocChat')
     .split(/\s+/).filter(Boolean).slice(0, 2)
     .map((part) => part[0]).join('').toUpperCase();
@@ -218,6 +233,12 @@ function Sidebar({
   if (view !== previousView) {
     setPreviousView(view);
     if (accountOpen) setAccountOpen(false);
+    if (searchOpen) {
+      setSearchOpen(false);
+      setQuery('');
+      setActiveSearchIndex(0);
+    }
+    if (activeNav === 'search') setActiveNav(null);
   }
 
   const openSettingsTab = (tab) => {
@@ -241,13 +262,78 @@ function Sidebar({
   };
 
   useEffect(() => {
-    if (open && searchOpen) searchRef.current?.focus();
-  }, [open, searchOpen]);
+    if (searchOpen) searchRef.current?.focus();
+  }, [searchOpen]);
+
+  useEffect(() => {
+    if (!searchOpen || !searchResults.length) return;
+    document
+      .getElementById(searchOptionId(activeSearch))
+      ?.scrollIntoView?.({ block: 'nearest' });
+    // searchOptionId is derived from a stable useId.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchOpen, activeSearch, searchResults.length]);
+
+  const closeSearch = useCallback((returnFocus = true) => {
+    setSearchOpen(false);
+    setQuery('');
+    setActiveSearchIndex(0);
+    setActiveNav((current) => (current === 'search' ? null : current));
+    if (returnFocus) searchTriggerRef.current?.focus();
+  }, []);
 
   const handleSearchNav = () => {
     setActiveNav('search');
-    if (!open) onExpand?.();
+    setQuery('');
+    setActiveSearchIndex(0);
     setSearchOpen(true);
+  };
+
+  const selectSearchChat = (chat) => {
+    if (!chat) return;
+    closeSearch();
+    setActiveNav(null);
+    onLoadChat(chat.id);
+  };
+
+  const onSearchDialogKeyDown = (event) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      closeSearch();
+      return;
+    }
+    if (event.key === 'Tab') {
+      const focusable = searchDialogRef.current?.querySelectorAll(
+        'button:not([disabled]), input:not([disabled])'
+      );
+      if (!focusable?.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+      return;
+    }
+    // Arrow/Enter navigation belongs to the search input; the close
+    // button keeps its native Enter/Space behaviour.
+    if (event.target !== searchRef.current || !searchResults.length) return;
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setActiveSearchIndex((activeSearch + 1) % searchResults.length);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setActiveSearchIndex(
+        (activeSearch + searchResults.length - 1) % searchResults.length
+      );
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      selectSearchChat(searchResults[activeSearch]);
+    }
   };
 
   const navigate = (next, navKey) => {
@@ -262,19 +348,24 @@ function Sidebar({
     if (title && title !== chat.title) await onRenameChat?.(chat.id, title);
   };
 
-  const navButton = (key, label, icon, onClick, isActive) => (
+  const navButton = (key, label, icon, onClick, isActive, extra = {}) => {
+    const { ref, ...rest } = extra;
+    return (
     <button
+      ref={ref}
       type="button"
       className={`sidebar-nav-item${isActive ? ' active' : ''}`}
       aria-label={label}
       aria-current={isActive ? 'page' : undefined}
       data-tooltip={open ? undefined : label}
       onClick={onClick}
+      {...rest}
     >
       <span className="sidebar-nav-icon" aria-hidden="true">{icon}</span>
       <span className="sidebar-label">{label}</span>
     </button>
-  );
+    );
+  };
 
   return (
     <>
@@ -337,28 +428,16 @@ function Sidebar({
           </button>
 
           <nav className="sidebar-nav" aria-label="Primary">
-            {navButton('search', 'Search chats', ICONS.search, () => handleSearchNav(), activeNav === 'search')}
+            {navButton('search', 'Search chats', ICONS.search, () => handleSearchNav(), activeNav === 'search', {
+              ref: searchTriggerRef,
+              'aria-haspopup': 'dialog',
+              'aria-expanded': searchOpen,
+            })}
             {navButton('documents', 'My documents', ICONS.documents,
               () => navigate('documents', 'documents'),
               view === 'documents')}
           </nav>
 
-          {open && searchOpen && (
-            <div className="sidebar-chat-search">
-              <span className="sidebar-nav-icon" aria-hidden="true">{ICONS.search}</span>
-              <input
-                ref={searchRef}
-                type="search"
-                aria-label="Search chat history"
-                placeholder="Search chats"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') { setQuery(''); setSearchOpen(false); }
-                }}
-              />
-            </div>
-          )}
         </div>
 
         <div className="sidebar-content" data-slot="sidebar-content"
@@ -373,7 +452,7 @@ function Sidebar({
             <p className="no-chats-sidebar">Could not load chat history. <button type="button" onClick={onRetryHistory}>Retry</button></p>
           ) : groups.length === 0 ? (
             <p className="no-chats-sidebar">
-              {chats.length ? 'No chats match your search.' : 'No chat history yet'}
+              No chat history yet
             </p>
           ) : groups.map((group) => (
             <section key={group.label} className="sidebar-section" aria-label={group.label}>
@@ -623,6 +702,97 @@ function Sidebar({
           </div>
         </div>
       </aside>
+      {searchOpen && createPortal(
+        <div
+          className="chat-search-overlay"
+          onMouseDown={(e) => { if (e.target === e.currentTarget) closeSearch(); }}
+        >
+          <div
+            ref={searchDialogRef}
+            className="chat-search-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Search chats"
+            onKeyDown={onSearchDialogKeyDown}
+          >
+            <div className="chat-search-header">
+              <span className="chat-search-header-icon" aria-hidden="true">{ICONS.search}</span>
+              <input
+                ref={searchRef}
+                type="search"
+                role="combobox"
+                aria-label="Search chat history"
+                aria-expanded="true"
+                aria-controls={searchListId}
+                aria-autocomplete="list"
+                aria-activedescendant={
+                  searchResults.length ? searchOptionId(activeSearch) : undefined
+                }
+                placeholder="Search chats"
+                autoComplete="off"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setActiveSearchIndex(0);
+                }}
+              />
+              <button
+                type="button"
+                className="chat-search-close"
+                aria-label="Close search"
+                onClick={() => closeSearch()}
+              >
+                {ICONS.x}
+              </button>
+            </div>
+            <div className="chat-search-body">
+              {historyStatus === 'loading' ? (
+                <p className="chat-search-empty" role="status">Loading chat history…</p>
+              ) : historyStatus === 'error' ? (
+                <p className="chat-search-empty" role="alert">
+                  Could not load chat history.{' '}
+                  <button type="button" className="chat-search-retry" onClick={onRetryHistory}>
+                    Retry
+                  </button>
+                </p>
+              ) : searchResults.length === 0 ? (
+                <p className="chat-search-empty">
+                  {searchQuery ? 'No chats match your search.' : 'No chat history yet'}
+                </p>
+              ) : (
+                <>
+                  <p className="chat-search-heading" aria-hidden="true">
+                    {searchQuery ? 'Results' : 'Recent'}
+                  </p>
+                  <div
+                    id={searchListId}
+                    className="chat-search-list"
+                    role="listbox"
+                    aria-label={searchQuery ? 'Search results' : 'Recent chats'}
+                  >
+                    {searchResults.map((chat, index) => (
+                      <div
+                        key={chat.id}
+                        id={searchOptionId(index)}
+                        role="option"
+                        aria-selected={index === activeSearch}
+                        className={`chat-search-item${index === activeSearch ? ' active' : ''}${view === 'home' && currentChatId === chat.id ? ' current' : ''}`}
+                        title={chat.title}
+                        onMouseEnter={() => setActiveSearchIndex(index)}
+                        onClick={() => selectSearchChat(chat)}
+                      >
+                        <span className="chat-search-item-icon" aria-hidden="true">{ICONS.message}</span>
+                        <span className="chat-search-item-title">{chat.title}</span>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </>
   );
 }

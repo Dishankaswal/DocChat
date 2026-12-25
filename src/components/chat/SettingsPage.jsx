@@ -12,6 +12,12 @@ import {
   setThemePreference,
   storedThemePreference,
 } from '../../utils/theme';
+import { fetchFunction } from '../../utils/authHeaders';
+import { createSessionLimit } from '../../utils/sessionLimit';
+import { formatSessionWhen } from '../DeviceLimit';
+
+// Server-side 2-session limit client (see utils/sessionLimit).
+const defaultSessionClient = createSessionLimit({ send: fetchFunction });
 
 const iconProps = {
   viewBox: '0 0 24 24',
@@ -38,6 +44,12 @@ const ICONS = {
   ),
   moon: (
     <svg {...iconProps} data-icon="moon"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>
+  ),
+  monitor: (
+    <svg {...iconProps} data-icon="monitor"><rect width="20" height="14" x="2" y="3" rx="2" /><path d="M8 21h8" /><path d="M12 17v4" /></svg>
+  ),
+  smartphone: (
+    <svg {...iconProps} data-icon="smartphone"><rect width="14" height="20" x="5" y="2" rx="2" ry="2" /><path d="M12 18h.01" /></svg>
   ),
   circleCheck: (
     <svg {...iconProps} data-icon="circle-check"><circle cx="12" cy="12" r="10" /><path d="m9 12 2 2 4-4" /></svg>
@@ -68,6 +80,7 @@ const TABS = [
 const APPEARANCES = [
   { value: 'light', label: 'Light', icon: ICONS.sun },
   { value: 'dark', label: 'Dark', icon: ICONS.moon },
+  { value: 'system', label: 'System', icon: ICONS.monitor },
 ];
 
 // Miniature DocChat workspace drawn with CSS: sidebar with logo and
@@ -91,6 +104,14 @@ function ThemePreview({ variant }) {
       </span>
     </span>
   );
+  if (variant === 'system') {
+    return (
+      <span className="settings-preview settings-preview-system" aria-hidden="true">
+        {pane('light')}
+        {pane('dark')}
+      </span>
+    );
+  }
   return (
     <span className="settings-preview" aria-hidden="true">
       {pane(variant)}
@@ -103,7 +124,8 @@ function AppearanceSection() {
   const cardRefs = useRef([]);
 
   // Stay in sync when the sidebar toggle changes the shared
-  // preference. Light is the default; dark is explicit only.
+  // preference. Light is the first-visit default; System follows
+  // the operating system until another option is chosen.
   useEffect(() => {
     const sync = () => setPreference(storedThemePreference());
     window.addEventListener(THEME_CHANGE_EVENT, sync);
@@ -148,9 +170,12 @@ function AppearanceSection() {
               <span className="settings-appearance-label">
                 <span className="settings-icon" aria-hidden="true">{option.icon}</span>
                 {option.label}
-                {selected && (
-                  <span className="settings-appearance-check" aria-hidden="true">{ICONS.circleCheck}</span>
-                )}
+                <span
+                  className={`settings-appearance-check${selected ? '' : ' settings-appearance-check-hidden'}`}
+                  aria-hidden="true"
+                >
+                  {ICONS.circleCheck}
+                </span>
               </span>
             </button>
           );
@@ -168,7 +193,165 @@ function AppearanceSection() {
   );
 }
 
-function AccountSection({ userDisplayName, username, userEmail, avatarUrl, onSignOut }) {
+// Active sessions list for the 2-session limit. Revoking another
+// device requires the account password, matching the device-limit
+// screen and account deletion. If this device is no longer active
+// (revoked elsewhere), sign out locally instead of showing a list.
+function ActiveSessions({ sessionClient = defaultSessionClient, onSignOut }) {
+  const [state, setState] = useState({ status: 'loading', sessions: [], maxSessions: 2, message: '' });
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+
+  const applyResult = async (result) => {
+    if (result.status !== 'active') {
+      await onSignOut?.();
+      return false;
+    }
+    setState({ status: 'ready', sessions: result.sessions, maxSessions: result.maxSessions, message: '' });
+    return true;
+  };
+
+  const load = async () => {
+    try {
+      await applyResult(await sessionClient.list());
+    } catch (err) {
+      if (err?.code === 'session_not_active' || err?.status === 403) {
+        await onSignOut?.();
+        return;
+      }
+      setState({ status: 'error', sessions: [], maxSessions: 2, message: err?.message || 'Could not load your active sessions.' });
+    }
+  };
+
+  useEffect(() => {
+    // Loading the session registry, an external system.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    load();
+    // Load once when the Account tab mounts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const run = async (key, fn) => {
+    if (busy) return;
+    if (!password) {
+      setError('Re-enter your password to sign out another device.');
+      return;
+    }
+    setBusy(key);
+    setError('');
+    try {
+      const result = await fn(password);
+      setPassword('');
+      if (await applyResult(result)) {
+        // Refresh so last-active times and labels are current.
+        await load();
+      }
+    } catch (err) {
+      if (err?.code === 'session_not_active' || err?.status === 403) {
+        await onSignOut?.();
+        return;
+      }
+      setError(err?.message || 'Could not sign out that device. Please try again.');
+    } finally {
+      setBusy('');
+    }
+  };
+
+  const sessions = state.sessions.filter((session) => session.status === 'active');
+  const others = sessions.filter((session) => !session.isCurrent);
+
+  return (
+    <>
+      <h3 className="settings-subsection-heading">Active sessions</h3>
+      <p className="settings-section-desc">
+        Your account can be signed in on {state.maxSessions} devices at a time.
+      </p>
+      {state.status === 'loading' && (
+        <p className="settings-row-desc settings-sessions-status" role="status">Loading active sessions</p>
+      )}
+      {state.status === 'error' && (
+        <>
+          <p className="settings-error" role="alert">{state.message}</p>
+          <button type="button" className="settings-btn settings-btn-outline settings-sessions-retry" onClick={() => { setState({ status: 'loading', sessions: [], maxSessions: 2, message: '' }); load(); }}>
+            Retry
+          </button>
+        </>
+      )}
+      {state.status === 'ready' && (
+        <>
+          <div className="settings-card settings-sessions-card">
+            <ul className="settings-sessions-list">
+              {sessions.map((session) => (
+                <li key={session.handle} className="settings-session-row">
+                  <span className="settings-session-icon" aria-hidden="true">
+                    {/iphone|android|ipad|mobile|phone/i.test(session.deviceLabel || '') ? ICONS.smartphone : ICONS.monitor}
+                  </span>
+                  <span className="settings-session-text">
+                    <span className="settings-row-label">
+                      {session.deviceLabel}
+                      {session.isCurrent && <span className="settings-session-badge">This device</span>}
+                    </span>
+                    <span className="settings-row-desc">
+                      Last active {formatSessionWhen(session.lastSeenAt)}
+                    </span>
+                  </span>
+                  {!session.isCurrent && (
+                    <button
+                      type="button"
+                      className="settings-btn settings-btn-outline"
+                      disabled={Boolean(busy)}
+                      aria-busy={busy === session.handle || undefined}
+                      onClick={() => run(session.handle, (pw) => sessionClient.revoke(session.handle, pw))}
+                    >
+                      {busy === session.handle ? 'Signing out' : 'Sign out'}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+          {others.length > 0 && (
+            <>
+              <div className="settings-sessions-password">
+                <label className="settings-dialog-label" htmlFor="settings-sessions-password">
+                  Confirm your password to sign out another device.
+                </label>
+                <input
+                  id="settings-sessions-password"
+                  className="settings-input"
+                  type="password"
+                  placeholder="Password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </div>
+              <div className="settings-row settings-sessions-all">
+                <div>
+                  <p className="settings-row-label">Sign out all other devices</p>
+                  <p className="settings-row-desc">Keep this device signed in and end every other session.</p>
+                </div>
+                <button
+                  type="button"
+                  className="settings-btn settings-btn-outline"
+                  disabled={Boolean(busy)}
+                  aria-busy={busy === 'all' || undefined}
+                  onClick={() => run('all', (pw) => sessionClient.revokeOthers(pw))}
+                >
+                  {busy === 'all' ? 'Signing out' : 'Sign out all other devices'}
+                </button>
+              </div>
+            </>
+          )}
+          {error && <p className="settings-error" role="alert">{error}</p>}
+        </>
+      )}
+    </>
+  );
+}
+
+function AccountSection({ userDisplayName, username, userEmail, avatarUrl, onSignOut, sessionClient }) {
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState('');
   const initials = (userDisplayName || 'DocChat')
@@ -217,6 +400,8 @@ function AccountSection({ userDisplayName, username, userEmail, avatarUrl, onSig
           )}
         </dl>
       </div>
+
+      <ActiveSessions sessionClient={sessionClient} onSignOut={onSignOut} />
 
       <h3 className="settings-subsection-heading">Session</h3>
       <div className="settings-row">
@@ -461,6 +646,7 @@ export default function SettingsPage({
   onSignOut,
   onAccountDeleted,
   deleteAccount = (password) => authRepository.deleteAccount(password),
+  sessionClient,
   settingsTab = 'general',
   onTabChange,
 }) {
@@ -534,6 +720,7 @@ export default function SettingsPage({
             userEmail={userEmail}
             avatarUrl={avatarUrl}
             onSignOut={onSignOut}
+            sessionClient={sessionClient}
           />
         )}
         {activeTab === 'data' && (

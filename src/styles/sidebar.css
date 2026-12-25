@@ -219,34 +219,6 @@
   outline: 2px solid var(--primary);
   outline-offset: 1px;
 }
-
-.minimalist-sidebar .sidebar-chat-search {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 36px;
-  margin: 0;
-  padding: 0 9px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--background);
-  color: var(--muted-foreground);
-}
-.minimalist-sidebar .sidebar-chat-search input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--foreground);
-  font: inherit;
-  font-size: 14px;
-}
-.minimalist-sidebar .sidebar-chat-search input::placeholder {
-  color: var(--muted-foreground);
-  font-weight: 400;
-}
-
 /* Independently scrollable grouped history */
 .minimalist-sidebar .sidebar-content {
   flex: 1;
@@ -696,21 +668,6 @@
   text-shadow: none;
   opacity: 1;
 }
-.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-chat-search {
-  color: var(--muted-foreground);
-  text-shadow: none;
-}
-.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-chat-search input {
-  color: var(--foreground);
-  font-size: 14px;
-  text-shadow: none;
-  opacity: 1;
-}
-.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-chat-search input::placeholder {
-  color: var(--muted-foreground);
-  opacity: 1;
-}
-
 /* Conversation history: only genuinely long titles truncate. */
 .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-section h3 {
   color: var(--muted-foreground);
@@ -1124,10 +1081,6 @@
 .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav-item.active .sidebar-nav-icon {
   color: var(--accent-text);
 }
-.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-chat-search {
-  margin-top: 4px;
-  border-radius: 7px;
-}
 /* History: date hierarchy, message icon, blue-tinted active row. */
 .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-content {
   margin-top: 12px;
@@ -1290,13 +1243,6 @@
 }
 .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-nav-item .sidebar-label,
 .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-new-chat-btn .sidebar-label {
-  font-size: 13px;
-}
-.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-chat-search {
-  height: 36px;
-  padding: 0 10px;
-}
-.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-chat-search input {
   font-size: 13px;
 }
 .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-content {
@@ -1633,14 +1579,6 @@
   width: calc(16px * var(--sidebar-type-scale, 1));
   height: calc(16px * var(--sidebar-type-scale, 1));
 }
-.fullscreen-chat.proposed-layout .minimalist-sidebar:not(.collapsed) .sidebar-chat-search {
-  gap: calc(8px * var(--sidebar-type-scale, 1));
-  padding-inline: calc(10px * var(--sidebar-type-scale, 1));
-}
-.fullscreen-chat.proposed-layout .minimalist-sidebar:not(.collapsed) .sidebar-chat-search input {
-  font-size: calc(13px * var(--sidebar-type-scale, 1));
-  line-height: calc(19.5px * var(--sidebar-type-scale, 1));
-}
 .fullscreen-chat.proposed-layout .minimalist-sidebar:not(.collapsed) .sidebar-section h3 {
   font-size: calc(11px * var(--sidebar-type-scale, 1));
   line-height: calc(16.5px * var(--sidebar-type-scale, 1));
@@ -1863,4 +1801,193 @@
 @media (min-width: 769px) and (prefers-reduced-motion: reduce) {
   .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account,
   .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account-chevron { transition: none; }
+}
+
+/*
+ * Search chats dialog. Portalled to <body> so it centres above the
+ * authenticated shell (fixed at z-index 9999) and the account
+ * popover layer (10010) instead of being clipped or shifting the
+ * sidebar. Reference dimensions: 470px wide, 14px radius.
+ */
+.chat-search-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10020;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(0, 0, 0, 0.45);
+  animation: chat-search-fade 150ms ease-out;
+}
+.chat-search-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(470px, calc(100vw - 32px));
+  max-height: min(560px, calc(100dvh - 32px));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--dialog-surface);
+  color: var(--foreground);
+  box-shadow:
+    0 24px 64px rgba(0, 0, 0, 0.28),
+    0 4px 16px rgba(0, 0, 0, 0.14);
+  animation: chat-search-in 150ms ease-out;
+}
+@keyframes chat-search-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes chat-search-in {
+  from { opacity: 0; transform: translateY(4px) scale(0.99); }
+  to { opacity: 1; transform: none; }
+}
+.chat-search-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  padding: 6px 8px 6px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.chat-search-header-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted-foreground);
+}
+.chat-search-header-icon svg { width: 18px; height: 18px; }
+.chat-search-header input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--foreground);
+  font: inherit;
+  font-size: 15px;
+}
+.chat-search-header input::placeholder { color: var(--muted-foreground); }
+.chat-search-header input::-webkit-search-cancel-button { display: none; }
+.chat-search-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--icon);
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.chat-search-close svg { width: 16px; height: 16px; }
+.chat-search-close:hover {
+  background: var(--sidebar-hover);
+  color: var(--foreground);
+}
+.chat-search-close:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.chat-search-body {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  padding: 8px;
+}
+.chat-search-heading {
+  margin: 0;
+  padding: 6px 10px 4px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
+.chat-search-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.chat-search-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.chat-search-item.active {
+  background: var(--sidebar-hover);
+  color: var(--foreground);
+}
+.chat-search-item-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--icon);
+}
+.chat-search-item-icon svg { width: 16px; height: 16px; }
+.chat-search-item-title {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-search-empty {
+  margin: 0;
+  padding: 28px 16px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  text-align: center;
+}
+.chat-search-retry {
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Delete actions: red surface with white text/icon on hover and
+   keyboard focus, 150ms. Covers the sidebar chat menu; the header
+   menu, documents menu and Settings rules mirror this. */
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-dropdown button.destructive {
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-dropdown button.destructive:hover,
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-dropdown button.destructive:focus-visible {
+  background: var(--destructive-solid);
+  color: #FFFFFF;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-dropdown button.destructive:hover .sidebar-nav-icon,
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-dropdown button.destructive:focus-visible .sidebar-nav-icon {
+  color: #FFFFFF;
+}
+
+/* Stable scroll regions: reserving the gutter stops centred and
+   right-aligned content shifting when a scrollbar appears. */
+.minimalist-sidebar .sidebar-content {
+  scrollbar-gutter: stable;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-search-overlay,
+  .chat-search-dialog {
+    animation: none;
+  }
+  .chat-search-item,
+  .chat-search-close,
+  .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-dropdown button.destructive {
+    transition: none;
+  }
 }

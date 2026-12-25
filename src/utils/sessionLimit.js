@@ -1,0 +1,155 @@
+// Client for the server-side 2-session limit
+// (netlify/functions/session.mjs). The server is the authority:
+// this module only transports actions and normalises results. It
+// never decides locally whether a session counts, and it never
+// sends a user id, session id or device label for the server to
+// trust. The access token travels in the Authorization header via
+// the injected `send` function (fetchFunction from authHeaders in
+// the app, a stub in tests).
+//
+// Result shape for every action:
+//   { status, code, sessions, maxSessions, activeCount, ... }
+// status is one of active | blocked | revoked | released |
+// expired | unregistered. A blocked result is data for the
+// device-limit screen, not an exception. Transport and server
+// failures throw SessionLimitError with a stable `code`; callers
+// must fail closed on session_registry_unavailable (show a retry
+// screen, do not enter the workspace).
+
+export class SessionLimitError extends Error {
+  constructor(message, { code = 'session_request_failed', status = 0 } = {}) {
+    super(message);
+    this.name = 'SessionLimitError';
+    this.code = code;
+    this.status = status;
+  }
+}
+
+const KNOWN_STATUSES = new Set([
+  'active',
+  'blocked',
+  'revoked',
+  'released',
+  'expired',
+  'unregistered',
+]);
+
+export function createSessionLimit({ send, path = '/.netlify/functions/session' }) {
+  if (typeof send !== 'function') {
+    throw new TypeError('createSessionLimit requires a send function');
+  }
+
+  async function action(name, payload = {}) {
+    let response;
+    try {
+      response = await send(path, { action: name, ...payload });
+    } catch {
+      throw new SessionLimitError(
+        'Could not reach the session service. Check your connection and retry.',
+        { code: 'session_network_error' }
+      );
+    }
+    const body = await response.json().catch(() => ({}));
+    if (KNOWN_STATUSES.has(body?.status)) {
+      // Includes 403 device_limit / session_revoked: the caller
+      // renders from this data instead of catching.
+      return {
+        status: body.status,
+        code: body.code || 'ok',
+        sessions: Array.isArray(body.sessions) ? body.sessions : [],
+        maxSessions: body.maxSessions ?? 2,
+        activeCount: body.activeCount ?? null,
+        revokedCount: body.revokedCount ?? null,
+        authSessionsRevoked: body.authSessionsRevoked ?? null,
+        error: body.error || '',
+      };
+    }
+    throw new SessionLimitError(
+      body?.error || 'Session request failed. Please try again.',
+      { code: body?.code || 'session_request_failed', status: response.status }
+    );
+  }
+
+  return {
+    // Call on INITIAL_SESSION and SIGNED_IN, and as the retry from
+    // the device-limit screen. Idempotent for the same session:
+    // reloads and token refreshes reuse the same server row.
+    register: () => action('register'),
+    heartbeat: () => action('heartbeat'),
+    list: () => action('list'),
+    // Call before supabase.auth.signOut({ scope: 'local' }) so the
+    // slot frees immediately instead of at idle expiry. Best
+    // effort at the call site: sign out even if this throws.
+    release: () => action('release'),
+    // Both require the account password; the server re-authenticates
+    // before revoking. `handle` is the opaque id from a session
+    // list entry, never a session id or token.
+    revoke: (handle, password) => action('revoke', { handle, password }),
+    revokeOthers: (password) => action('revoke-others', { password }),
+  };
+}
+
+// Read the session_id claim from our own access token purely to
+// deduplicate register calls in the UI (same session after a token
+// refresh does not need re-registering). This value is untrusted
+// display plumbing: it is never sent to the server, which derives
+// the session from the verified token itself.
+export function decodeOwnSessionId(accessToken) {
+  try {
+    const payload = String(accessToken).split('.')[1];
+    if (!payload) return null;
+    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(
+      base64.length + ((4 - (base64.length % 4)) % 4),
+      '='
+    );
+    const claims = JSON.parse(atob(padded));
+    return typeof claims.session_id === 'string' ? claims.session_id : null;
+  } catch {
+    return null;
+  }
+}
+
+// Periodic heartbeat while the workspace is open, plus an immediate
+// heartbeat when the tab becomes visible again. onStatus receives
+// every normalised result; the app decides what to do (for example
+// sign out locally when status becomes revoked, released or
+// expired, or re-register when unregistered). A failed heartbeat
+// (network, 503) is reported through onError and does not end the
+// session locally: the server idle expiry is the backstop, and a
+// transient failure must not log the user out.
+export function startSessionHeartbeat({
+  client,
+  onStatus,
+  onError,
+  intervalMs = 5 * 60_000,
+  doc = typeof document !== 'undefined' ? document : null,
+}) {
+  let stopped = false;
+  let inFlight = false;
+
+  const beat = async () => {
+    if (stopped || inFlight) return;
+    inFlight = true;
+    try {
+      const result = await client.heartbeat();
+      if (!stopped) onStatus?.(result);
+    } catch (error) {
+      if (!stopped) onError?.(error);
+    } finally {
+      inFlight = false;
+    }
+  };
+
+  const timer = setInterval(beat, intervalMs);
+  const onVisibility = () => {
+    if (doc?.visibilityState === 'visible') beat();
+  };
+  doc?.addEventListener?.('visibilitychange', onVisibility);
+
+  return function stop() {
+    stopped = true;
+    clearInterval(timer);
+    doc?.removeEventListener?.('visibilitychange', onVisibility);
+  };
+}

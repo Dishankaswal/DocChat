@@ -10,6 +10,20 @@ vi.mock('../src/supabaseClient.js', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },
 }));
 
+// Session gate: register resolves active so the workspace opens.
+vi.mock('../src/utils/sessionLimit.js', () => ({
+  createSessionLimit: () => ({
+    register: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
+    heartbeat: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
+    list: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
+    release: async () => ({ status: 'released', sessions: [], maxSessions: 2 }),
+    revoke: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
+    revokeOthers: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
+  }),
+  decodeOwnSessionId: () => 'test-session',
+  startSessionHeartbeat: () => () => {},
+}));
+
 function settingsProps(overrides = {}) {
   return {
     userDisplayName: 'Dishank Aswal',
@@ -83,7 +97,7 @@ describe('Phase 4 settings structure and tabs', () => {
 });
 
 describe('appearance selection', () => {
-  it('selects Light and Dark as radios, applies and persists, with no System option', () => {
+  it('selects Light, Dark and System as radios, applies and persists', () => {
     render(<SettingsPage {...settingsProps()} />);
     const dark = screen.getByRole('radio', { name: 'Dark appearance' });
     fireEvent.click(dark);
@@ -97,8 +111,14 @@ describe('appearance selection', () => {
     expect(localStorage.getItem('docchat-theme')).toBe('light');
     expect(document.documentElement.dataset.theme).toBe('light');
 
-    expect(screen.queryByRole('radio', { name: 'System appearance' })).toBeNull();
-    expect(screen.getAllByRole('radio')).toHaveLength(2);
+    const system = screen.getByRole('radio', { name: 'System appearance' });
+    fireEvent.click(system);
+    expect(system.getAttribute('aria-checked')).toBe('true');
+    expect(localStorage.getItem('docchat-theme')).toBe('system');
+    expect(document.documentElement.dataset.themePreference).toBe('system');
+    // matchMedia mock reports a light OS in this suite.
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(screen.getAllByRole('radio')).toHaveLength(3);
     // Exactly one checked.
     expect(screen.getAllByRole('radio').filter((r) => r.getAttribute('aria-checked') === 'true')).toHaveLength(1);
   });
@@ -108,6 +128,9 @@ describe('appearance selection', () => {
     const dark = screen.getByRole('radio', { name: 'Dark appearance' });
     dark.focus();
     fireEvent.keyDown(dark, { key: 'ArrowRight' });
+    expect(screen.getByRole('radio', { name: 'System appearance' }).getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'System appearance' }));
+    fireEvent.keyDown(document.activeElement, { key: 'ArrowRight' });
     expect(screen.getByRole('radio', { name: 'Light appearance' }).getAttribute('aria-checked')).toBe('true');
     expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Light appearance' }));
   });

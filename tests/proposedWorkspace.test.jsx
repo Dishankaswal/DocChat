@@ -133,17 +133,19 @@ describe('proposed workspace sidebar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
     expect(screen.queryByText('Appearance')).toBeNull();
     expect(screen.getByRole('button', { name: /Manage account/ })).toBeTruthy();
-    // A legacy system value migrates to the light default.
+    // System is an explicit stored preference, resolved via the OS.
     localStorage.setItem('docchat-theme', 'system');
-    expect(storedThemePreference()).toBe('light');
+    expect(storedThemePreference()).toBe('system');
     setThemePreference('system');
-    expect(localStorage.getItem('docchat-theme')).toBe('light');
+    expect(localStorage.getItem('docchat-theme')).toBe('system');
   });
 });
 
 describe('theme preference', () => {
-  it('defaults to light, never follows the OS and persists explicit choices', () => {
+  it('defaults to light, follows the OS only under System and persists choices', () => {
     expect(storedThemePreference()).toBe('light');
+    // No matchMedia in jsdom here, so System resolves light; the
+    // dark-OS case is covered in themeDefault.test.jsx.
     expect(resolveTheme('system')).toBe('light');
     expect(resolveTheme('dark')).toBe('dark');
     expect(resolveTheme(undefined)).toBe('light');
@@ -154,8 +156,8 @@ describe('theme preference', () => {
     expect(document.documentElement.dataset.theme).toBe('light');
     const init = readFileSync('public/theme-init.js', 'utf8');
     expect(init).toContain("localStorage.getItem('docchat-theme')");
-    expect(init).not.toContain('prefers-color-scheme');
-    expect(init).not.toContain('matchMedia');
+    expect(init).toContain('prefers-color-scheme');
+    expect(init).toContain('matchMedia');
   });
 });
 

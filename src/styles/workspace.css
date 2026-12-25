@@ -3425,3 +3425,34 @@
 .app-shell-skeleton-composer { padding-bottom: 34px; }
 @media (prefers-reduced-motion: reduce) { .reload-content { animation: none; } }
 .reload-auth-error { flex-direction: column; gap: 12px; padding: 24px; text-align: center; }
+
+/*
+ * Layout stability: reserve scroll gutters on every independently
+ * scrolling workspace region so content does not shift sideways
+ * when a scrollbar appears (chat switching, reload placeholders,
+ * tab changes, PDF pages loading). Dimensions themselves are
+ * unchanged; only the gutter is reserved.
+ */
+.proposed-layout .chat-messages-area,
+.proposed-layout .documents-workspace,
+.proposed-layout .app-panel-scroll,
+.proposed-layout .document-viewer-scroll,
+.proposed-layout .document-selector .sources-list {
+  scrollbar-gutter: stable;
+}
+
+/* Delete action in the header conversation menu: red surface with
+   white text on hover/focus, 150ms, matching the sidebar menu. */
+.proposed-layout .header-conversation-menu button {
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.proposed-layout .header-conversation-menu button.destructive:hover,
+.proposed-layout .header-conversation-menu button.destructive:focus-visible {
+  background: var(--destructive-solid);
+  color: #FFFFFF;
+}
+@media (prefers-reduced-motion: reduce) {
+  .proposed-layout .header-conversation-menu button {
+    transition: none;
+  }
+}

@@ -57,3 +57,23 @@ it('restores draft selection only for the authenticated user and validates again
   await waitFor(() => expect(second.result.current.filesStatus).toBe('ready'));
   expect(second.result.current.selectedFiles).toEqual([]);
 });
+it('ignores a slow earlier history refresh that resolves after a newer one', async () => {
+  const slow = deferred();
+  const fast = deferred();
+  const { result } = renderHook(() => useDocChat('user-a'));
+  await waitFor(() => expect(result.current.initialLoading).toBe(false));
+  repo.fetchChats.mockReturnValueOnce(slow.promise).mockReturnValueOnce(fast.promise);
+  let first, second;
+  act(() => { first = result.current.refreshChats(); });
+  act(() => { second = result.current.refreshChats(); });
+  await act(async () => {
+    fast.resolve([{ id: 'new', title: 'Newer list' }]);
+    await second;
+  });
+  await act(async () => {
+    slow.resolve([{ id: 'old', title: 'Stale list' }]);
+    await first;
+  });
+  expect(result.current.chats.map((c) => c.id)).toEqual(['new']);
+  expect(result.current.historyStatus).toBe('ready');
+});

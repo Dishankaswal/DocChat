@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import Sidebar from '../src/components/chat/Sidebar.jsx';
 import MessageList from '../src/components/chat/MessageList.jsx';
 
@@ -54,10 +54,14 @@ describe('workspace and sidebar refinement', () => {
     fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
     expect(props.onNewChat).toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Search chats' }));
-    expect(screen.getByLabelText('Search chat history')).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Search chat history'), { target: { value: 'lease' } });
-    expect(screen.getByText('Lease overview')).toBeTruthy();
-    expect(screen.queryByText('Important dates')).toBeNull();
+    const dialog = screen.getByRole('dialog', { name: 'Search chats' });
+    expect(within(dialog).getByLabelText('Search chat history')).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText('Search chat history'), { target: { value: 'lease' } });
+    expect(within(dialog).getByText('Lease overview')).toBeTruthy();
+    expect(within(dialog).queryByText('Important dates')).toBeNull();
+    // The sidebar history itself is never filtered by search.
+    expect(container.querySelector('.sidebar-chat-search')).toBeNull();
+    expect(within(container.querySelector('[data-slot="sidebar"]')).getByText('Important dates')).toBeTruthy();
   });
 
   it('collapsed rail keeps tooltips, theme, account and expand control', () => {

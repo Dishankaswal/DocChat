@@ -61,7 +61,7 @@ function fixturePdf() {
 async function setup(context, theme, options = {}) {
   const now = Math.floor(Date.now() / 1000);
   const user = { id: 'fixture-user', email: 'tester@example.test', aud: 'authenticated', role: 'authenticated', user_metadata: { full_name: 'Test User' }, app_metadata: {}, created_at: time };
-  const token = [Buffer.from('{"alg":"HS256","typ":"JWT"}').toString('base64url'), Buffer.from(JSON.stringify({ sub: user.id, exp: now + 3600, role: 'authenticated' })).toString('base64url'), 'fixture'].join('.');
+  const token = [Buffer.from('{"alg":"HS256","typ":"JWT"}').toString('base64url'), Buffer.from(JSON.stringify({ sub: user.id, session_id: 'fixture-session', exp: now + 3600, role: 'authenticated' })).toString('base64url'), 'fixture'].join('.');
   await context.addInitScript(({ theme, token, user, now }) => {
     if (!localStorage.getItem('sb-example-auth-token')) {
       localStorage.setItem('sb-example-auth-token', JSON.stringify({ access_token: token, refresh_token: 'fixture-refresh', token_type: 'bearer', expires_in: 3600, expires_at: now + 3600, user }));
@@ -70,6 +70,7 @@ async function setup(context, theme, options = {}) {
     }
   }, { theme, token, user, now });
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, apikey, x-client-info, content-type, prefer, accept-profile, content-profile, x-upsert, x-supabase-api-version', 'access-control-allow-methods': '*' };
+  await context.route('**/.netlify/functions/session', async (route) => route.fulfill({ json: { status: 'active', sessions: [], maxSessions: 2 } }));
   await context.route('https://example.supabase.co/**', async (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;

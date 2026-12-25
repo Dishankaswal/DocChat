@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRef } from 'react';
 import Composer from '../src/components/chat/Composer.jsx';
@@ -15,6 +15,20 @@ import HelpCentre from '../src/components/chat/HelpCentre.jsx';
 
 vi.mock('../src/supabaseClient.js', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },
+}));
+
+// Session gate: register resolves active so the workspace opens.
+vi.mock('../src/utils/sessionLimit.js', () => ({
+  createSessionLimit: () => ({
+    register: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
+    heartbeat: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
+    list: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
+    release: async () => ({ status: 'released', sessions: [], maxSessions: 2 }),
+    revoke: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
+    revokeOthers: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
+  }),
+  decodeOwnSessionId: () => 'test-session',
+  startSessionHeartbeat: () => () => {},
 }));
 
 afterEach(() => cleanup());
@@ -236,7 +250,7 @@ describe('signed in app shell', () => {
     expect(screen.getByText('Select all visible')).toBeTruthy();
   });
 
-  it('sidebar searches chats and collapses', () => {
+  it('sidebar search opens a dialog and does not filter history', () => {
     const onCollapse = vi.fn();
     render(<Sidebar {...sidebarProps({
       onCollapse,
@@ -248,9 +262,12 @@ describe('signed in app shell', () => {
     expect(screen.getByText('Personal workspace')).toBeTruthy();
     expect(screen.getByText('My documents')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Search chats' }));
-    fireEvent.change(screen.getByLabelText('Search chat history'), { target: { value: 'paper' } });
-    expect(screen.queryByText('Lease questions')).toBeNull();
-    expect(screen.getByText('Paper summary')).toBeTruthy();
+    const dialog = screen.getByRole('dialog', { name: 'Search chats' });
+    fireEvent.change(within(dialog).getByLabelText('Search chat history'), { target: { value: 'paper' } });
+    expect(within(dialog).queryByText('Lease questions')).toBeNull();
+    expect(within(dialog).getByText('Paper summary')).toBeTruthy();
+    // Sidebar history stays complete behind the dialog.
+    expect(within(document.querySelector('[data-slot="sidebar"]')).getByText('Lease questions')).toBeTruthy();
     // Collapse toggle lives in the workspace topbar, not the sidebar.
     expect(screen.queryByRole('button', { name: 'Collapse sidebar' })).toBeNull();
   });
