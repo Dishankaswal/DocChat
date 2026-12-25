@@ -11,6 +11,7 @@
 - Maximum two active login sessions with device-limit screen, active-session management and server-side revocation.
 
 ### Fixed
+- Hybrid retrieval: lexical ranking now always runs over every selected document and is interleaved with semantic results. Previously, when all selected documents were indexed and semantic search fell below the 0.35 similarity threshold (short multi-topic documents index as a single diluted chunk), lexical retrieval was skipped and the chat abstained despite the fact being present. Found by the authenticated production eval on 25 December 2026 (overall 11/24, fact recall 8/22, abstention 5/5, citations 16/16 single-document and 4/6 multi-document; see docs/EVAL_PRODUCTION.md). Production re-eval after deploy is still required.
 - Search chats stays top-anchored with a stationary input while results resize smoothly; sidebar history scrolls independently without appearing behind the footer, and route transitions no longer translate workspace content.
 - Settings active sessions show the live device count and confirm sign-out of another device in a dialog; password re-authentication now sends the Turnstile token Supabase CAPTCHA requires, so correct passwords no longer fail as password errors. Export and Delete account buttons stay on one line.
 - Account deletion now checks every storage and row cleanup result and pages through all stored originals before deleting the user.
