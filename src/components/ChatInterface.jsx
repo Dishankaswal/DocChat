@@ -119,6 +119,9 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
     }
   }, []);
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
+  const [pendingPrompt, setPendingPrompt] = useState('');
+  const [selectorOpenRequest, setSelectorOpenRequest] = useState(0);
+  const pendingSubmitRef = useRef(false);
   // Store the preferred viewer width in pixels, independent of the
   // sidebar. CSS clamps it against the live remaining workspace only
   // when necessary, and restores the preference when space returns.
@@ -233,6 +236,34 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
   const viewerCitationNo = route?.params?.get('citation') || null;
   const textareaRef = useRef(null);
 
+  // Suggested prompts are document questions. With no eligible
+  // document selected they must not create a chat or an AI request:
+  // preserve the prompt, open the existing selector, and submit
+  // only from its Continue action. Dismissing the selector cancels.
+  const eligibleSelectedCount = chat.files.filter(
+    (file) => chat.selectedFiles.includes(file.id)
+      && !['failed', 'processing'].includes(file.ingestion_status)
+  ).length;
+  const handleSuggestedPrompt = useCallback((prompt) => {
+    if (!prompt || chat.loading || pendingSubmitRef.current) return;
+    if (eligibleSelectedCount > 0) {
+      chat.sendMessage(prompt);
+      return;
+    }
+    setPendingPrompt(prompt);
+    setSelectorOpenRequest((n) => n + 1);
+  }, [chat, eligibleSelectedCount]);
+  const continuePendingPrompt = useCallback((prompt) => {
+    if (!prompt || pendingSubmitRef.current) return;
+    pendingSubmitRef.current = true;
+    setPendingPrompt('');
+    chat.sendMessage(prompt);
+    // sendMessage guards on its own loading state; release the
+    // duplicate-submit latch once this tick has handed off.
+    window.setTimeout(() => { pendingSubmitRef.current = false; }, 0);
+  }, [chat]);
+  const cancelPendingPrompt = useCallback(() => setPendingPrompt(''), []);
+
   // Keyboard shortcuts (Cmd/Ctrl+K new chat, Cmd/Ctrl+/ focus the
   // composer) live at shell level so they work from every route.
   // Focus is requested through state and applied in an effect once
@@ -251,6 +282,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
     }
   }, [view, focusRequest]);
   const goNewChat = useCallback(() => {
+    setPendingPrompt('');
     newChat();
     onNavigate?.('/app');
     setFocusRequest((n) => n + 1);
@@ -632,7 +664,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
             selectedFiles={chat.selectedFiles}
             loading={chat.loading}
             copiedId={chat.copiedId}
-            onSendPrompt={selectionPending || selectionUnavailable ? undefined : chat.sendMessage}
+            onSendPrompt={selectionPending || selectionUnavailable ? undefined : handleSuggestedPrompt}
             promptsDisabled={selectionPending || selectionUnavailable}
             onCopy={chat.copyAnswer}
             onRegenerate={chat.regenerateLastAnswer}
@@ -665,6 +697,10 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
           filesError={chat.filesError}
           onRetryLoad={chat.refreshFiles}
           onSelectFiles={chat.selectFiles}
+          pendingPrompt={pendingPrompt}
+          selectorOpenRequest={selectorOpenRequest}
+          onContinuePendingPrompt={continuePendingPrompt}
+          onCancelPendingPrompt={cancelPendingPrompt}
         />
           </>
         )}

@@ -451,7 +451,7 @@ async function chatAnswer({ supabase, ai, user, body, signal, requestId, started
   if (documentIds.length) {
     let result = await supabase
       .from('file_uploads')
-      .select('id, file_name, extracted_info, indexed_at, index_truncated')
+      .select('id, file_name, extracted_info, indexed_at, index_truncated, ingestion_status')
       .eq('user_id', user.id)
       .in('id', documentIds);
     if (result.error) {
@@ -465,6 +465,9 @@ async function chatAnswer({ supabase, ai, user, body, signal, requestId, started
     documents = result.data || [];
     if (documents.length !== documentIds.length) {
       return jsonError('One or more selected documents were not found', 404);
+    }
+    if (documents.some((doc) => ['failed', 'processing'].includes(doc.ingestion_status))) {
+      return jsonError('One or more selected documents are not ready yet', 409);
     }
   }
 
