@@ -1,4 +1,4 @@
-/* global window, getComputedStyle */
+/* global window, getComputedStyle, document, MutationObserver */
 // Run against the actual Vite app, using synthetic data intercepted at
 // the network boundary. Never needs production credentials or user files.
 import assert from 'node:assert/strict';
@@ -58,7 +58,7 @@ function fixturePdf() {
   return Buffer.from(body);
 }
 
-async function setup(context, theme) {
+async function setup(context, theme, options = {}) {
   const now = Math.floor(Date.now() / 1000);
   const user = { id: 'fixture-user', email: 'tester@example.test', aud: 'authenticated', role: 'authenticated', user_metadata: { full_name: 'Test User' }, app_metadata: {}, created_at: time };
   const token = [Buffer.from('{"alg":"HS256","typ":"JWT"}').toString('base64url'), Buffer.from(JSON.stringify({ sub: user.id, exp: now + 3600, role: 'authenticated' })).toString('base64url'), 'fixture'].join('.');
@@ -79,6 +79,17 @@ async function setup(context, theme) {
       return route.fulfill({ body: fixturePdf(), contentType: 'application/pdf', headers: cors });
     }
     const table = path.split('/').at(-1);
+    const query = new URL(req.url()).searchParams;
+    if (options.delay && ['file_uploads', 'chats', 'chat_messages', 'chat_files'].includes(table)) {
+      await new Promise((resolve) => setTimeout(resolve, options.delay));
+    }
+    if (options.fail && table === 'chat_messages') return route.fulfill({ status: 400, json: { message: 'Fixture request failed' }, headers: cors });
+    if (table === 'chats' && query.has('id') && query.get('id') !== 'eq.fixture-chat') {
+      return route.fulfill({ json: [], headers: cors });
+    }
+    if (table === 'chat_files' && options.selected) {
+      return route.fulfill({ json: files.slice(0, 2).map((file) => ({ file_id: file.id })), headers: cors });
+    }
     const data = table === 'file_uploads' ? files : table === 'chats' ? [{ id: 'fixture-chat', title: 'Acceptance conversation', updated_at: time }] : table === 'chat_messages' ? messages : table === 'user' ? user : [];
     return route.fulfill({ json: data, headers: cors });
   });
@@ -180,15 +191,113 @@ async function sidebarSequence(page, theme, withPdf) {
   check((await aside.boundingBox()).width > start + 20, `${theme}: manual sidebar resize`);
 }
 
+async function reloadSequence(context, page, theme, options) {
+  const path = '/app/chat/fixture-chat?document=fixture-file-0&page=1&chunk=0&citation=1';
+  const composer = page.locator('.input-wrapper');
+  const sidebar = page.locator('.minimalist-sidebar');
+  const canvas = page.locator('.pdf-page-canvas');
+  const ready = async () => {
+    await page.getByText('What is in the sample?', { exact: true }).waitFor();
+    await page.getByRole('button', { name: /Documents, 2 of 3/ }).waitFor();
+    await canvas.waitFor();
+  };
+  await context.addInitScript(() => {
+    window.__reloadFrames = [];
+    const sample = () => {
+      const welcome = Boolean(document.querySelector('.chat-empty-state'));
+      const empty = [...document.querySelectorAll('.no-chats-sidebar')].some((node) => node.textContent.includes('No chat history yet'));
+      const count = document.querySelector('.documents-btn')?.getAttribute('aria-label');
+      const theme = document.documentElement.dataset.theme;
+      const landing = Boolean(document.querySelector('.public-shell'));
+      if (welcome || empty || count || theme || landing) window.__reloadFrames.push({ welcome, empty, count, theme, landing });
+    };
+    new MutationObserver(sample).observe(document, { subtree: true, childList: true, attributes: true });
+  });
+  await page.goto(base + path);
+  await ready();
+  await page.getByRole('combobox', { name: 'Zoom level' }).selectOption('150');
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await page.getByRole('button', { name: 'Collapse sidebar' }).click();
+  await pause(page, 600);
+  const initialSidebar = (await sidebar.boundingBox()).width;
+  const initialViewer = (await page.locator('.document-viewer').boundingBox()).width;
+  await page.screenshot({ path: `${output}/${theme}-reload-loaded.png` });
+  options.delay = 1400;
+  for (let i = 0; i < 2; i += 1) {
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await composer.waitFor();
+    await pause(page, 300);
+    await page.screenshot({ path: `${output}/${theme}-reload-pending-${i}.png` });
+    if (!captureOnly) {
+      check(await page.getByRole('status', { name: 'Loading conversation messages' }).isVisible(), `${theme}: pending messages use skeleton`);
+      check(await page.getByRole('button', { name: 'Loading selected documents' }).isVisible(), `${theme}: pending selection uses placeholder`);
+      check(near((await sidebar.boundingBox()).width, initialSidebar), `${theme}: collapsed sidebar preserved during reload`);
+      check(near((await page.locator('.document-viewer').boundingBox()).width, initialViewer), `${theme}: PDF panel width reserved during reload`);
+    }
+    await ready();
+    await pause(page, 300);
+    const frames = await page.evaluate(() => window.__reloadFrames);
+    check(!frames.some((frame) => frame.welcome || frame.empty || frame.landing || frame.count?.includes('0 of')), `${theme}: no welcome, empty history, landing or incorrect counts during reload`);
+    check(!frames.some((frame) => frame.theme && frame.theme !== theme), `${theme}: correct theme throughout reload`);
+    check(await page.getByRole('spinbutton', { name: 'Page number' }).inputValue() === '2', `${theme}: PDF page restored`);
+    check(await page.getByRole('combobox', { name: 'Zoom level' }).inputValue() === '150', `${theme}: PDF zoom restored`);
+    check(page.url().endsWith(path), `${theme}: citation URL preserved`);
+    check(await page.locator('.document-viewer-excerpt').isVisible(), `${theme}: cited excerpt restored`);
+  }
+  await page.screenshot({ path: `${output}/${theme}-reload-restored.png` });
+  if (captureOnly) return;
+  options.delay = 0;
+  await page.goto(base + '/app');
+  await page.getByRole('heading', { name: 'Ready when you are.' }).waitFor();
+  await page.reload();
+  await page.getByRole('heading', { name: 'Ready when you are.' }).waitFor();
+  check(await page.getByRole('button', { name: /Documents, 0 of 3/ }).isVisible(), `${theme}: new-chat reload shows genuine empty selection`);
+  await page.goto(base + '/app/chat/invalid-chat');
+  await page.getByRole('alert').filter({ hasText: 'Could not load this conversation' }).waitFor();
+  check(!await page.locator('.chat-empty-state').count(), `${theme}: invalid URL has error not welcome`);
+  options.fail = true;
+  await page.goto(base + '/app/chat/fixture-chat');
+  await page.getByRole('alert').filter({ hasText: 'Could not load this conversation' }).waitFor();
+  options.fail = false;
+  await page.getByRole('button', { name: 'Retry conversation' }).click();
+  await page.getByText('What is in the sample?', { exact: true }).waitFor();
+  check(!await page.locator('.chat-empty-state').count(), `${theme}: failed request recovers on retry`);
+  await page.getByRole('button', { name: 'Expand sidebar' }).click();
+  await pause(page);
+  const expanded = (await sidebar.boundingBox()).width;
+  options.delay = 1000;
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Page.reload', { ignoreCache: true });
+  await page.getByRole('status', { name: 'Loading conversation messages' }).waitFor();
+  check(near((await sidebar.boundingBox()).width, expanded), `${theme}: expanded sidebar width preserved on hard reload`);
+  check(await page.getByRole('status', { name: 'Loading chat history' }).isVisible(), `${theme}: history pending has skeleton`);
+  await page.getByText('What is in the sample?', { exact: true }).waitFor();
+  check(!await page.locator('.document-viewer').count(), `${theme}: closed PDF stays closed`);
+  await cdp.detach();
+  options.delay = 0;
+  await page.goto(base + '/app');
+  await page.getByRole('button', { name: /Documents, 0 of 3/ }).click();
+  await page.getByRole('checkbox', { name: /Select document Acceptance sample/ }).check();
+  await page.getByRole('checkbox', { name: /Select document Research notes/ }).check();
+  await page.reload();
+  await page.getByRole('button', { name: /Documents, 2 of 3/ }).waitFor();
+  check(await page.getByRole('heading', { name: 'Ready when you are.' }).isVisible(), `${theme}: unsent new-chat document selections survive reload`);
+}
+
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ headless: true });
 try {
   for (const theme of ['light', 'dark']) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, recordVideo: { dir: output, size: { width: 1440, height: 900 } } });
     try {
-      await setup(context, theme);
+      const reloadOnly = process.env.DOCCHAT_RELOAD_ONLY === '1';
+      const options = reloadOnly ? { selected: true, delay: 0 } : {};
+      await setup(context, theme, options);
       const page = await context.newPage();
+      page.on('pageerror', (error) => console.error('Browser page error:', error.message));
+      page.on('console', (message) => { if (message.type() === 'error') console.error('Browser console:', message.text()); });
       page.setDefaultTimeout(12000);
+      if (reloadOnly) { await reloadSequence(context, page, theme, options); continue; }
       await page.goto(`${base}/app`);
       await page.getByRole('button', { name: /Documents, 0 of 3/ }).waitFor();
       await pause(page);
