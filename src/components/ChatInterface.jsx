@@ -462,7 +462,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
   ) : null;
 
   return (
-    <div className={`fullscreen-chat docsgpt-layout anything-layout proposed-layout${view === 'documents' ? ' documents-mode' : ''}${sidebarDragging ? ' sidebar-resizing' : ''}`}>
+    <div className={`fullscreen-chat docsgpt-layout anything-layout proposed-layout${sidebarDragging ? ' sidebar-resizing' : ''}`}>
       <Sidebar
         open={sidebarOpen}
         width={sidebarWidth}
