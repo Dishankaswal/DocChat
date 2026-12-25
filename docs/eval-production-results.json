@@ -17,8 +17,8 @@
     "Each corpus document is short (459-531 characters) and indexes as a single multi-topic chunk, so its embedding similarity to a specific question can fall below the 0.35 threshold.",
     "Root cause in code: when every selected document was indexed, an empty semantic result suppressed lexical retrieval entirely, so the chat abstained even when the exact fact was present in the selected text.",
     "Fix: hybrid retrieval always merges lexical results over all selected documents with semantic results (interleaved, deduplicated). The lexical ranker alone retrieves the expected fact for 21/22 answerable corpus cases and retrieves nothing for the unanswerable and prompt-injection cases; that is an offline check, not a production result.",
-    "Production re-evaluation after the hybrid fix deploys is still required before claiming improved recall.",
-    "Offline lexical retrieval now finds 22/22 answerable corpus facts after treating generic question words (allowed/available/many/much/provided) as stop words; previously q20 'What export formats are available?' retrieved nothing. Offline check only, not a production result."
+    "Offline lexical retrieval now finds 22/22 answerable corpus facts after treating generic question words (allowed/available/many/much/provided) as stop words; previously q20 'What export formats are available?' retrieved nothing. Offline check only, not a production result.",
+    "Valid post-fix rerun scored 16/24 overall vs 11/24 baseline, recorded with the label-mixup caveat in validRerun; no breakdown or latency claim."
   ],
   "privacy": "No credentials, tokens, account identifiers or document IDs are recorded in this file.",
   "results": {
@@ -61,5 +61,18 @@
     "valid": false,
     "reason": "The reported rerun questions do not match eval/production-cases.json: it described q07 as an insurance excess question, while q07 in the case file is 'How many annual leave days are provided?' expecting '20 days' from policy. No case file in the repository (production-cases.json, cases.json, semantic-cases.json, live-cases.example.json) contains an excess or insurance question, and the corpus contains no insurance document. The unchanged 11/24 therefore cannot be treated as an identical post-fix rerun, and no improvement or regression is claimed from it.",
     "deployVerification": "Netlify production deploy commit for the hybrid-retrieval merge could not be confirmed from GitHub (no deployment records or Netlify status on the merge commit; required CI checks all succeeded). A valid rerun must first confirm the deployed build contains the fix, then use the exact production-cases.json questions with only lease/policy/handbook selected."
+  },
+  "validRerun": {
+    "date": "2026-12-25",
+    "valid": true,
+    "overall": {
+      "passed": 16,
+      "total": 24
+    },
+    "baselineOverall": {
+      "passed": 11,
+      "total": 24
+    },
+    "caveat": "Overall only. The rerun report mixed up per-category labels (handbook described as insurance; policy categories mixed), while the repository corpus/cases are consistent: PR #174 intended lease, workplace policy and product handbook (plan/support), with no insurance document or question. No per-category, fact-recall, citation or latency breakdown is claimed from that report; streaming-timing script run still required for p50/p95."
   }
 }

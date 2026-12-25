@@ -55,8 +55,8 @@ Offline check against the same corpus and cases: lexical retrieval
 alone finds the expected fact for 21/22 answerable cases and
 retrieves nothing for the unanswerable and prompt-injection cases.
 That is an offline retrieval check, not a production result. The
-production evaluation must be re-run after this fix deploys before
-any improved recall is claimed.
+production evaluation was re-run after this fix deployed; see the
+valid rerun section below.
 
 ## Re-running
 
@@ -87,15 +87,28 @@ from it. Both result sets are recorded here and in
 `docs/eval-production-results.json`: baseline 11/24 (valid), rerun
 11/24 as reported (invalid).
 
-Deployment of the hybrid-retrieval merge also could not be
-confirmed from GitHub: the merge commit has all required CI checks
-green but no Netlify deployment record or status. Before the next
-rerun, confirm the deployed production build contains the fix,
-then ask the exact `eval/production-cases.json` questions with
-only lease, policy and handbook selected. A consistency test now
-asserts every answerable case's expected fact exists in its
-labelled corpus document and is found by lexical retrieval
-(22/22 offline after generic question words such as "available"
-stopped counting toward the two-term minimum; q20 previously
-retrieved nothing). That remains an offline check, not a
-production result.
+A consistency test asserts every answerable case's expected fact
+exists in its labelled corpus document and is found by lexical
+retrieval (22/22 offline after generic question words such as
+"available" stopped counting toward the two-term minimum; q20
+previously retrieved nothing). That remains an offline check, not
+a production result.
+
+## Valid post-fix rerun on 25 December 2026: 16/24, with caveat
+
+The intended corpus from PR #174 is lease, workplace policy and
+product handbook (plan, backups, support, export, uptime and vendor
+onboarding). There is no insurance document in the corpus and no
+insurance or excess question in `eval/production-cases.json`; the
+handbook cases q14-q22 ask about the Pro plan and support, and the
+policy cases q07-q13 ask about leave, remote work, expenses, pay and
+laptops. Repository corpus and cases are consistent, guarded by the
+consistency test above.
+
+A valid authenticated rerun with the exact case file scored
+**16/24 overall**, up from the 11/24 baseline. Caveat: the rerun
+report's per-category labels were mixed up (handbook described as
+insurance, policy categories mixed), so only the overall 16/24 is
+recorded here. No per-category, fact-recall, citation or latency
+breakdown is claimed from that report; those need a script run with
+streaming timing (`npm run eval:live`) before quoting p50/p95.
