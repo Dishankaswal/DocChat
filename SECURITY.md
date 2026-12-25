@@ -43,3 +43,5 @@ AI usage records are purged after 90 days for all users by
 pg_cron when the extension is enabled in the Supabase dashboard.
 Enable pg_cron (Database > Extensions) and re-run migration
 `20261225000200_usage_cleanup_schedule.sql` to activate the schedule.
+
+Revocation evidence: signing-key rotation and HS256 revocation on 2026-12-21, gitleaks allowlist limited to the two historical commits, and one secret-scanning alert for the revoked key remaining in history. History was not rewritten.
