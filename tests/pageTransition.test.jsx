@@ -161,8 +161,8 @@ describe('landing, sign-in, sign-up, demo and forgot-password crossfade', () => 
     expect(css).toContain('html:has(.public-shell)');
     expect(css).toContain('background: var(--landing-background)');
     expect(css).toContain('scrollbar-gutter: stable');
-    expect(css).toMatch(/\.page-enter \{\s*animation: page-crossfade-in 300ms/);
-    expect(css).toMatch(/\.page-leaving \{[^}]*animation: page-crossfade-out 300ms/);
+    expect(css).toMatch(/\.page-enter \{\s*animation: page-crossfade-in var\(--motion-panel\)/);
+    expect(css).toMatch(/\.page-leaving \{[^}]*animation: page-crossfade-out var\(--motion-panel\)/);
     expect(css).toMatch(/\.public-shell > \.lp,[\s\S]*?\.public-shell > \.gd-page,[\s\S]*?\.page-leaving-wrap > \.gd-page \{\s*background: transparent;/);
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.page-enter, \.page-leaving \{ animation: none; \}/);
     // Outgoing page holds while the incoming page fades in beneath.

@@ -106,7 +106,7 @@ describe('ocean splash after sign in', () => {
   it('fades smoothly and disables animation for reduced motion', () => {
     const css = readFileSync('src/index.css', 'utf8');
     expect(css).toContain('.ocean-splash-leaving { opacity: 0;');
-    expect(css).toContain('transition: opacity 350ms ease');
+    expect(css).toContain('transition: opacity var(--motion-panel) var(--ease-standard)');
     expect(css).toContain('@media (prefers-reduced-motion: reduce)');
     expect(css).toContain("url('./assets/auth-ocean.webp')");
   });
