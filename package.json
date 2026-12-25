@@ -41,7 +41,8 @@
     "eval:rag": "node scripts/eval-rag.mjs",
     "test:coverage": "vitest run --coverage",
     "audit:prod": "npm audit --omit=dev --audit-level=high",
-    "eval:live": "node scripts/eval-live.mjs"
+    "eval:live": "node scripts/eval-live.mjs",
+    "eval:semantic-local": "node scripts/eval-semantic-local.mjs"
   },
   "dependencies": {
     "@google/genai": "^1.28.0",
