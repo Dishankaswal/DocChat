@@ -168,7 +168,7 @@ describe('Settings active sessions', () => {
     expect(await screen.findByRole('heading', { name: 'Active sessions' })).toBeTruthy();
     expect(await screen.findByText('Safari on iPhone')).toBeTruthy();
     expect(screen.getByText('This device')).toBeTruthy();
-    expect(screen.getByText(/signed in on 2 of 2 devices/)).toBeTruthy();
+    expect(screen.getByText('2 of 2 devices')).toBeTruthy();
     expect(screen.getByText('Browser: Safari · Operating system: iPhone')).toBeTruthy();
     expect(screen.getAllByText(/Signed in .* · Last active/)).toHaveLength(2);
     expect(screen.getByText(/Current session/)).toBeTruthy();
