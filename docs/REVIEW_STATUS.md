@@ -32,8 +32,14 @@ non-sensitive documents.
   41-case local embedding simulation (4 documents, Recall@3 0.733,
   citation validity 0.667, grounding 0.733, unanswerable 9/11),
   explicitly not production pgvector or Gemini. The authenticated
-  semantic path still needs a user token and document IDs via
-  `scripts/eval-live.mjs`; that remains blocked on credentials.
+  production eval was run on 25 December 2026 (3 indexed
+  non-sensitive corpus documents, 24 labelled cases): overall
+  11/24, fact recall 8/22, abstention 5/5, single-document
+  citations 16/16, multi-document citations 4/6. Timing was
+  approximate UI observation only, so no TTFT or p50/p95 claim is
+  made. See `docs/EVAL_PRODUCTION.md` and
+  `docs/eval-production-results.json` (no credentials or document
+  IDs recorded).
 
 ## 12 tasks
 
@@ -42,9 +48,9 @@ non-sensitive documents.
 | 1 | Revoke leaked key, secret scan | Mostly done | Key revoked 21 Dec 2026 (signing-key rotation, HS256 revoked), recorded in SECURITY.md; full-history gitleaks in CI with allowlist only for the two revoked-key commits. The revoked key remains in git history; history was not rewritten. |
 | 2 | Chat saving and RLS | Done | Real Postgres 16 + pgvector CI applies migrations twice and runs two-user/anon isolation; chat-save rollback, selection sync, no re-save on load, queued saves (#152, #155). |
 | 3 | Server prompts, durable quotas | Done | Server-built prompts, forged assistant history dropped, quota fails closed with 503, no in-memory fallback (#151). |
-| 4 | Retrieval correctness | Mostly done | Mixed indexed/unindexed, threshold and truncation handling; pgvector schema exercised in CI. Live semantic ranking quality still unmeasured. |
+| 4 | Retrieval correctness | Partial | Production eval measured weak fact recall (8/22): short multi-topic documents index as one chunk and can fall below the 0.35 similarity threshold, and an empty semantic result previously suppressed lexical retrieval for indexed documents. Hybrid semantic+lexical retrieval now always runs; production re-eval after deploy is still required. |
 | 5 | Document ingestion | Mostly done | Private originals, status, aligned limits, storage errors surfaced, orphan cleanup, failed/processing documents unselectable, verbatim text/PDF text layer, AI-extracted labelling (#152, #153). |
-| 6 | Grounding and evals | Partial | Local lexical + semantic-simulation evals and demo live results above; authenticated production eval prepared (3-doc corpus, 24 cases, docs/EVAL_PRODUCTION.md) but blocked on DOCCHAT_TOKEN/DOCCHAT_DOCUMENT_IDS env credentials. |
+| 6 | Grounding and evals | Partial | Local lexical + semantic-simulation evals, demo live results, and the authenticated production eval above (11/24 overall, fact recall 8/22, abstention 5/5, citations 16/16 single-document and 4/6 multi-document; timing UI-approximate only). Re-run after the hybrid-retrieval fix deploys, with streaming timing, before claiming improvement. |
 | 7 | Prompt injection, markdown, CSP | Done | Markdown/link neutralisation; viewer uses in-panel PDF.js instead of framing Supabase, live-verified; CSP tests in suite. |
 | 8 | Error handling, observability | Mostly done | Retry, request IDs, stop/retry UI; deletion and upload paths now check errors (#151, #152). |
 | 9 | CI hardening | Done | Audit gate, coverage, eval, full-history secret scan, real-Postgres job, branch protection with required checks (#155). |
@@ -68,8 +74,11 @@ non-sensitive documents.
    layer with page markers, scanned/image extraction labelled
    AI-extracted, summaries kept out of citable chunks.
 7. Evals: local eval unchanged in scope and labelled as such; live
-   script plus public-demo results recorded; authenticated semantic
-   eval remains open.
+   script, public-demo results and the authenticated production
+   eval (11/24, fact recall 8/22) recorded in
+   `docs/EVAL_PRODUCTION.md`. Weak recall root-caused to
+   single-chunk dilution plus suppressed lexical fallback; hybrid
+   retrieval fix landed, production re-eval still open.
 8. Upload/selection edges: fixed and tested (#152).
 9. Forged history: client assistant turns dropped (#151).
 10. Chat-save gaps: rollback, selection sync, no load re-save, queued
@@ -91,8 +100,9 @@ non-sensitive documents.
 
 Strong prototype / MVP for non-sensitive documents. Not
 production-ready for confidential documents while on the Gemini free
-tier. Open/blocked items: authenticated semantic live eval (needs
-token/document IDs), paid-plan auth features,
+tier. Open/blocked items: production re-eval after the
+hybrid-retrieval fix deploys (current measured fact recall is only
+8/22), paid-plan auth features,
 production dashboard re-verification (CAPTCHA/password/session
 settings were verified 24-25 Dec; no destructive production tests
 were run), and the revoked key's presence in history. Monitoring:

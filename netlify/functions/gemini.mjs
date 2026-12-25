@@ -490,9 +490,16 @@ async function chatAnswer({ supabase, ai, user, body, signal, requestId, started
       mode = 'local';
     }
   }
-  const local = mode === 'semantic'
-    ? []
-    : retrieveLocally(question, mode === 'mixed' ? unindexedDocs : documents);
+  // Hybrid retrieval: always run the lexical ranker over every
+  // selected document, including indexed ones. Short multi-topic
+  // documents can form a single chunk whose embedding similarity to
+  // a specific question falls below MIN_SIMILARITY; previously that
+  // empty semantic result suppressed local retrieval entirely and
+  // the chat abstained even though the exact fact was in the
+  // selected text. Lexical results are merged (deduplicated) with
+  // semantic ones, and the ranker's two-term minimum still keeps
+  // off-topic questions empty.
+  const local = documents.length ? retrieveLocally(question, documents) : [];
   const chunks = mergeRetrievalResults(semantic, local);
   if (documents.length && chunks.length) {
     mode = semantic.length && local.length ? 'mixed' : semantic.length ? 'semantic' : 'local';

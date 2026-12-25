@@ -114,9 +114,12 @@ flowchart TD
    pgvector behind Row Level Security.
 2. On each question, the server embeds the query and calls
    `match_document_chunks` (similarity threshold 0.35) for the most
-   relevant sections from the selected documents only. Selected
-   documents with no stored chunks are ranked locally on the server
-   and merged in, so a mixed selection never silently drops a file.
+   relevant sections from the selected documents only, and always
+   merges in lexical ranking over every selected document (hybrid
+   retrieval, interleaved and deduplicated). That matters for short
+   multi-topic documents that index as one chunk: a specific
+   question can fall below the similarity threshold even though the
+   exact fact is in the text.
 3. The server builds the prompt: rules in the system instruction,
    document text delimited as untrusted data. The model must cite
    sources inline (`[1]`, `[2]`); invented citation numbers are
@@ -333,9 +336,16 @@ unanswerable 10/10 correctly empty**, local retrieval latency
 p50 ≈ 0.13 ms / p95 ≈ 1 ms on a laptop. That latency is the offline
 keyword ranker on tiny documents — it is **not** a production or
 semantic-search latency claim, and no sub-2-second claim is made.
-The pgvector path is not covered by this offline eval; it needs a
-live Supabase project to measure. Citation markers in answers are
-validated against the retrieved set and invented numbers stripped.
+The pgvector path is not covered by this offline eval. It was
+measured separately against authenticated production on 25 December
+2026 (3 indexed non-sensitive documents, 24 labelled cases):
+overall 11/24, fact recall 8/22, abstention 5/5, single-document
+citations 16/16, multi-document citations 4/6, with timing from
+approximate UI observation only (no TTFT/p50/p95 claim). See
+`docs/EVAL_PRODUCTION.md`. Hybrid retrieval was added in response;
+a production re-run is required before claiming improved recall.
+Citation markers in answers are validated against the retrieved set
+and invented numbers stripped.
 
 ## 🧠 Engineering Decisions
 
@@ -372,8 +382,8 @@ validated against the retrieved set and invented numbers stripped.
 ## 💡 Future Improvements
 
 - Server-side text extraction from Storage, lifting the 4 MB cap
-- Hybrid retrieval (vector + keyword) with reranking, and a live
-  semantic-search eval against a real Supabase project
+- Retrieval reranking, and a production re-eval with streaming
+  timing after hybrid retrieval
 - DOCX document parsing, end-to-end browser tests, screenshot/GIF
 
 ## 🔏 Privacy and data flow

@@ -155,6 +155,17 @@ describe('audit Phase A retrieval helpers', () => {
     expect(merged.map((c) => c.documentId)).toEqual(['a', 'b']);
   });
 
+  it('interleaves hybrid results so lexical matches are not crowded out', () => {
+    const semantic = Array.from({ length: 8 }, (_, i) => ({
+      documentId: 's', chunkIndex: i,
+    }));
+    const merged = mergeRetrievalResults(semantic, [
+      { documentId: 'policy', chunkIndex: 0 },
+    ]);
+    expect(merged).toHaveLength(8);
+    expect(merged[1]).toMatchObject({ documentId: 'policy', chunkIndex: 0 });
+  });
+
   it('removes citation markers outside the retrieved set', () => {
     expect(sanitizeAnswerCitations('Rent [1]. Fake [9].', [{ citation: 1 }]))
       .toBe('Rent [1]. Fake .');
