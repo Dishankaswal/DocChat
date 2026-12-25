@@ -1814,10 +1814,11 @@
   inset: 0;
   z-index: 10020;
   display: grid;
-  place-items: center;
-  padding: 16px;
+  justify-items: center;
+  align-items: start;
+  padding: max(16px, calc((100dvh - min(560px, calc(100dvh - 32px))) / 2)) 16px 16px;
   background: rgba(0, 0, 0, 0.45);
-  animation: chat-search-fade 150ms ease-out;
+  animation: chat-search-fade 180ms ease-out;
 }
 .chat-search-dialog {
   display: flex;
@@ -1832,7 +1833,7 @@
   box-shadow:
     0 24px 64px rgba(0, 0, 0, 0.28),
     0 4px 16px rgba(0, 0, 0, 0.14);
-  animation: chat-search-in 150ms ease-out;
+  animation: chat-search-in 180ms ease-out;
 }
 @keyframes chat-search-fade {
   from { opacity: 0; }
@@ -1842,6 +1843,8 @@
   from { opacity: 0; transform: translateY(4px) scale(0.99); }
   to { opacity: 1; transform: none; }
 }
+.chat-search-overlay.closing { opacity: 0; transition: opacity 180ms ease-in; pointer-events: none; }
+.chat-search-dialog.closing { opacity: 0; transform: translateY(4px) scale(0.99); transition: opacity 180ms ease-in, transform 180ms ease-in; }
 .chat-search-header {
   display: flex;
   align-items: center;
@@ -1896,6 +1899,11 @@
 }
 .chat-search-body {
   min-height: 0;
+  overflow: hidden;
+  transition: height 200ms ease;
+}
+.chat-search-body-inner {
+  max-height: calc(min(560px, calc(100dvh - 32px)) - 57px);
   overflow-y: auto;
   scrollbar-gutter: stable;
   padding: 8px;
@@ -1990,4 +1998,27 @@
   .fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-dropdown button.destructive {
     transition: none;
   }
+}
+
+/* Final interaction polish: header/footer never participate in
+   history scrolling; only .sidebar-content scrolls. Opaque footer
+   prevents history showing behind Settings/account controls. */
+.fullscreen-chat.proposed-layout .minimalist-sidebar { min-height: 0; }
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-header,
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-footer { flex: none; }
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-footer {
+  position: relative;
+  z-index: 2;
+  background: var(--sidebar);
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-search-body, .chat-search-overlay.closing, .chat-search-dialog.closing { transition: none; }
 }
