@@ -108,6 +108,8 @@ function Sidebar({
   // inline in the sidebar, so opening it never shifts history or
   // expands a collapsed rail. It closes on route changes.
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchClosing, setSearchClosing] = useState(false);
+  const [searchBodyHeight, setSearchBodyHeight] = useState(null);
   const [query, setQuery] = useState('');
   const [activeSearchIndex, setActiveSearchIndex] = useState(0);
   const [menuChatId, setMenuChatId] = useState(null);
@@ -122,6 +124,8 @@ function Sidebar({
   const searchRef = useRef(null);
   const searchTriggerRef = useRef(null);
   const searchDialogRef = useRef(null);
+  const searchBodyInnerRef = useRef(null);
+  const searchCloseTimerRef = useRef(null);
   const searchListId = useId().replace(/:/g, '');
   const rootRef = useRef(null);
   const accountTriggerRef = useRef(null);
@@ -235,6 +239,8 @@ function Sidebar({
     if (accountOpen) setAccountOpen(false);
     if (searchOpen) {
       setSearchOpen(false);
+      setSearchClosing(false);
+      setSearchBodyHeight(null);
       setQuery('');
       setActiveSearchIndex(0);
     }
@@ -265,6 +271,23 @@ function Sidebar({
     if (searchOpen) searchRef.current?.focus();
   }, [searchOpen]);
 
+  // Animate only the results region. The dialog is top-anchored and
+  // its header is outside this measured region, so typing or clearing
+  // never moves the input. Content taller than the cap scrolls inside.
+  useEffect(() => {
+    if (!searchOpen || !searchBodyInnerRef.current) return undefined;
+    const inner = searchBodyInnerRef.current;
+    const measure = () => {
+      const cap = Math.max(0, Math.min(560, window.innerHeight - 32) - 57);
+      setSearchBodyHeight(Math.min(inner.scrollHeight, cap));
+    };
+    measure();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    observer?.observe(inner);
+    window.addEventListener('resize', measure);
+    return () => { observer?.disconnect(); window.removeEventListener('resize', measure); };
+  }, [searchOpen, query, historyStatus, searchResults.length]);
+
   useEffect(() => {
     if (!searchOpen || !searchResults.length) return;
     document
@@ -274,24 +297,35 @@ function Sidebar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchOpen, activeSearch, searchResults.length]);
 
-  const closeSearch = useCallback((returnFocus = true) => {
-    setSearchOpen(false);
-    setQuery('');
-    setActiveSearchIndex(0);
+  const closeSearch = useCallback((returnFocus = true, immediate = false) => {
+    const finish = () => {
+      setSearchOpen(false);
+      setSearchClosing(false);
+      setSearchBodyHeight(null);
+      setQuery('');
+      setActiveSearchIndex(0);
+    };
     setActiveNav((current) => (current === 'search' ? null : current));
     if (returnFocus) searchTriggerRef.current?.focus();
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (immediate || reduced) { finish(); return; }
+    setSearchClosing(true);
+    window.clearTimeout(searchCloseTimerRef.current);
+    searchCloseTimerRef.current = window.setTimeout(finish, 180);
   }, []);
 
   const handleSearchNav = () => {
     setActiveNav('search');
     setQuery('');
     setActiveSearchIndex(0);
+    setSearchClosing(false);
+    setSearchBodyHeight(null);
     setSearchOpen(true);
   };
 
   const selectSearchChat = (chat) => {
     if (!chat) return;
-    closeSearch();
+    closeSearch(true, true);
     setActiveNav(null);
     onLoadChat(chat.id);
   };
@@ -704,12 +738,12 @@ function Sidebar({
       </aside>
       {searchOpen && createPortal(
         <div
-          className="chat-search-overlay"
+          className={`chat-search-overlay${searchClosing ? ' closing' : ''}`}
           onMouseDown={(e) => { if (e.target === e.currentTarget) closeSearch(); }}
         >
           <div
             ref={searchDialogRef}
-            className="chat-search-dialog"
+            className={`chat-search-dialog${searchClosing ? ' closing' : ''}`}
             role="dialog"
             aria-modal="true"
             aria-label="Search chats"
@@ -745,7 +779,8 @@ function Sidebar({
                 {ICONS.x}
               </button>
             </div>
-            <div className="chat-search-body">
+            <div className="chat-search-body" style={searchBodyHeight == null ? undefined : { height: `${searchBodyHeight}px` }}>
+              <div className="chat-search-body-inner" ref={searchBodyInnerRef}>
               {historyStatus === 'loading' ? (
                 <p className="chat-search-empty" role="status">Loading chat history…</p>
               ) : historyStatus === 'error' ? (
@@ -788,6 +823,7 @@ function Sidebar({
                   </div>
                 </>
               )}
+              </div>
             </div>
           </div>
         </div>,

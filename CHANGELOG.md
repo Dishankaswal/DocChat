@@ -9,6 +9,7 @@
 - Maximum two active login sessions with device-limit screen, active-session management and server-side revocation.
 
 ### Fixed
+- Search chats stays top-anchored with a stationary input while results resize smoothly; sidebar history scrolls independently without appearing behind the footer, and route transitions no longer translate workspace content.
 - Settings active sessions show the live device count and confirm sign-out of another device in a dialog; password re-authentication now sends the Turnstile token Supabase CAPTCHA requires, so correct passwords no longer fail as password errors. Export and Delete account buttons stay on one line.
 - Account deletion now checks every storage and row cleanup result and pages through all stored originals before deleting the user.
 - AI quota reservation fails closed with 503 when the durable quota function is unavailable, instead of using an in-memory fallback.

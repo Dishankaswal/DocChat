@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 
 vi.mock('../src/supabaseClient.js', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },
@@ -104,23 +104,28 @@ describe('search chats dialog', () => {
   });
 
   it('closes on Escape, outside click and the close button, returning focus', () => {
+    vi.useFakeTimers();
     render(<Sidebar {...sidebarProps()} />);
     const trigger = screen.getByRole('button', { name: 'Search chats' });
 
     let dialog = openSearch();
     fireEvent.keyDown(within(dialog).getByLabelText('Search chat history'), { key: 'Escape' });
+    act(() => vi.advanceTimersByTime(180));
     expect(screen.queryByRole('dialog', { name: 'Search chats' })).toBeNull();
     expect(document.activeElement).toBe(trigger);
 
     dialog = openSearch();
     fireEvent.mouseDown(dialog.closest('.chat-search-overlay'));
+    act(() => vi.advanceTimersByTime(180));
     expect(screen.queryByRole('dialog', { name: 'Search chats' })).toBeNull();
     expect(document.activeElement).toBe(trigger);
 
     dialog = openSearch();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close search' }));
+    act(() => vi.advanceTimersByTime(180));
     expect(screen.queryByRole('dialog', { name: 'Search chats' })).toBeNull();
     expect(document.activeElement).toBe(trigger);
+    vi.useRealTimers();
   });
 
   it('opens from the collapsed rail without expanding it and handles no chats', () => {
@@ -185,7 +190,10 @@ describe('stability and delete-hover CSS', () => {
     expect(sidebar).toContain('border-radius: 14px');
     expect(sidebar).toContain('box-shadow:');
     expect(sidebar).toContain('z-index: 10020');
-    expect(sidebar).toContain('place-items: center');
+    expect(sidebar).toContain('align-items: start');
+    expect(sidebar).toContain('transition: height 200ms ease');
+    expect(sidebar).toContain('.chat-search-body-inner');
+    expect(sidebar).toContain('overscroll-behavior: contain');
     expect(sidebar).not.toContain('.sidebar-chat-search');
     expect(css('src/index.css')).not.toContain('.sidebar-chat-search');
     expect(css('src/components/chat/Sidebar.jsx')).not.toContain('sidebar-chat-search');

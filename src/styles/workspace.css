@@ -2776,7 +2776,7 @@
 .fullscreen-chat.proposed-layout .document-viewer-image { max-width: 100%; display: block; margin: 0 auto; border-radius: 6px; }
 
 /* Restrained transitions (mount-only, no replay on state updates). */
-@keyframes ui-page-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@keyframes ui-page-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ui-chip-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
 @keyframes ui-menu-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .fullscreen-chat.proposed-layout .documents-workspace, .fullscreen-chat.proposed-layout .app-panel-scroll { animation: ui-page-in 200ms ease-out; }
@@ -3443,7 +3443,9 @@
 .proposed-layout .documents-workspace,
 .proposed-layout .app-panel-scroll,
 .proposed-layout .document-viewer-scroll,
-.proposed-layout .document-selector .sources-list {
+.proposed-layout .document-selector .sources-list,
+.proposed-layout .help-scroll,
+.proposed-layout .settings-scroll {
   scrollbar-gutter: stable;
 }
 
