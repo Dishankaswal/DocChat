@@ -194,6 +194,12 @@ function App() {
   // device-limit screen; error fails closed with a retry.
   const [gate, setGate] = useState({ status: 'checking', sessions: [], maxSessions: 2, message: '' });
   const [sessionNotice, setSessionNotice] = useState('');
+  // Intentional sign-out in progress. While set, the route guard
+  // stands down and the landing page renders directly, so the
+  // SIGNED_OUT emission cannot bounce the workspace through the
+  // sign-in page on its way home.
+  const [signingOut, setSigningOut] = useState(false);
+  const signingOutRef = useRef(false);
   const registeredForRef = useRef(null);
   const gateAttemptRef = useRef(0);
   const initialSessionCheckedRef = useRef(false);
@@ -395,23 +401,48 @@ function App() {
   }, [session, gate.status]);
 
   const handleLogout = async () => {
-    // Free the registry slot first, best effort, then sign out
-    // locally only: the supabase-js default is global, which would
-    // sign out every device and defeat the 2-session limit. Idle
-    // expiry is the backstop if release fails.
+    if (signingOutRef.current) return;
+    // Claim the transition before any await: navigate straight to
+    // the landing page and hold the route guard off until cleanup
+    // finishes. Previously signOut emitted SIGNED_OUT while the
+    // route was still the workspace, so the guard redirected to
+    // /signin and mounted it for a frame before this navigated
+    // home. Replace keeps Back from restoring the workspace entry.
+    signingOutRef.current = true;
+    setSigningOut(true);
+    setShowSplash(false);
+    setAppReady(false);
     gateAttemptRef.current += 1;
     registeredForRef.current = null;
-    await sessionClient.release().catch(() => {});
-    const { error } = await supabase.auth.signOut({ scope: 'local' });
-    if (error) throw error;
-    setGate({ status: 'checking', sessions: [], maxSessions: 2, message: '' });
     navigate('/', { replace: true });
+    try {
+      // Free the registry slot, best effort, then sign out locally
+      // only: the supabase-js default is global, which would sign
+      // out every device and defeat the 2-session limit. Idle
+      // expiry is the backstop if release fails.
+      await sessionClient.release().catch(() => {});
+      const { error } = await supabase.auth.signOut({ scope: 'local' });
+      if (error) throw error;
+    } catch (err) {
+      // Cleanup failed: hand control back to the guard. A session
+      // that is still valid returns to the workspace; one that was
+      // cleared locally is redirected to sign-in by the guard.
+      signingOutRef.current = false;
+      setSigningOut(false);
+      if (sessionRef.current) navigate('/app', { replace: true });
+      throw err;
+    }
+    sessionRef.current = null;
+    setSession(null);
+    setGate({ status: 'checking', sessions: [], maxSessions: 2, message: '' });
+    signingOutRef.current = false;
+    setSigningOut(false);
   };
 
   // Route guards, applied once the session check has finished.
   // Redirects replace the current entry so Back never loops.
   useEffect(() => {
-    if (loading || authError) return;
+    if (loading || authError || signingOut) return;
     if (route.name === 'not-found') {
       navigate(session ? '/app' : '/', { replace: true });
     } else if (!session && route.name === 'app') {
@@ -420,7 +451,7 @@ function App() {
     } else if (session && (route.name === 'auth' || route.name === 'demo' || route.name === 'landing')) {
       navigate(safeNext(route.params.get('next')) || '/app', { replace: true });
     }
-  }, [loading, authError, session, route]);
+  }, [loading, authError, signingOut, session, route]);
 
   const openAuth = (mode) => navigate(AUTH_PATHS[mode]);
   const openDemo = () => navigate('/demo');
@@ -443,13 +474,21 @@ function App() {
 
   return (
     <ErrorBoundary>
-      {route.name === 'reset' || (session && gate.status === 'blocked') || (!session && (route.name === 'landing' || route.name === 'demo'
+      {signingOut || route.name === 'reset' || (session && gate.status === 'blocked') || (!session && (route.name === 'landing' || route.name === 'demo'
         || (route.name === 'auth' && ['login', 'signup', 'forgot'].includes(route.authMode || 'login')))) ? (
         // One shell element for all three pages: navigation swaps
         // only the child, so the shell, its Fluid Blue canvas and the
         // leaving snapshot are never remounted during the crossfade.
         <PublicShell theme={theme} leaving={leaving}>
-          {session && gate.status === 'blocked' && route.name !== 'reset' ? (
+          {signingOut ? (
+            <LandingPage
+              animateEnter={pageEnter.animate}
+              focusHeading={pageEnter.focusHeading}
+              onSignIn={() => openAuth('login')}
+              onGetStarted={() => openAuth('signup')}
+              onDemo={openDemo}
+            />
+          ) : session && gate.status === 'blocked' && route.name !== 'reset' ? (
             <DeviceLimit
               sessions={gate.sessions}
               maxSessions={gate.maxSessions}
@@ -515,6 +554,12 @@ function App() {
             />
           )}
         </PublicShell>
+      ) : !session && route.name === 'app' ? (
+        // Protected route without a session (direct access or Back
+        // after sign-out): the guard is redirecting to sign-in, so
+        // show the shell skeleton rather than flashing auth UI or
+        // any authenticated content.
+        <AppShellSkeleton route={route} />
       ) : !session ? (
         <div className="auth-container">
           <button
