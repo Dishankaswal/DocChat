@@ -4,6 +4,7 @@
 ## Unreleased
 
 ### Added
+- Premium landing-page motion: staggered hero entrance, once-only scroll reveals, smooth FAQ expansion and refined hover states using shared motion tokens, with reduced-motion support. Approved design, content and workspace are unchanged.
 - Audit hardening: CI actions/images pinned immutably with a full dependency audit gate, scheduled all-user 90-day AI usage cleanup, server-side document-selection validation (400/404/409), pre-migration fallbacks removed, and a labelled local semantic eval simulation.
 - Suggested prompts with no document selected open the document selector with a Continue action instead of creating an empty chat or AI request; dismissing cancels the pending prompt.
 - Search chats is a centred dialog with recent chats, keyboard navigation and stable workspace layout.

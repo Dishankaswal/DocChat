@@ -361,3 +361,23 @@ describe('landing page phase 7', () => {
     expect(hookSource).toContain('window.setTimeout(() => ripple.remove(), 240)');
   });
 });
+
+describe('landing premium motion', () => {
+  it('staggers hero and reveals sections once', () => {
+    const { container } = renderLanding();
+    expect(container.querySelectorAll('.lp-hero-line')).toHaveLength(3);
+    expect(container.querySelector('.lp-preview-wrap')).toBeTruthy();
+    expect(container.querySelectorAll('[data-reveal]').length).toBeGreaterThan(15);
+    expect(landingCss).toContain('@keyframes lp-enter');
+    expect(landingCss).toContain('.lp-motion-ready [data-reveal].is-revealed');
+    expect(tokens).toContain('--motion-entrance: 440ms');
+    expect(tokens).toContain('--ease-premium');
+    expect(landingSource).toContain('observer.unobserve(entry.target)');
+  });
+  it('faq panels stay mounted for smooth height transition', () => {
+    const { container } = renderLanding();
+    expect(container.querySelectorAll('.lp-faq-panel')).toHaveLength(8);
+    expect(container.querySelectorAll('.lp-faq-panel.is-open')).toHaveLength(1);
+    expect(landingCss).toContain('grid-template-rows: 0fr');
+  });
+});

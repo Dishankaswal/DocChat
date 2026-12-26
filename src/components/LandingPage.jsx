@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import './LandingPage.css';
 import { useCursorRipple } from '../hooks/useCursorRipple';
 import { THEME_CHANGE_EVENT, resolvedTheme, setThemePreference } from '../utils/theme';
@@ -104,7 +104,7 @@ function Logo({ size = 28 }) {
 
 function SectionHead({ label, title, description }) {
   return (
-    <div className="lp-section-head">
+    <div className="lp-section-head" data-reveal>
       <p className="lp-label">{label}</p>
       <h2>{title}</h2>
       <p className="lp-section-desc">{description}</p>
@@ -300,13 +300,13 @@ function Faq() {
               </button>
             </h3>
             <div
-              className="lp-faq-panel"
+              className={`lp-faq-panel${open ? ' is-open' : ''}`}
               id={`lp-faq-panel-${index}`}
               role="region"
               aria-labelledby={`lp-faq-button-${index}`}
-              hidden={!open}
+              aria-hidden={!open}
             >
-              <p>{answer}</p>
+              <div className="lp-faq-panel-inner"><p>{answer}</p></div>
             </div>
           </div>
         );
@@ -333,6 +333,30 @@ function LandingPage({ onSignIn, onGetStarted, onDemo, animateEnter = false, foc
 
   // Blue click ripple, shared with the sign-in page.
   useCursorRipple(rootRef);
+
+  // Scroll reveals: once only, opacity/transform, no replay.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!root) return undefined;
+    const items = [...root.querySelectorAll('[data-reveal]')];
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || typeof IntersectionObserver === 'undefined') {
+      items.forEach((el) => el.classList.add('is-revealed'));
+      return undefined;
+    }
+    root.classList.add('lp-motion-ready');
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-revealed');
+          observer.unobserve(entry.target);
+          window.setTimeout(() => entry.target.style.removeProperty('--reveal-delay'), 700);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: '0px 0px -8% 0px' });
+    items.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, []);
 
   const toggleTheme = () => {
     // Same shared preference as the app: light by default, explicit
@@ -409,16 +433,16 @@ function LandingPage({ onSignIn, onGetStarted, onDemo, animateEnter = false, foc
       <main id="landing-main">
         <section className="lp-hero" id="top">
           <div className="lp-container lp-hero-inner">
-            <p className="lp-hero-label">Your document intelligence workspace</p>
+            <p className="lp-hero-label lp-hero-enter" style={{ '--enter-delay': '0ms' }}>Your document intelligence workspace</p>
             <h1 ref={headingRef} tabIndex={-1} className="page-enter-heading">
-              <span>Your documents.</span>
-              <span>Your answers.</span>
-              <span className="lp-hero-accent">Backed by sources.</span>
+              <span className="lp-hero-line" style={{ '--enter-delay': '80ms' }}>Your documents.</span>
+              <span className="lp-hero-line" style={{ '--enter-delay': '160ms' }}>Your answers.</span>
+              <span className="lp-hero-accent lp-hero-line" style={{ '--enter-delay': '240ms' }}>Backed by sources.</span>
             </h1>
-            <p className="lp-hero-desc">
+            <p className="lp-hero-desc lp-hero-enter" style={{ '--enter-delay': '320ms' }}>
               Upload your documents, ask questions in natural language, and get answers you can actually verify.
             </p>
-            <div className="lp-cta-row">
+            <div className="lp-cta-row lp-hero-enter" style={{ '--enter-delay': '400ms' }}>
               <button type="button" className="lp-btn lp-btn-primary lp-btn-large" onClick={onGetStarted}>
                 Get started free
               </button>
@@ -426,9 +450,9 @@ function LandingPage({ onSignIn, onGetStarted, onDemo, animateEnter = false, foc
                 Try the demo
               </button>
             </div>
-            <p className="lp-hero-note">No account required for the demo.</p>
-            <WorkspacePreview />
-            <ul className="lp-capabilities" aria-label="Capabilities">
+            <p className="lp-hero-note lp-hero-enter" style={{ '--enter-delay': '440ms' }}>No account required for the demo.</p>
+            <div className="lp-preview-wrap lp-hero-enter" style={{ '--enter-delay': '480ms' }}><WorkspacePreview /></div>
+            <ul className="lp-capabilities" data-reveal aria-label="Capabilities">
               <li>{I.files}<span>Multiple file formats</span></li>
               <li>{I.book}<span>Source-grounded answers</span></li>
               <li>{I.panelRight}<span>Integrated source viewer</span></li>
@@ -444,8 +468,8 @@ function LandingPage({ onSignIn, onGetStarted, onDemo, animateEnter = false, foc
               description="Everything you need to turn documents into useful answers."
             />
             <div className="lp-feature-grid">
-              {FEATURES.map(([icon, title, text]) => (
-                <article className="lp-card" key={title}>
+              {FEATURES.map(([icon, title, text], index) => (
+                <article className="lp-card" key={title} data-reveal style={{ '--reveal-delay': `${(index % 3) * 80}ms` }}>
                   <span className="lp-card-icon" aria-hidden="true">{I[icon]}</span>
                   <div className="lp-card-text">
                     <h3>{title}</h3>
@@ -465,8 +489,8 @@ function LandingPage({ onSignIn, onGetStarted, onDemo, animateEnter = false, foc
               description="Four simple steps. No complicated setup."
             />
             <ol className="lp-steps">
-              {STEPS.map(([number, icon, title, text]) => (
-                <li className="lp-step" key={number}>
+              {STEPS.map(([number, icon, title, text], index) => (
+                <li className="lp-step" key={number} data-reveal style={{ '--reveal-delay': `${index * 80}ms` }}>
                   <span className="lp-step-number" aria-hidden="true">{number}</span>
                   <span className="lp-card-icon" aria-hidden="true">{I[icon]}</span>
                   <div className="lp-card-text">
@@ -486,7 +510,7 @@ function LandingPage({ onSignIn, onGetStarted, onDemo, animateEnter = false, foc
               title="Experience DocChat yourself."
               description="Explore a sample document. No uploads or account needed."
             />
-            <InteractiveDemo />
+            <div data-reveal><InteractiveDemo /></div>
             <p className="lp-demo-full">
               Want the full guided demo?{' '}
               <button type="button" className="lp-text-button" onClick={onDemo}>Open the demo</button>
@@ -502,8 +526,8 @@ function LandingPage({ onSignIn, onGetStarted, onDemo, animateEnter = false, foc
               description="Understand what DocChat uses and manage your own workspace."
             />
             <div className="lp-data-grid">
-              {DATA_CARDS.map(([icon, title, text]) => (
-                <article className="lp-data-card" key={title}>
+              {DATA_CARDS.map(([icon, title, text], index) => (
+                <article className="lp-data-card" key={title} data-reveal style={{ '--reveal-delay': `${index * 80}ms` }}>
                   <span className="lp-card-icon" aria-hidden="true">{I[icon]}</span>
                   <div className="lp-card-text">
                     <h3>{title}</h3>
@@ -512,7 +536,7 @@ function LandingPage({ onSignIn, onGetStarted, onDemo, animateEnter = false, foc
                 </article>
               ))}
             </div>
-            <p className="lp-data-note">
+            <p className="lp-data-note" data-reveal>
               Your documents and chats are stored privately for your account. Relevant document
               text is sent to Google Gemini to answer questions, so please do not upload
               sensitive documents. You can delete a document, or your whole account, at any time.
@@ -527,12 +551,12 @@ function LandingPage({ onSignIn, onGetStarted, onDemo, animateEnter = false, foc
               title="Frequently asked questions."
               description="Everything you need to get started with DocChat."
             />
-            <Faq />
+            <div data-reveal><Faq /></div>
           </div>
         </section>
 
         <section className="lp-final">
-          <div className="lp-container lp-final-inner">
+          <div className="lp-container lp-final-inner" data-reveal>
             <Logo size={44} />
             <h2>Stop searching. Start understanding.</h2>
             <p>Turn your documents into conversations, insights and answers you can verify.</p>
