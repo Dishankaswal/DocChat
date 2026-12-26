@@ -2,7 +2,7 @@
 import { createRef, useState } from 'react';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import Composer from '../src/components/chat/Composer.jsx';
 
 afterEach(() => cleanup());
@@ -90,6 +90,86 @@ describe('suggested prompt document gate', () => {
     fireEvent.click(screen.getByRole('button', { name: /Documents, 0 of 2/ }));
     expect(screen.queryByText('Select a document to continue.')).toBeNull();
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('keeps Continue footer mounted through exit, cancels only after it completes', () => {
+    vi.useFakeTimers();
+    const onSubmit = vi.fn();
+    const { container } = render(<Harness onSubmit={onSubmit} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Suggested prompt' }));
+    fireEvent.click(screen.getByLabelText('Select document lease.pdf'));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    // Footer and panel content survive the whole exit animation so
+    // the bottom-anchored panel cannot shrink or move its top edge.
+    const panel = container.querySelector('#composer-documents-panel');
+    expect(panel.className).toContain('closing');
+    expect(screen.getByText('Select a document to continue.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Continue', hidden: true }).disabled).toBe(true);
+    act(() => { vi.advanceTimersByTime(179); });
+    expect(container.querySelector('#composer-documents-panel')).toBeTruthy();
+    expect(screen.getByText('Select a document to continue.')).toBeTruthy();
+    act(() => { vi.advanceTimersByTime(1); });
+    expect(container.querySelector('#composer-documents-panel')).toBeNull();
+    expect(onSubmit).not.toHaveBeenCalled();
+    // State reset after exit: manual reopen has no pending bar.
+    fireEvent.click(screen.getByRole('button', { name: /Documents, 1 of 2/ }));
+    expect(screen.queryByText('Select a document to continue.')).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('Continue keeps footer through exit and submits once', () => {
+    vi.useFakeTimers();
+    const onSubmit = vi.fn();
+    const { container } = render(<Harness onSubmit={onSubmit} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Suggested prompt' }));
+    fireEvent.click(screen.getByLabelText('Select document lease.pdf'));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('#composer-documents-panel').className).toContain('closing');
+    expect(screen.getByText('Select a document to continue.')).toBeTruthy();
+    act(() => { vi.advanceTimersByTime(180); });
+    expect(container.querySelector('#composer-documents-panel')).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it('rapid open and close cycles do not flicker or resurrect pending UI', () => {
+    vi.useFakeTimers();
+    const onSubmit = vi.fn();
+    const { container } = render(<Harness onSubmit={onSubmit} />);
+    for (let i = 0; i < 5; i += 1) {
+      fireEvent.click(screen.getByRole('button', { name: 'Suggested prompt' }));
+      expect(screen.getByText('Select a document to continue.')).toBeTruthy();
+      fireEvent.mouseDown(document.body);
+      expect(container.querySelector('#composer-documents-panel').className).toContain('closing');
+      expect(screen.getByText('Select a document to continue.')).toBeTruthy();
+      act(() => { vi.advanceTimersByTime(60); });
+      // Manual reopen mid-exit completes cancellation cleanly.
+      fireEvent.click(screen.getByRole('button', { name: /Documents, 0 of 2/ }));
+      expect(container.querySelector('#composer-documents-panel').className).not.toContain('closing');
+      expect(screen.queryByText('Select a document to continue.')).toBeNull();
+      fireEvent.keyDown(document, { key: 'Escape' });
+      act(() => { vi.advanceTimersByTime(180); });
+      expect(container.querySelector('#composer-documents-panel')).toBeNull();
+    }
+    expect(onSubmit).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it('footer preservation holds in light and dark themes', () => {
+    vi.useFakeTimers();
+    for (const theme of ['light', 'dark']) {
+      document.documentElement.dataset.theme = theme;
+      const { container, unmount } = render(<Harness onSubmit={vi.fn()} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Suggested prompt' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Close document selector' }));
+      expect(container.querySelector('#composer-documents-panel').className).toContain('closing');
+      expect(screen.getByText('Select a document to continue.')).toBeTruthy();
+      act(() => { vi.advanceTimersByTime(180); });
+      expect(container.querySelector('#composer-documents-panel')).toBeNull();
+      unmount();
+    }
+    delete document.documentElement.dataset.theme;
+    vi.useRealTimers();
   });
 
   it('wiring: suggested prompts route through gate, selected retain direct send, server validates readiness', () => {

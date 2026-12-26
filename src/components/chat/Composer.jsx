@@ -54,6 +54,10 @@ const Composer = forwardRef(function Composer(
 ) {
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
+  // Snapshot of the pending-prompt footer kept mounted for the whole
+  // exit animation. The panel is bottom-anchored, so unmounting the
+  // footer at dismissal start shrinks it and moves its top edge.
+  const [closingFooter, setClosingFooter] = useState(false);
   const [query, setQuery] = useState('');
   const [panelMaxHeight, setPanelMaxHeight] = useState(null);
   const wrapRef = useRef(null);
@@ -63,6 +67,8 @@ const Composer = forwardRef(function Composer(
   const closeTimerRef = useRef(null);
   const openRef = useRef(false);
   const pendingRef = useRef('');
+  // Prompt whose cancellation is deferred until the exit completes.
+  const dismissedPromptRef = useRef('');
   const continueSubmittedRef = useRef(false);
   pendingRef.current = pendingPrompt;
 
@@ -76,21 +82,41 @@ const Composer = forwardRef(function Composer(
 
   // Exit animation completes before unmount; reopening cancels it.
   // Reduced motion dismisses immediately. Selections are never
-  // touched by dismissal.
+  // touched by dismissal. The pending-prompt footer stays mounted
+  // until the exit finishes and the prompt is only cancelled then,
+  // so panel dimensions and anchor never change mid-animation.
   const close = (refocus = false, { cancelPending = true } = {}) => {
     if (refocus) triggerRef.current?.focus();
-    if (cancelPending && pendingRef.current) {
-      pendingRef.current = '';
-      onCancelPendingPrompt?.();
-    }
     if (!openRef.current) return;
     openRef.current = false;
     setOpen(false);
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-    if (reduced) { setClosing(false); return; }
+    if (reduced) {
+      if (cancelPending && pendingRef.current) {
+        pendingRef.current = '';
+        onCancelPendingPrompt?.();
+      }
+      setClosingFooter(false);
+      setClosing(false);
+      return;
+    }
+    if (pendingRef.current) setClosingFooter(true);
+    if (cancelPending && pendingRef.current) {
+      dismissedPromptRef.current = pendingRef.current;
+    }
     setClosing(true);
     window.clearTimeout(closeTimerRef.current);
-    closeTimerRef.current = window.setTimeout(() => setClosing(false), 180);
+    closeTimerRef.current = window.setTimeout(() => {
+      setClosing(false);
+      setClosingFooter(false);
+      // Cancel only the prompt that was dismissed; a suggested
+      // prompt chosen during the exit replaces it and survives.
+      if (dismissedPromptRef.current && pendingRef.current === dismissedPromptRef.current) {
+        pendingRef.current = '';
+        onCancelPendingPrompt?.();
+      }
+      dismissedPromptRef.current = '';
+    }, 180);
   };
   // The panel is positioned relative to the composer in CSS. It follows
   // every animated height/width change without measuring viewport offsets
@@ -103,6 +129,16 @@ const Composer = forwardRef(function Composer(
   const openPanel = () => {
     measurePanel();
     window.clearTimeout(closeTimerRef.current);
+    // Reopening during the exit: a manual reopen completes the
+    // dismissal cancellation (the footer leaves while the panel is
+    // still at the start of its fade-in), while a new suggested
+    // prompt has already replaced the dismissed one and is kept.
+    if (dismissedPromptRef.current && pendingRef.current === dismissedPromptRef.current) {
+      pendingRef.current = '';
+      onCancelPendingPrompt?.();
+    }
+    dismissedPromptRef.current = '';
+    setClosingFooter(false);
     setClosing(false);
     openRef.current = true;
     setOpen(true);
@@ -152,6 +188,9 @@ const Composer = forwardRef(function Composer(
     continueSubmittedRef.current = true;
     const prompt = pendingPrompt;
     pendingRef.current = '';
+    // Parent clears pendingPrompt on continue; snapshot the footer
+    // first so the panel keeps its dimensions through the exit.
+    setClosingFooter(true);
     close(false, { cancelPending: false });
     onContinuePendingPrompt?.(prompt);
   };
@@ -350,13 +389,13 @@ const Composer = forwardRef(function Composer(
                   </div>
                 </>
               )}
-              {pendingPrompt && (
+              {(pendingPrompt || closingFooter) && (
                 <div className="sources-pending-prompt">
                   <span role="status">Select a document to continue.</span>
                   <button
                     type="button"
                     className="sources-continue-btn"
-                    disabled={!eligibleSelected.length || loading}
+                    disabled={closing || !pendingPrompt || !eligibleSelected.length || loading}
                     onClick={continuePendingPrompt}
                   >
                     Continue

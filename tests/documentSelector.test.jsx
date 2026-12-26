@@ -187,7 +187,7 @@ describe('documents dropdown dismissal', () => {
     const css = readFileSync('src/styles/workspace.css', 'utf8');
     expect(css).toContain('animation: document-selector-in var(--motion-base) var(--ease-out)');
     expect(css).toContain('animation: document-selector-out var(--motion-base) var(--ease-in) forwards');
-    expect(css).toContain('transform: translateY(2px)');
+    expect(css).toContain('transform: translateY(5px)');
     expect(css).toContain('max-width: calc(100vw - 32px)');
     expect(css).toContain('.document-selector.closing');
     expect(css).toMatch(/prefers-reduced-motion: reduce\) \{\s*\.fullscreen-chat\.proposed-layout \.document-selector/);
