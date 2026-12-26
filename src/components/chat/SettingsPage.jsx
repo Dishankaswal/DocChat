@@ -13,7 +13,7 @@ import {
   storedThemePreference,
 } from '../../utils/theme';
 import { fetchFunction } from '../../utils/authHeaders';
-import { createSessionLimit } from '../../utils/sessionLimit';
+import { createSessionLimit, getCachedSessions, prefetchSessions, invalidateSessionsCache } from '../../utils/sessionLimit';
 import { formatSessionWhen } from '../DeviceLimit';
 import Turnstile, { TURNSTILE_SITE_KEY } from '../Turnstile';
 
@@ -425,7 +425,12 @@ function RevokeSessionDialog({ pending, onClose, onConfirm, fallbackRef, captcha
 // a Turnstile token. If this device is no longer active
 // (revoked elsewhere), sign out locally instead of showing a list.
 function ActiveSessions({ sessionClient = defaultSessionClient, onSignOut, captchaSiteKey }) {
-  const [state, setState] = useState({ status: 'loading', sessions: [], maxSessions: 2, message: '' });
+  const [state, setState] = useState(() => {
+    const cached = getCachedSessions();
+    return cached
+      ? { status: 'ready', sessions: cached.result.sessions, maxSessions: cached.result.maxSessions, message: '' }
+      : { status: 'loading', sessions: [], maxSessions: 2, message: '' };
+  });
   const [pending, setPending] = useState(null);
   const headingRef = useRef(null);
 
@@ -438,21 +443,21 @@ function ActiveSessions({ sessionClient = defaultSessionClient, onSignOut, captc
     return true;
   };
 
-  const load = async () => {
+  const load = async (force = false) => {
     try {
-      await applyResult(await sessionClient.list());
+      await applyResult(await prefetchSessions(sessionClient, { force }));
     } catch (err) {
       if (err?.code === 'session_not_active' || err?.status === 403) {
         await onSignOut?.();
         return;
       }
-      setState({ status: 'error', sessions: [], maxSessions: 2, message: err?.message || 'Could not load your active sessions.' });
+      setState((prev) => (prev.status === 'ready' ? prev
+        : { status: 'error', sessions: [], maxSessions: 2, message: err?.message || 'Could not load your active sessions.' }));
     }
   };
 
   useEffect(() => {
     // Loading the session registry, an external system.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
     // Load once when the Account tab mounts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -464,9 +469,10 @@ function ActiveSessions({ sessionClient = defaultSessionClient, onSignOut, captc
         ? await sessionClient.revokeOthers(password, captchaToken)
         : await sessionClient.revoke(pending.session.handle, password, captchaToken);
       setPending(null);
+      invalidateSessionsCache();
       if (await applyResult(result)) {
         // Refresh so last-active times and labels are current.
-        await load();
+        await load(true);
       }
       // The revoked row (and its button) is gone, so focus lands
       // on the section heading instead of being lost.
@@ -499,19 +505,32 @@ function ActiveSessions({ sessionClient = defaultSessionClient, onSignOut, captc
         ) : `Your account can be signed in on ${state.maxSessions} devices at a time.`}
       </p>
       {state.status === 'loading' && (
-        <p className="settings-row-desc settings-sessions-status" role="status">Loading active sessions</p>
+        <div className="settings-card settings-sessions-card" role="status" aria-label="Loading active sessions">
+          <ul className="settings-sessions-list" aria-hidden="true">
+            {[0, 1].map((row) => (
+              <li key={row} className="settings-session-row settings-session-skeleton">
+                <span className="settings-session-icon settings-skeleton-block" />
+                <span className="settings-session-text">
+                  <span className="settings-skeleton-line settings-skeleton-line-title" />
+                  <span className="settings-skeleton-line" />
+                  <span className="settings-skeleton-line settings-skeleton-line-short" />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {state.status === 'error' && (
         <>
           <p className="settings-error" role="alert">{state.message}</p>
-          <button type="button" className="settings-btn settings-btn-outline settings-sessions-retry" onClick={() => { setState({ status: 'loading', sessions: [], maxSessions: 2, message: '' }); load(); }}>
+          <button type="button" className="settings-btn settings-btn-outline settings-sessions-retry" onClick={() => { setState({ status: 'loading', sessions: [], maxSessions: 2, message: '' }); load(true); }}>
             Retry
           </button>
         </>
       )}
       {state.status === 'ready' && (
         <>
-          <div className="settings-card settings-sessions-card">
+          <div className="settings-card settings-sessions-card settings-sessions-reveal">
             <ul className="settings-sessions-list">
               {sessions.map((session) => (
                 <li key={session.handle} className="settings-session-row">
@@ -864,6 +883,11 @@ export default function SettingsPage({
     onTabChange?.(id === 'data' ? 'privacy' : id);
   };
   const tabRefs = useRef([]);
+  useEffect(() => {
+    // Prefetch active sessions on entering Settings so the Account
+    // tab renders from cache; failures surface there, not here.
+    prefetchSessions(sessionClient || defaultSessionClient).catch(() => {});
+  }, [sessionClient]);
 
   const onTabKeyDown = (event, index) => {
     let next = null;
@@ -912,6 +936,7 @@ export default function SettingsPage({
         aria-labelledby={`settings-tab-${activeTab}`}
         className="settings-tabpanel"
       >
+        <div key={activeTab} className="settings-panel-enter">
         {activeTab === 'general' && <AppearanceSection />}
         {activeTab === 'account' && (
           <AccountSection
@@ -931,6 +956,7 @@ export default function SettingsPage({
             captchaSiteKey={captchaSiteKey}
           />
         )}
+        </div>
       </div>
     </section>
   );

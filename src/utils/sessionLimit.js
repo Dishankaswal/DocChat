@@ -153,3 +153,49 @@ export function startSessionHeartbeat({
     doc?.removeEventListener?.('visibilitychange', onVisibility);
   };
 }
+
+// --- Active-sessions list cache -------------------------------------
+// The list endpoint is a Netlify function round trip plus an RPC, so
+// opening Settings -> Account used to wait on it every time. Cache
+// the last active result in memory only (never localStorage: device
+// labels are account data), deduplicate concurrent requests, and let
+// Settings prefetch on entry so the Account tab usually renders
+// instantly, then revalidate in the background. The server remains
+// the authority for the 2-device limit; a stale list can only affect
+// display, and revoke still re-authenticates server-side.
+export const SESSIONS_CACHE_FRESH_MS = 15000;
+let sessionsCache = null; // { result, at }
+let sessionsInflight = null;
+let sessionsGeneration = 0;
+
+export function getCachedSessions(now = Date.now()) {
+  if (!sessionsCache) return null;
+  return { result: sessionsCache.result, fresh: now - sessionsCache.at < SESSIONS_CACHE_FRESH_MS };
+}
+
+export function invalidateSessionsCache() {
+  sessionsGeneration += 1;
+  sessionsCache = null;
+  sessionsInflight = null;
+}
+
+export function prefetchSessions(client, { force = false } = {}) {
+  if (!client || typeof client.list !== 'function') return Promise.reject(new SessionLimitError('Session service unavailable.'));
+  if (!force) {
+    const cached = getCachedSessions();
+    if (cached?.fresh) return Promise.resolve(cached.result);
+  }
+  if (sessionsInflight) return sessionsInflight;
+  const generation = sessionsGeneration;
+  sessionsInflight = client.list()
+    .then((result) => {
+      if (generation === sessionsGeneration && result.status === 'active') {
+        sessionsCache = { result, at: Date.now() };
+      }
+      return result;
+    })
+    .finally(() => {
+      if (generation === sessionsGeneration) sessionsInflight = null;
+    });
+  return sessionsInflight;
+}

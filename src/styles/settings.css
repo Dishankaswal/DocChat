@@ -763,3 +763,35 @@
 @media (max-width: 640px) {
   .proposed-layout .settings-session-row { flex-wrap: wrap; }
 }
+
+/* Tab panel only animates on switch; title and tabs stay put, so
+   headings never ghost or duplicate during the transition. */
+@keyframes settings-panel-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.proposed-layout .settings-panel-enter {
+  animation: settings-panel-enter var(--motion-route) var(--ease-premium) both;
+}
+@keyframes settings-sessions-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.proposed-layout .settings-sessions-reveal {
+  animation: settings-sessions-reveal var(--motion-base) var(--ease-standard) both;
+}
+/* Skeleton rows reserve the loaded card height (two device rows)
+   so content does not jump when sessions arrive. */
+.proposed-layout .settings-skeleton-block,
+.proposed-layout .settings-skeleton-line {
+  display: block;
+  border-radius: 6px;
+  background: var(--sidebar-hover);
+}
+.proposed-layout .settings-skeleton-line { height: 12px; margin: 3px 0; width: 55%; }
+.proposed-layout .settings-skeleton-line-title { width: 38%; height: 14px; }
+.proposed-layout .settings-skeleton-line-short { width: 30%; }
+@media (prefers-reduced-motion: reduce) {
+  .proposed-layout .settings-panel-enter,
+  .proposed-layout .settings-sessions-reveal { animation: none; }
+}

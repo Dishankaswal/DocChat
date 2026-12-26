@@ -212,7 +212,10 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
   // which reverse the order direction). The sidebar, header and
   // composer stay mounted and stationary, and nothing remounts,
   // so scroll, focus and loaded state survive the transition.
-  const routeMotionKey = `${view}:${routeChatId || ''}:${route?.params?.get('tab') || ''}`;
+  // Settings tab is excluded: animating the whole settings scroll
+  // region (title + tabs) on a tab switch ghosted the headings.
+  // SettingsPage animates only its tab panel instead.
+  const routeMotionKey = `${view}:${routeChatId || ''}`;
   const [routeMotion, setRouteMotion] = useState({ key: routeMotionKey, className: '' });
   if (routeMotionKey !== routeMotion.key) {
     const viewOrder = { home: 0, documents: 1, help: 2, settings: 3 };

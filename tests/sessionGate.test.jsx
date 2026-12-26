@@ -22,6 +22,9 @@ vi.mock('../src/supabaseClient.js', () => ({
 }));
 
 vi.mock('../src/utils/sessionLimit.js', () => ({
+  getCachedSessions: () => null,
+  prefetchSessions: (client) => client.list(),
+  invalidateSessionsCache: () => {},
   createSessionLimit: () => ({
     register: (...args) => gateState.register(...args),
     heartbeat: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
