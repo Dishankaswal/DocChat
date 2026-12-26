@@ -19,6 +19,9 @@ vi.mock('../src/supabaseClient.js', () => ({
 
 // Session gate: register resolves active so the workspace opens.
 vi.mock('../src/utils/sessionLimit.js', () => ({
+  getCachedSessions: () => null,
+  prefetchSessions: (client) => client.list(),
+  invalidateSessionsCache: () => {},
   createSessionLimit: () => ({
     register: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
     heartbeat: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),

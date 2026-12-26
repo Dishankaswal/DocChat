@@ -14,6 +14,7 @@ import {
   createSessionLimit,
   decodeOwnSessionId,
   startSessionHeartbeat,
+  invalidateSessionsCache,
 } from './utils/sessionLimit';
 
 // Server-side 2-session limit client. The server is the authority;
@@ -298,6 +299,7 @@ function App() {
         setShowSplash(true);
       }
       if (event === 'SIGNED_OUT') {
+        invalidateSessionsCache();
         setShowSplash(false);
         setAppReady(false);
       }
@@ -341,6 +343,7 @@ function App() {
     const attempt = gateAttemptRef.current + 1;
     gateAttemptRef.current = attempt;
     try {
+      invalidateSessionsCache();
       const result = await sessionClient.register();
       if (gateAttemptRef.current !== attempt) return result;
       return applyGateResult(result);
@@ -412,6 +415,7 @@ function App() {
     // route was still the workspace, so the guard redirected to
     // /signin and mounted it for a frame before this navigated
     // home. Replace keeps Back from restoring the workspace entry.
+    invalidateSessionsCache();
     signingOutRef.current = true;
     setSigningOut(true);
     setShowSplash(false);

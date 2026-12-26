@@ -13,6 +13,7 @@
 - Maximum two active login sessions with device-limit screen, active-session management and server-side revocation.
 
 ### Fixed
+- Active sessions load faster: the list is prefetched when Settings opens, cached in memory with background revalidation and request deduplication, and skeleton rows reserve the card height while loading. Cache invalidates on login, logout and revocation. Settings tab switches now animate only the tab panel, so headings no longer ghost or shift.
 - Intentional sign-out goes directly from the workspace to the landing page without mounting the sign-in page. The route guard previously reacted to the SIGNED_OUT emission before sign-out navigated home, flashing sign-in; an intentional-sign-out state now holds the guard off and renders landing through cleanup, while involuntary session loss still redirects to sign-in with a notice and Back cannot restore authenticated content.
 - Document selector dismissal no longer jitters: the pending-prompt Continue footer stays mounted through the exit animation and the prompt is cancelled only after it completes, so the bottom-anchored panel keeps its dimensions and anchor. Opening and closing animate only opacity and a 5px vertical translation.
 - Lexical retrieval treats generic question words (allowed/available/many/much/provided) as stop words, so questions like "What export formats are available?" no longer retrieve nothing; a consistency test guards the production eval corpus against its case file after a mismatched rerun was recorded as invalid.
