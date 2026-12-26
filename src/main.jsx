@@ -10,6 +10,7 @@ import './styles/workspace.css';
 import './styles/documents.css';
 import './styles/settings.css';
 import './styles/help.css';
+import './styles/motion.css';
 
 initTheme();
 

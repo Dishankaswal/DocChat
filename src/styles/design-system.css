@@ -28,6 +28,9 @@
   --motion-slow: 220ms;
   --motion-panel: 280ms;
   --motion-entrance: 440ms;
+  --motion-route: 220ms;
+  --motion-exit: 160ms;
+  --motion-press: 120ms;
   --motion-stagger: 80ms;
   --ease-premium: cubic-bezier(.22,1,.36,1);
   --ease-standard: cubic-bezier(.2,.7,.2,1);
@@ -35,7 +38,7 @@
   --ease-in: cubic-bezier(.4,0,1,1);
 }
 @media (prefers-reduced-motion: reduce) {
-  :root { --motion-fast: 0.01ms; --motion-base: 0.01ms; --motion-slow: 0.01ms; --motion-panel: 0.01ms; --motion-entrance: 0.01ms; --motion-stagger: 0.01ms; }
+  :root { --motion-fast: 0.01ms; --motion-base: 0.01ms; --motion-slow: 0.01ms; --motion-panel: 0.01ms; --motion-entrance: 0.01ms; --motion-stagger: 0.01ms; --motion-route: 0.01ms; --motion-exit: 0.01ms; --motion-press: 0.01ms; }
 }
 :root,
 :root[data-theme='light'] {

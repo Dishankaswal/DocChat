@@ -138,6 +138,9 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
     return Math.max(320, Math.round(initialWorkspaceWidth * .39));
   });
   const [viewerDragging, setViewerDragging] = useState(false);
+  const [viewerClosing, setViewerClosing] = useState(false);
+  const viewerCloseTimerRef = useRef(null);
+  useEffect(() => () => window.clearTimeout(viewerCloseTimerRef.current), []);
   const workspaceRef = useRef(null);
   const availableViewerWidth = useCallback(() => Math.max(320,
     (workspaceRef.current?.clientWidth || initialWorkspaceWidth) - 360
@@ -204,6 +207,32 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
       leftChatId: routeChatId ? null : routeHistory.chatId,
     });
   }
+  // Shared route motion: only the content region animates on a
+  // view, chat or settings-tab change (including Back/Forward,
+  // which reverse the order direction). The sidebar, header and
+  // composer stay mounted and stationary, and nothing remounts,
+  // so scroll, focus and loaded state survive the transition.
+  const routeMotionKey = `${view}:${routeChatId || ''}:${route?.params?.get('tab') || ''}`;
+  const [routeMotion, setRouteMotion] = useState({ key: routeMotionKey, className: '' });
+  if (routeMotionKey !== routeMotion.key) {
+    const viewOrder = { home: 0, documents: 1, help: 2, settings: 3 };
+    const tabOrder = { '': 0, general: 0, account: 1, privacy: 2 };
+    const [prevView, , prevTab] = routeMotion.key.split(':');
+    const back = view !== prevView
+      ? (viewOrder[view] ?? 0) < (viewOrder[prevView] ?? 0)
+      : (tabOrder[route?.params?.get('tab') || ''] ?? 0) < (tabOrder[prevTab || ''] ?? 0);
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    setRouteMotion({
+      key: routeMotionKey,
+      className: reduced ? '' : back ? 'route-enter-back' : 'route-enter-forward',
+    });
+  }
+  useEffect(() => {
+    if (!routeMotion.className) return undefined;
+    const timer = window.setTimeout(
+      () => setRouteMotion((current) => ({ ...current, className: '' })), 300);
+    return () => window.clearTimeout(timer);
+  }, [routeMotion.className, routeMotion.key]);
   const previousRouteChatIdRef = useRef(undefined);
   // Derive the pending state during render, not after the route effect.
   // A direct existing-chat URL cannot ever be interpreted as a new chat.
@@ -406,6 +435,8 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
     return () => observer.disconnect();
   }, [viewerOpen]);
   const openViewer = useCallback((file, citation) => {
+    window.clearTimeout(viewerCloseTimerRef.current);
+    setViewerClosing(false);
     setOpenedCitation(
       citation
         ? {
@@ -426,7 +457,15 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
   }, [view, chat.currentChatId, routeChatId, onNavigate]);
   const closeViewer = () => {
     const base = view === 'home' ? chatPath(chat.currentChatId) : appViewPath(view, chat.currentChatId);
-    onNavigate?.(base);
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || viewerClosing) { onNavigate?.(base); return; }
+    // Keep the preview mounted for one exit beat, then navigate.
+    // Interruptible: reopening clears the pending close below.
+    setViewerClosing(true);
+    viewerCloseTimerRef.current = window.setTimeout(() => {
+      setViewerClosing(false);
+      onNavigate?.(base);
+    }, 170);
   };
 
   const currentChat = chat.chats.find((c) => c.id === (routeChatId || chat.currentChatId)) ||
@@ -527,7 +566,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
 
       <div
         ref={workspaceRef}
-        className={`chat-workspace ${viewerOpen ? 'viewer-open' : ''}${viewerDragging ? ' viewer-dragging' : ''}`}
+        className={`chat-workspace ${viewerOpen ? 'viewer-open' : ''}${viewerClosing ? ' viewer-closing' : ''}${viewerDragging ? ' viewer-dragging' : ''}`}
         style={viewerOpen ? { '--viewer-width': `${viewerWidth}px` } : undefined}
       >
       <div className="chat-main-area">
@@ -604,7 +643,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
           {conversationMenu}
         </div>
         {view === 'documents' ? (
-          <div className="documents-workspace">
+          <div className={`documents-workspace ${routeMotion.className}`}>
             <DocumentsPage
               files={chat.files}
               selectedFiles={chat.selectedFiles}
@@ -634,11 +673,11 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
             />
           </div>
         ) : view === 'help' ? (
-          <div className="help-scroll">
+          <div className={`help-scroll ${routeMotion.className}`}>
             <HelpCentre />
           </div>
         ) : view === 'settings' ? (
-          <div className="settings-scroll">
+          <div className={`settings-scroll ${routeMotion.className}`}>
             <SettingsPage
               userDisplayName={userDisplayName}
               username={username}
@@ -654,7 +693,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
           </div>
         ) : (
           <>
-        <div className="chat-messages-area">
+        <div className={`chat-messages-area ${routeMotion.className}`}>
           <MessageList
             messages={conversationStatus === 'ready' ? chat.messages : []}
             conversationStatus={conversationStatus}

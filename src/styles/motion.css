@@ -1,0 +1,122 @@
+/*
+ * Shared motion system.
+ *
+ * One vocabulary for every surface, built on the tokens in
+ * design-system.css: opacity plus a subtle translation, premium
+ * ease-out for entrances, ease-in for exits, fast press feedback.
+ * Ordinary clicks stay local: only the element or region that
+ * changed animates, never the whole page, and the sidebar, header
+ * and composer are never part of a route transition. Animations
+ * are interruptible by construction (CSS animations restart or
+ * reverse from the current state) and collapse under
+ * prefers-reduced-motion via the token overrides plus the guards
+ * at the bottom of this file.
+ */
+
+/* Route entrances inside the workspace. The stage is the content
+ * region only; direction follows navigation order so browser
+ * Back and Forward read as reverse and forward motion. */
+@keyframes route-enter-forward {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes route-enter-back {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+.route-stage { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.fullscreen-chat.proposed-layout .route-enter-forward, .route-enter-forward { animation: route-enter-forward var(--motion-route) var(--ease-premium) both; }
+.fullscreen-chat.proposed-layout .route-enter-back, .route-enter-back { animation: route-enter-back var(--motion-route) var(--ease-premium) both; }
+
+/* Public pages: coordinated crossfade with a subtle rise. The
+ * outgoing snapshot drifts the opposite way so the pair reads as
+ * one movement in either direction, with no overlapping layout. */
+.page-enter { animation: route-enter-forward var(--motion-panel) var(--ease-premium) both; }
+.public-shell[data-motion-direction='back'] .page-enter { animation-name: route-enter-back; }
+.page-leaving { animation: page-leave-forward var(--motion-panel) var(--ease-premium) both; }
+.public-shell[data-motion-direction='back'] .page-leaving { animation-name: page-leave-back; }
+@keyframes page-leave-forward {
+  0% { opacity: 1; transform: none; }
+  35% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-4px); }
+}
+@keyframes page-leave-back {
+  0% { opacity: 1; transform: none; }
+  35% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(4px); }
+}
+
+/* Dialogs, menus and popovers share one entrance; components with
+ * a closing state (document selector, search dialog, viewer) keep
+ * their existing exit animations on the same tokens. */
+@keyframes motion-pop-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes motion-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.doc-dialog,
+.proposed-layout .settings-dialog,
+.proposed-layout .header-conversation-menu,
+.doc-menu,
+.sidebar-dropdown {
+  animation: motion-pop-in var(--motion-base) var(--ease-premium) both;
+}
+.doc-dialog-backdrop,
+.proposed-layout .settings-dialog-overlay {
+  animation: motion-fade-in var(--motion-base) var(--ease-out) both;
+}
+
+/* Document preview exit: the panel stays mounted for one exit
+ * beat, fading and sliding toward its edge, then unmounts. */
+@keyframes viewer-slide-out {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 0; transform: translateX(8px); }
+}
+.proposed-layout .chat-workspace.viewer-closing .document-viewer {
+  animation: viewer-slide-out var(--motion-exit) var(--ease-in) both;
+  pointer-events: none;
+}
+
+/* Press and focus feedback. Press is a local 2% settle on the
+ * control itself; resize handles and dividers are excluded so
+ * manual resizing keeps tracking the pointer with no lag. */
+button:not(:disabled):not(.sidebar-resize-handle):not(.viewer-divider) {
+  transition-property: background-color, border-color, color, box-shadow, opacity, transform;
+  transition-duration: var(--motion-press);
+  transition-timing-function: var(--ease-premium);
+}
+button:not(:disabled):not(.sidebar-resize-handle):not(.viewer-divider):active {
+  transform: scale(0.98);
+}
+.fullscreen-chat.proposed-layout button:focus-visible,
+.fullscreen-chat.proposed-layout a:focus-visible,
+.lp button:focus-visible,
+.lp a:focus-visible,
+.si-page button:focus-visible,
+.si-page a:focus-visible,
+.gd-page button:focus-visible,
+.gd-page a:focus-visible {
+  outline: 2px solid var(--primary, #2563EB);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-enter-forward,
+  .route-enter-back,
+  .page-enter,
+  .page-leaving,
+  .doc-dialog,
+  .proposed-layout .settings-dialog,
+  .proposed-layout .header-conversation-menu,
+  .doc-menu,
+  .sidebar-dropdown,
+  .doc-dialog-backdrop,
+  .proposed-layout .settings-dialog-overlay,
+  .proposed-layout .chat-workspace.viewer-closing .document-viewer {
+    animation: none;
+  }
+  button:not(:disabled):active { transform: none; }
+}

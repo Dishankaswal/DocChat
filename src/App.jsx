@@ -57,9 +57,9 @@ const DemoMode = lazy(() => import('./components/DemoMode'));
 // painted at least one frame with the incoming page at opacity 0 and
 // nothing above it, which read as a sequential white blink, and any
 // shell remount could drop the imperatively inserted node entirely.
-function PublicShell({ theme, leaving, children }) {
+function PublicShell({ theme, leaving, direction, children }) {
   return (
-    <div className="public-shell">
+    <div className="public-shell" data-motion-direction={direction || 'forward'}>
       <FluidBlue theme={theme} />
       {children}
       {leaving ? (
@@ -173,7 +173,7 @@ function App() {
   const [showSplash, setShowSplash] = useState(false);
   // Smooth enter transition between the landing page, sign-in and
   // sign-up, in either direction (clicks and browser back/forward).
-  const [pageEnter, setPageEnter] = useState({ animate: false, focusHeading: false });
+  const [pageEnter, setPageEnter] = useState({ animate: false, focusHeading: false, direction: 'forward' });
   const [leaving, setLeaving] = useState(null);
   const [theme, setTheme] = useState(() => resolvedTheme());
   useEffect(() => {
@@ -249,7 +249,11 @@ function App() {
       if (outgoing) snapshot = { html: snapshotPage(outgoing, window.scrollY), key: Date.now() };
     }
     setLeaving(snapshot);
-    setPageEnter({ animate: animate && !reduced, focusHeading: animate && keyboardNavRef.current });
+    // Direction follows page order, so Back reads as reverse
+    // motion and Forward as forward motion on the same tokens.
+    const order = { landing: 0, demo: 1, signin: 2, signup: 3, forgot: 4, reset: 5 };
+    const direction = (order[to] ?? 0) < (order[from] ?? 0) ? 'back' : 'forward';
+    setPageEnter({ animate: animate && !reduced, focusHeading: animate && keyboardNavRef.current, direction });
     routeRef.current = parsed;
     setRoute(parsed);
     if (animate && to !== 'landing') window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
@@ -479,7 +483,7 @@ function App() {
         // One shell element for all three pages: navigation swaps
         // only the child, so the shell, its Fluid Blue canvas and the
         // leaving snapshot are never remounted during the crossfade.
-        <PublicShell theme={theme} leaving={leaving}>
+        <PublicShell theme={theme} leaving={leaving} direction={pageEnter.direction}>
           {signingOut ? (
             <LandingPage
               animateEnter={pageEnter.animate}
