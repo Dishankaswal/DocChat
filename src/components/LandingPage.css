@@ -242,3 +242,30 @@ html:has(.lp) { scroll-behavior: smooth; scroll-padding-top: 76px; }
   .lp-capabilities { flex-direction: column; align-items: center; gap: 12px; }
   .lp-footer-grid { grid-template-columns: 1fr; gap: 32px; }
 }
+
+/* Premium landing motion: opacity/transform only, once-only reveals. */
+.lp-hero-enter, .lp-hero-line { animation: lp-enter var(--motion-entrance) var(--ease-premium) both; animation-delay: var(--enter-delay, 0ms); }
+.lp-hero-line { display: block; }
+.lp-preview-wrap { width: 100%; }
+.lp-preview-wrap .lp-preview { margin-top: clamp(40px, 6vw, 64px); }
+@keyframes lp-enter { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+.lp-motion-ready [data-reveal] { opacity: 0; transform: translateY(20px); transition: opacity var(--motion-entrance) var(--ease-premium), transform var(--motion-entrance) var(--ease-premium); transition-delay: var(--reveal-delay, 0ms); will-change: opacity, transform; }
+.lp-motion-ready [data-reveal].is-revealed { opacity: 1; transform: none; will-change: auto; }
+.lp-nav-links a { position: relative; }
+.lp-nav-links a::after { content: ''; position: absolute; left: 2px; right: 2px; bottom: 2px; height: 2px; border-radius: 2px; background: var(--lp-accent); transform: scaleX(0); transform-origin: left; transition: transform var(--motion-base) var(--ease-premium); }
+.lp-nav-links a:hover::after, .lp-nav-links a:focus-visible::after { transform: scaleX(1); }
+.lp-btn { transition: background-color var(--motion-fast) var(--ease-standard), border-color var(--motion-fast) var(--ease-standard), color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-premium), box-shadow var(--motion-fast) var(--ease-premium); }
+.lp-btn:hover { transform: translateY(-1px); }
+.lp-btn:active { transform: translateY(0); }
+.lp-card, .lp-step, .lp-data-card { transition: border-color var(--motion-fast) var(--ease-standard), transform var(--motion-slow) var(--ease-premium), box-shadow var(--motion-slow) var(--ease-premium), opacity var(--motion-entrance) var(--ease-premium); }
+.lp-card:hover, .lp-step:hover, .lp-data-card:hover { transform: translateY(-3px); box-shadow: 0 14px 32px rgb(0 0 0 / 0.08); }
+.lp-motion-ready .lp-card[data-reveal]:not(.is-revealed), .lp-motion-ready .lp-step[data-reveal]:not(.is-revealed), .lp-motion-ready .lp-data-card[data-reveal]:not(.is-revealed) { transform: translateY(20px); }
+.lp-faq-panel { display: grid; grid-template-rows: 0fr; opacity: 0; padding: 0 4px; transition: grid-template-rows 300ms var(--ease-premium), opacity 240ms var(--ease-premium), padding 300ms var(--ease-premium); animation: none; }
+.lp-faq-panel.is-open { grid-template-rows: 1fr; opacity: 1; padding-bottom: 20px; }
+.lp-faq-panel-inner { overflow: hidden; min-height: 0; }
+.lp-demo-question, .lp-demo-copy { transition: border-color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-premium); }
+.lp-demo-question:hover { transform: translateY(-1px); }
+@media (prefers-reduced-motion: reduce) {
+  .lp-motion-ready [data-reveal] { opacity: 1; transform: none; }
+  .lp-btn:hover, .lp-card:hover, .lp-step:hover, .lp-data-card:hover, .lp-demo-question:hover { transform: none; }
+}
