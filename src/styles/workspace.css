@@ -2532,12 +2532,12 @@
 
 /* Documents dropdown dismissal transitions. */
 @keyframes document-selector-in {
-  from { opacity: 0; transform: translateY(2px); }
+  from { opacity: 0; transform: translateY(5px); }
   to { opacity: 1; transform: translateY(0); }
 }
 @keyframes document-selector-out {
   from { opacity: 1; transform: translateY(0); }
-  to { opacity: 0; transform: translateY(2px); }
+  to { opacity: 0; transform: translateY(5px); }
 }
 .fullscreen-chat.proposed-layout .document-selector {
   max-width: calc(100vw - 32px);
