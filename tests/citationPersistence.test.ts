@@ -8,7 +8,7 @@ import {
 
 describe('citation persistence', () => {
   it('round-trips citations through a saved message row', () => {
-    const msg = {
+    const msg: import('../src/types/domain.ts').ChatMessage = {
       role: 'assistant',
       content: 'Rent is due on the 1st [1].',
       citations: [
@@ -31,7 +31,7 @@ describe('citation persistence', () => {
 
   it('drops junk and never stores citations on user messages', () => {
     expect(sanitizeCitations([null, {}, { content: '  ' }])).toEqual([]);
-    expect(messageToRow('c', { role: 'user', content: 'hi', citations: [{ content: 'x' }] }).citations).toEqual([]);
+    expect(messageToRow('c', { role: 'user', content: 'hi', citations: [{ citation: 1, documentId: 'd', fileName: 'x.txt', chunkIndex: 0, content: 'x', similarity: 1 }] }).citations).toEqual([]);
   });
 
   it('detects the pre-migration missing-column error', () => {

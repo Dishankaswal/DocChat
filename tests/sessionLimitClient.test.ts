@@ -6,8 +6,8 @@ import {
   startSessionHeartbeat,
 } from '../src/utils/sessionLimit.ts';
 
-function response(body, status = 200) {
-  return { status, json: async () => body };
+function response(body: unknown, status = 200): Response {
+  return Response.json(body, { status });
 }
 
 const blockedBody = {
@@ -147,16 +147,19 @@ describe('startSessionHeartbeat', () => {
   it('beats on the interval and when the tab becomes visible, then stops', async () => {
     vi.useFakeTimers();
     const client = {
-      heartbeat: vi.fn(async () => ({ status: 'active', code: 'ok' })),
+      heartbeat: vi.fn(async (): Promise<import('../src/types/session.ts').SessionResult> => ({
+        status: 'active', code: 'ok', sessions: [], maxSessions: 2,
+        activeCount: 1, revokedCount: null, authSessionsRevoked: null, error: '',
+      })),
     };
     const onStatus = vi.fn();
-    const listeners = {};
+    const listeners: Record<string, () => void> = {};
     const doc = {
-      visibilityState: 'visible',
-      addEventListener: (name, fn) => {
+      visibilityState: 'visible' as DocumentVisibilityState,
+      addEventListener: (name: 'visibilitychange', fn: () => void) => {
         listeners[name] = fn;
       },
-      removeEventListener: (name) => {
+      removeEventListener: (name: 'visibilitychange') => {
         delete listeners[name];
       },
     };
@@ -169,7 +172,7 @@ describe('startSessionHeartbeat', () => {
 
     await vi.advanceTimersByTimeAsync(60_000);
     expect(client.heartbeat).toHaveBeenCalledTimes(1);
-    expect(onStatus).toHaveBeenCalledWith({ status: 'active', code: 'ok' });
+    expect(onStatus).toHaveBeenCalledWith(expect.objectContaining({ status: 'active', code: 'ok' }));
 
     listeners.visibilitychange();
     await vi.advanceTimersByTimeAsync(0);

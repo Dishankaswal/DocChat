@@ -7,7 +7,7 @@ import {
   validateFile,
 } from '../src/utils/fileValidation.ts';
 
-const file = (name, type, size) => ({ name, type, size });
+const file = (name: string, type: string, size: number) => ({ name, type, size });
 
 describe('validateFile', () => {
   it('accepts supported PDF, image and text files', () => {
@@ -15,8 +15,8 @@ describe('validateFile', () => {
       ok: true,
       kind: 'pdf',
     });
-    expect(validateFile(file('a.png', 'image/png', 1000)).kind).toBe('image');
-    expect(validateFile(file('a.md', '', 1000)).kind).toBe('text');
+    expect(validateFile(file('a.png', 'image/png', 1000))).toMatchObject({ kind: 'image' });
+    expect(validateFile(file('a.md', '', 1000))).toMatchObject({ kind: 'text' });
   });
 
   it('rejects DOCX and mismatched MIME types', () => {

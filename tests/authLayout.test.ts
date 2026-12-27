@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest';
 
 const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
 
-function ruleBody(selector) {
+function ruleBody(selector: string): string {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const match = css.match(new RegExp(`(?:^|\\n)${escaped} \\{([^}]*)\\}`));
   expect(match, `missing CSS rule for ${selector}`).not.toBeNull();
-  return match[1];
+  return match?.[1] ?? '';
 }
 
 describe('auth layout overflow guards', () => {

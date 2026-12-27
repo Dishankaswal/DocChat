@@ -126,7 +126,7 @@ export function createMessageId(): string {
 export function createDeltaBatcher<T>(
   publish: (value: T) => void
 ): DeltaBatcher<T> {
-  let frame: number | null = null;
+  let frame: number | ReturnType<typeof setTimeout> | null = null;
   let pending: { value: T } | null = null;
   const run = () => {
     frame = null;
@@ -146,7 +146,7 @@ export function createDeltaBatcher<T>(
     },
     flush() {
       if (frame !== null) {
-        if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+        if (typeof frame === 'number' && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
         else clearTimeout(frame);
         frame = null;
       }
@@ -154,7 +154,7 @@ export function createDeltaBatcher<T>(
     },
     cancel() {
       if (frame !== null) {
-        if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
+        if (typeof frame === 'number' && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(frame);
         else clearTimeout(frame);
         frame = null;
       }

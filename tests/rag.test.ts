@@ -116,7 +116,7 @@ describe('citations', () => {
   it('withCitations does not mutate the input', () => {
     const input = [{ content: 'x' }];
     const output = withCitations(input);
-    expect(input[0].citation).toBeUndefined();
+    expect(input[0]).not.toHaveProperty('citation');
     expect(output[0].citation).toBe(1);
   });
 });

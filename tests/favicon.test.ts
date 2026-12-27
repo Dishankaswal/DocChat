@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const root = new URL('../', import.meta.url).pathname;
-const read = (path) => readFileSync(`${root}${path}`);
-const pngSize = (path) => {
+const read = (path: string) => readFileSync(`${root}${path}`);
+const pngSize = (path: string) => {
   const buffer = read(path);
   expect(buffer.subarray(0, 8)).toEqual(
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
@@ -38,7 +38,7 @@ describe('favicon and app icons', () => {
     expect(html).toContain('href="/site.webmanifest"');
     const manifest = JSON.parse(read('public/site.webmanifest').toString('utf8'));
     expect(manifest.name).toBe('DocChat');
-    expect(manifest.icons.map((icon) => icon.sizes)).toEqual([
+    expect(manifest.icons.map((icon: { sizes: string }) => icon.sizes)).toEqual([
       '192x192',
       '512x512',
       '512x512',

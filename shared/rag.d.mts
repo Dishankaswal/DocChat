@@ -65,7 +65,7 @@ export function retrieveLocally(
 ): Array<RetrievedChunk & { score: number }>;
 export function cosineSimilarity(a: unknown, b: unknown): number;
 export function isValidEmbedding(values: unknown, dimensions?: number): boolean;
-export function withCitations<T extends RetrievedChunk>(chunks: T[]): Array<T & { citation: number }>;
+export function withCitations<T extends object>(chunks: T[]): Array<T & { citation: number }>;
 export function formatCitationSource(chunk: {
   citation: number;
   fileName?: string;
@@ -87,7 +87,7 @@ export function sanitizeAnswerCitations(
   answer: string | null | undefined,
   citations: Array<{ citation: number }> | null | undefined
 ): string;
-export function mergeRetrievalResults<T extends RetrievedChunk>(
+export function mergeRetrievalResults<T extends { documentId?: string | null; chunkIndex?: number }>(
   semantic: T[] | null | undefined,
   local: T[] | null | undefined,
   limit?: number

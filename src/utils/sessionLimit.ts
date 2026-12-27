@@ -172,7 +172,11 @@ export interface SessionHeartbeatOptions {
   onStatus?: (result: SessionResult) => void;
   onError?: (error: unknown) => void;
   intervalMs?: number;
-  doc?: Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'> | null;
+  doc?: {
+    visibilityState: DocumentVisibilityState;
+    addEventListener: (type: 'visibilitychange', listener: () => void) => void;
+    removeEventListener: (type: 'visibilitychange', listener: () => void) => void;
+  } | null;
 }
 
 export function startSessionHeartbeat({
