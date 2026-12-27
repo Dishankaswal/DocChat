@@ -636,6 +636,16 @@ function App() {
               session.user.user_metadata?.avatar_url ||
               session.user.user_metadata?.picture
             }
+            onUsernameChange={(username) => {
+              sessionRef.current = sessionRef.current ? {
+                ...sessionRef.current,
+                user: {
+                  ...sessionRef.current.user,
+                  user_metadata: { ...sessionRef.current.user.user_metadata, username },
+                },
+              } : sessionRef.current;
+              setSession(sessionRef.current);
+            }}
             onLogout={handleLogout}
             route={route}
             onNavigate={navigate}

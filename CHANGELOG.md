@@ -4,6 +4,7 @@
 ## Unreleased
 
 ### Added
+- Username can be edited in Settings > Account with validation and persistence to the signed-in user metadata; the saved name synchronises immediately across Settings, the sidebar profile row, account popover, avatar initials and tooltip. The sidebar profile row sits 7px lower with a centred hover background and balanced padding at every sidebar width in both themes.
 - Shared motion system across landing, auth, demo and workspace: directional route entrances (Back reads as reverse), coordinated public-page crossfades, shared dialog/menu entrances, document-preview exit, and press/focus feedback on shared tokens. Ordinary clicks stay local, the sidebar/header/composer never move during route changes, and reduced-motion preferences collapse every animation.
 - Premium landing-page motion: staggered hero entrance, once-only scroll reveals, smooth FAQ expansion and refined hover states using shared motion tokens, with reduced-motion support. Approved design, content and workspace are unchanged.
 - Audit hardening: CI actions/images pinned immutably with a full dependency audit gate, scheduled all-user 90-day AI usage cleanup, server-side document-selection validation (400/404/409), pre-migration fallbacks removed, and a labelled local semantic eval simulation.
