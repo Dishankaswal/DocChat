@@ -2,35 +2,36 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+type GateFn = ((...args: never[]) => Promise<unknown>) | null;
 const authState = vi.hoisted(() => ({
-  session: null,
-  signOut: null,
-  callback: null,
+  session: null as { access_token: string; user: { id: string; email: string; user_metadata: { full_name: string } } } | null,
+  signOut: null as GateFn,
+  callback: null as ((event: string, session: unknown) => void) | null,
 }));
-const gateState = vi.hoisted(() => ({ register: null, release: null }));
+const gateState = vi.hoisted(() => ({ register: null as GateFn, release: null as GateFn }));
 
 vi.mock('../src/supabaseClient.ts', () => ({
   default: {
     auth: {
       getSession: async () => ({ data: { session: authState.session } }),
-      onAuthStateChange: (callback) => {
+      onAuthStateChange: (callback: (event: string, session: unknown) => void) => {
         authState.callback = callback;
         return { data: { subscription: { unsubscribe: vi.fn() } } };
       },
-      signOut: (...args) => authState.signOut(...args),
+      signOut: (...args: never[]) => authState.signOut?.(...args),
     },
   },
 }));
 
 vi.mock('../src/utils/sessionLimit.ts', () => ({
   getCachedSessions: () => null,
-  prefetchSessions: (client) => client.list(),
+  prefetchSessions: (client: { list: () => unknown }) => client.list(),
   invalidateSessionsCache: () => {},
   createSessionLimit: () => ({
-    register: (...args) => gateState.register(...args),
+    register: (...args: never[]) => gateState.register?.(...args),
     heartbeat: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
     list: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
-    release: (...args) => gateState.release(...args),
+    release: (...args: never[]) => gateState.release?.(...args),
     revoke: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
     revokeOthers: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
   }),
@@ -41,7 +42,7 @@ vi.mock('../src/utils/sessionLimit.ts', () => ({
 // Both real entry points (sidebar account popover and Settings
 // account section) funnel through the same onLogout prop.
 vi.mock('../src/components/ChatInterface.tsx', () => ({
-  default: ({ onLogout }) => (
+  default: ({ onLogout }: { onLogout: () => Promise<void> }) => (
     <div>
       Workspace open
       <button type="button" onClick={() => onLogout().catch(() => {})}>Sidebar sign out</button>
@@ -86,7 +87,7 @@ describe.each([
 ])('intentional sign-out via %s in %s theme', (buttonName, theme) => {
   it('goes straight to landing and never mounts sign-in', async () => {
     document.documentElement.dataset.theme = theme;
-    let finishSignOut;
+    let finishSignOut: (() => void) | undefined;
     authState.signOut = vi.fn(() => {
       // supabase-js emits SIGNED_OUT before signOut resolves; that
       // emission racing the route guard was the flash.
@@ -103,7 +104,7 @@ describe.each([
     expect(window.location.pathname).toBe('/');
     expect(document.documentElement.dataset.theme).toBe(theme);
 
-    await act(async () => { finishSignOut(); });
+    await act(async () => { finishSignOut?.(); });
     await waitFor(() => expect(screen.queryByText('Welcome back')).toBeNull());
     expect(window.location.pathname).toBe('/');
     expect(authState.signOut).toHaveBeenCalledWith({ scope: 'local' });

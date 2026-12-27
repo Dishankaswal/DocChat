@@ -37,13 +37,15 @@ describe('route table', () => {
 
   it('extracts auth mode, chat id and view', () => {
     window.history.replaceState(null, '', '/signup');
-    expect(parseRoute().authMode).toBe('signup');
+    const authRoute = parseRoute();
+    expect(authRoute.name === 'auth' && authRoute.authMode).toBe('signup');
     window.history.replaceState(null, '', '/app/chat/abc%20123?document=f1&page=2');
     const route = parseRoute();
-    expect(route.chatId).toBe('abc 123');
+    expect(route.name === 'app' && route.chatId).toBe('abc 123');
     expect(route.params.get('document')).toBe('f1');
     window.history.replaceState(null, '', '/app/documents');
-    expect(parseRoute().view).toBe('documents');
+    const docsRoute = parseRoute();
+    expect(docsRoute.name === 'app' && docsRoute.view).toBe('documents');
   });
 
   it('builds dedicated paths', () => {
@@ -56,7 +58,7 @@ describe('route table', () => {
 
 describe('history entries', () => {
   it('internal navigation pushes and back/forward re-reads the URL', async () => {
-    const seen = [];
+    const seen: string[] = [];
     const unsubscribe = subscribeToRoute((route) => seen.push(route.path));
     navigate('/signin');
     navigate('/signup');

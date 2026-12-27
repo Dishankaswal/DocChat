@@ -9,7 +9,7 @@ vi.mock('../src/supabaseClient.ts', () => ({
     auth: {
       signInWithPassword: vi.fn().mockResolvedValue({ error: null }),
       signUp: vi.fn().mockResolvedValue({ error: null }),
-      resetPasswordForEmail: (...args) => resetPasswordForEmail(...args),
+      resetPasswordForEmail: (...args: unknown[]) => resetPasswordForEmail(...args),
       resend: vi.fn().mockResolvedValue({ error: null }),
     },
   },
@@ -43,7 +43,7 @@ describe('forgot password page', () => {
     expect(screen.getByText(
       "Enter the email address associated with your account and we'll send you a link to reset your password.",
     )).toBeTruthy();
-    expect(screen.getByLabelText('Email address').placeholder).toBe('you@example.com');
+    expect(screen.getByLabelText<HTMLInputElement>('Email address').placeholder).toBe('you@example.com');
     expect(screen.queryByLabelText('Password')).toBeNull();
     expect(container.querySelector('.auth-turnstile-slot')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Send reset link' })).toBeTruthy();

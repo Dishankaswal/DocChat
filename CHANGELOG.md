@@ -4,6 +4,7 @@
 ## Unreleased
 
 ### Added
+- TypeScript migration phase 6 (public tests): the 18 public, authentication, landing, demo, routing, session-gate and theme JSX test suites migrated to strict TypeScript with typed mocks, hoisted state and DOM helpers. Assertions, UI, animations and runtime behaviour are unchanged.
 - TypeScript migration phase 6 (core tests): the 31 non-JSX frontend test suites migrated to strict TypeScript with typed mocks, fixtures and helpers, explicit Node types, and Vitest/TypeScript/ESLint discovery for test files. Assertions, coverage gates, backend JavaScript, UI and runtime behaviour are unchanged.
 - TypeScript migration phase 5 (workspace shell, app and entry): chat interface shell, application routing/session gate and entry point migrated to strict TypeScript with typed props, route/session contracts, events and refs, completing the workspace component migration. Document selection, PDF rendering, citations, resizing, chat streaming, session management, approved animations, layouts, loading states and accessibility are unchanged.
 - TypeScript migration phase 5 (sidebar and settings): sidebar/search/account popover and settings page migrated to strict TypeScript with typed props, refs, session contracts and settings tabs. Navigation, history, account/session flows, layouts, animations and runtime behaviour are unchanged.

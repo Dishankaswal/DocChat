@@ -8,7 +8,7 @@ vi.mock('../src/supabaseClient.ts', () => ({
   default: {
     auth: {
       signInWithPassword: vi.fn().mockResolvedValue({ error: null }),
-      signUp: (...args) => signUp(...args),
+      signUp: (...args: unknown[]) => signUp(...args),
       resetPasswordForEmail: vi.fn().mockResolvedValue({ error: null }),
       resend: vi.fn().mockResolvedValue({ error: null }),
     },
@@ -16,6 +16,7 @@ vi.mock('../src/supabaseClient.ts', () => ({
 }));
 
 import { SignUpPage } from '../src/components/SignInPage.tsx';
+import { must } from './helpers/dom.ts';
 
 const css = readFileSync('src/styles/signin.css', 'utf8');
 const tokens = readFileSync('src/styles/design-system.css', 'utf8');
@@ -46,16 +47,16 @@ describe('sign-up page', () => {
     expect(screen.getByRole('heading', { name: 'Create your account' })).toBeTruthy();
     expect(screen.getByText('Start asking questions about your documents.')).toBeTruthy();
     // First and last name sit side by side in one row.
-    const first = screen.getByLabelText('First name');
-    const last = screen.getByLabelText('Last name');
+    const first = screen.getByLabelText<HTMLInputElement>('First name');
+    const last = screen.getByLabelText<HTMLInputElement>('Last name');
     expect(first.closest('.form-row')).toBeTruthy();
     expect(first.closest('.form-row')).toBe(last.closest('.form-row'));
     expect(first.placeholder).toBe('Jane');
     expect(last.placeholder).toBe('Smith');
-    expect(screen.getByLabelText('Email address').placeholder).toBe('you@example.com');
-    expect(screen.getByLabelText('Password').placeholder).toBe('Create a password');
+    expect(screen.getByLabelText<HTMLInputElement>('Email address').placeholder).toBe('you@example.com');
+    expect(screen.getByLabelText<HTMLInputElement>('Password').placeholder).toBe('Create a password');
     expect(screen.getByText('Must be at least 8 characters.')).toBeTruthy();
-    expect(screen.getByLabelText('Confirm password').placeholder).toBe('Confirm your password');
+    expect(screen.getByLabelText<HTMLInputElement>('Confirm password').placeholder).toBe('Confirm your password');
     expect(container.querySelector('.auth-turnstile-slot')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Create account' })).toBeTruthy();
     expect(screen.getByText(/Already have an account/)).toBeTruthy();
@@ -95,8 +96,8 @@ describe('sign-up page', () => {
 
   it('password and confirm visibility toggle independently', () => {
     renderPage();
-    const password = screen.getByLabelText('Password');
-    const confirm = screen.getByLabelText('Confirm password');
+    const password = screen.getByLabelText<HTMLInputElement>('Password');
+    const confirm = screen.getByLabelText<HTMLInputElement>('Confirm password');
     fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
     expect(password.type).toBe('text');
     expect(confirm.type).toBe('password');
@@ -142,7 +143,7 @@ describe('sign-up page', () => {
     const toggle = screen.getByRole('button', {
       name: /Privacy & how your documents are handled/,
     });
-    const body = container.querySelector('.privacy-notice-animated');
+    const body = must(container.querySelector('.privacy-notice-animated'));
     expect(body).toBeTruthy();
     for (const expected of ['true', 'false', 'true']) {
       fireEvent.click(toggle);
@@ -164,12 +165,12 @@ describe('sign-up page', () => {
     renderPage();
     const fields = ['First name', 'Last name', 'Email address', 'Password', 'Confirm password']
       .map((label) => getComputedStyle(screen.getByLabelText(label)));
-    for (const prop of ['fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'height', 'borderRadius']) {
-      for (const field of fields) expect(field[prop], prop).toBe(fields[0][prop]);
+    for (const prop of ['fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'height', 'borderRadius'] as const) {
+      for (const field of fields) expect(field[prop], prop).toBe(must(fields[0])[prop]);
     }
-    expect(fields[0].fontSize).toBe('14px');
-    expect(fields[0].fontWeight).toBe('400');
-    expect(fields[0].height).toBe('44px');
+    expect(must(fields[0]).fontSize).toBe('14px');
+    expect(must(fields[0]).fontWeight).toBe('400');
+    expect(must(fields[0]).height).toBe('44px');
     expect(getComputedStyle(screen.getByText('First name')).fontWeight).toBe('600');
   });
 });

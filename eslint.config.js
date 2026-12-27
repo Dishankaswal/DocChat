@@ -19,7 +19,7 @@ export default [
     files: ['src/**/*.{ts,tsx}', 'tests/**/*.{ts,tsx}'],
     rules: {
       'no-unused-vars': 'off',
-      '@typescript-eslint/no-unused-vars': 'error',
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       // Type-only names (DocumentVisibilityState, RequestInit) are
       // checked by tsc, not runtime bindings.
       'no-undef': 'off',

@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { matchMediaMock } from './helpers/dom.ts';
 import OceanSplash, {
   OCEAN_SPLASH_FADE_MS,
   OCEAN_SPLASH_MAX_MS,
@@ -9,13 +10,8 @@ import OceanSplash, {
   OCEAN_SPLASH_REDUCED_MIN_MS,
 } from '../src/components/OceanSplash.tsx';
 
-function setReducedMotion(matches) {
-  window.matchMedia = vi.fn().mockImplementation((query) => ({
-    matches,
-    media: query,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  }));
+function setReducedMotion(matches: boolean) {
+  window.matchMedia = matchMediaMock(matches);
 }
 
 beforeEach(() => {
