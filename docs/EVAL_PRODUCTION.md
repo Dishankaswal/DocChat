@@ -245,6 +245,48 @@ citation excerpts, tokens, document IDs, user IDs or emails.
 recorded parameters are the frozen defaults: a server-side model
 environment override is not client-verifiable.
 
-No live streaming run is claimed from adding this runner. The next
-step is operator setup in Netlify, redeploy, then a run from
-`/app/eval` with the redacted JSON recorded as evidence.
+Operator setup and the first live run are recorded below.
+
+## Authenticated streaming run under v1.0.0 (27 December 2026)
+
+The operator-restricted `/app/eval` runner was run once against the
+authenticated production deployment at revision `77f2766` on
+2026-12-27T12:41:16.623Z, after mandatory corpus hash verification
+against the indexed lease/policy/handbook documents. The redacted
+evidence is recorded exactly as exported in
+`docs/eval-production-results-v1.0.0-2026-12-27.json`.
+
+Measured results, preserved exactly:
+
+- Cases: 24 of 24 completed, `partial: false`, failed requests: 0.
+- Pass rate: **24/24**. Fact recall: **22/22**. Citation accuracy:
+  **24/24**. Abstention: **1/1**. Security: **1/1**.
+- Time to first token: sample count 24, p50 **4878 ms**, p95
+  **7960 ms**.
+- Full response: sample count 24, p50 **5575 ms**, p95 **8234 ms**.
+- Latency percentiles cover successful responses only; in this run
+  all 24 responses succeeded, so each sample count is 24.
+
+Limitations, stated plainly:
+
+- This is a single run over a small synthetic corpus (three short
+  documents, 24 cases). It does not establish performance on larger
+  or real-world document sets, and percentiles from 24 samples are
+  indicative, not stable production SLO figures.
+- Recorded parameters are the frozen defaults (generation
+  `gemini-3.5-flash-lite`, embedding `gemini-embedding-001`,
+  `MIN_SIMILARITY` 0.35, max 8 chunks, empty history). A server-side
+  model environment override is not client-verifiable, so the live
+  model is recorded as the frozen default, not independently proven.
+- `retrievalLabelHit` is a citation-label hit, not Recall@k over
+  retrieved chunks; no Recall@k figure is claimed.
+- An equivalent pre-hybrid baseline still cannot be reproduced
+  under identical production conditions, so no
+  baseline-versus-current improvement figure is claimed from this
+  run or from the earlier 25 December UI runs.
+- DocChat remains on the free Gemini tier as a demo for
+  non-sensitive documents; this result does not make it
+  production-ready for confidential documents.
+- No benchmark, corpus, case, scoring, retrieval or UI changes were
+  made for this run. The evidence contains no credentials, tokens,
+  account identifiers or document IDs.
