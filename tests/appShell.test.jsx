@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRef } from 'react';
-import Composer from '../src/components/chat/Composer.jsx';
+import Composer from '../src/components/chat/Composer.tsx';
 import Sidebar from '../src/components/chat/Sidebar.jsx';
 import {
   DocumentsPanel,
@@ -302,7 +302,7 @@ describe('document viewer', () => {
     const spy = vi.spyOn(repo.docChatRepository, 'createSignedDocumentUrl')
       .mockResolvedValue('https://example.test/signed/paper.pdf?token=<redacted>');
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
-    const { default: DocumentViewer } = await import('../src/components/chat/DocumentViewer.jsx');
+    const { default: DocumentViewer } = await import('../src/components/chat/DocumentViewer.tsx');
     const onClose = vi.fn();
     render(
       <DocumentViewer
@@ -330,7 +330,7 @@ describe('document viewer', () => {
   });
 
   it('shows excerpt only when original is not stored', async () => {
-    const { default: DocumentViewer } = await import('../src/components/chat/DocumentViewer.jsx');
+    const { default: DocumentViewer } = await import('../src/components/chat/DocumentViewer.tsx');
     render(
       <DocumentViewer
         file={{ id: 'f2', file_name: 'notes.txt', page_count: null, storage_path: null }}
@@ -343,7 +343,7 @@ describe('document viewer', () => {
   });
 
   it('citation chip opens the viewer callback', async () => {
-    const { default: MessageList } = await import('../src/components/chat/MessageList.jsx');
+    const { default: MessageList } = await import('../src/components/chat/MessageList.tsx');
     const onOpenCitation = vi.fn();
     render(
       <MessageList

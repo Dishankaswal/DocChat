@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
-import MessageList from '../src/components/chat/MessageList.jsx';
+import MessageList from '../src/components/chat/MessageList.tsx';
 
 const streamChat = vi.fn();
 vi.mock('../src/utils/geminiClient.ts', () => ({

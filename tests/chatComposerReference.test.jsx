@@ -3,8 +3,8 @@ import { createRef } from 'react';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import Composer from '../src/components/chat/Composer.jsx';
-import MessageList from '../src/components/chat/MessageList.jsx';
+import Composer from '../src/components/chat/Composer.tsx';
+import MessageList from '../src/components/chat/MessageList.tsx';
 
 afterEach(() => cleanup());
 const files = [

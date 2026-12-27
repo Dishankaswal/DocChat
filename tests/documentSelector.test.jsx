@@ -3,7 +3,7 @@ import { createRef, useState } from 'react';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import Composer from '../src/components/chat/Composer.jsx';
+import Composer from '../src/components/chat/Composer.tsx';
 afterEach(() => cleanup());
 const files = [
   { id: 'f1', file_name: 'Resume.pdf', file_type: 'application/pdf', token_estimate: 1254, indexed_at: '2026-12-22' },

@@ -45,8 +45,8 @@ describe('design system', () => {
     for (const file of [
       'src/components/Auth.tsx',
       'src/components/PasswordRecovery.tsx',
-      'src/components/chat/Composer.jsx',
-      'src/components/chat/MessageList.jsx',
+      'src/components/chat/Composer.tsx',
+      'src/components/chat/MessageList.tsx',
     ]) {
       expect(readFileSync(file, 'utf8')).toMatch(/from '(\.\/|\.\.\/)ui'/);
     }

@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import Sidebar, { chatGroupLabel, groupChats } from '../src/components/chat/Sidebar.jsx';
-import Composer from '../src/components/chat/Composer.jsx';
-import MessageList from '../src/components/chat/MessageList.jsx';
+import Composer from '../src/components/chat/Composer.tsx';
+import MessageList from '../src/components/chat/MessageList.tsx';
 import {
   resolveTheme,
   setThemePreference,

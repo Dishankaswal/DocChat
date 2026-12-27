@@ -5,8 +5,8 @@ import {
   createInternalMarkupFilter,
   stripInternalRagMarkup,
 } from '../shared/rag.mjs';
-import MessageList from '../src/components/chat/MessageList.jsx';
-import DocumentViewer from '../src/components/chat/DocumentViewer.jsx';
+import MessageList from '../src/components/chat/MessageList.tsx';
+import DocumentViewer from '../src/components/chat/DocumentViewer.tsx';
 vi.mock('../src/supabaseClient.ts', () => ({ default: { auth: {}, from: vi.fn(), rpc: vi.fn() } }));
 import { createDocChatRepository } from '../src/data/docchatRepository.ts';
 
