@@ -103,5 +103,26 @@
       "Local simulation was not substituted for authenticated production evaluation."
     ],
     "privacy": "No credentials, tokens, account identifiers or document IDs are recorded in this file."
+  },
+  "streamingAttempt": {
+    "date": "2026-12-27",
+    "benchmarkVersion": "1.0.0",
+    "status": "blocked",
+    "reason": "Secure environment variables DOCCHAT_URL, DOCCHAT_TOKEN, DOCCHAT_DOCUMENT_IDS and DOCCHAT_DOCUMENT_LABELS were not present; eval:live exited with code 2 before any request.",
+    "preflight": {
+      "evalVerify": "passed",
+      "dryRun": "passed",
+      "cases": 24,
+      "corpusLabels": [
+        "lease",
+        "policy",
+        "handbook"
+      ]
+    },
+    "metricsClaimed": false,
+    "ttft": null,
+    "fullResponseP50Ms": null,
+    "fullResponseP95Ms": null,
+    "privacy": "No credentials, tokens, account identifiers or document IDs are recorded in this file."
   }
 }
