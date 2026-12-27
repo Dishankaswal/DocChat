@@ -13,6 +13,7 @@ import { GEMINI_TOKEN_LIMIT } from '../../hooks/useDocChat';
 import { THEME_CHANGE_EVENT, resolvedTheme, setThemePreference } from '../../utils/theme';
 import { documentContextSummary, formatTokenCount } from '../../utils/documentContext';
 import { isMacPlatform, shortcutModifierLabel } from '../../hooks/useKeyboardShortcuts';
+import AnimatedLogo from '../AnimatedLogo';
 
 const iconProps = {
   viewBox: '0 0 24 24',
@@ -26,7 +27,6 @@ const iconProps = {
 
 const ICONS = {
   panel: <svg {...iconProps} data-icon="panel-left"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M9 3v18" /></svg>,
-  logo: <svg {...iconProps}><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /><path d="M9 13h6M9 17h4" /></svg>,
   newChat: <svg {...iconProps} data-icon="square-pen"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" /><path d="M18.375 2.625a2.121 2.121 0 1 1 3 3L12 15l-4 1 1-4Z" /></svg>,
   search: <svg {...iconProps} data-icon="search"><circle cx="11" cy="11" r="8" /><path d="m21 21-4.3-4.3" /></svg>,
   documents: <svg {...iconProps} data-icon="folder-open"><path d="m6 14 1.5-2.9A2 2 0 0 1 9.24 10H20a2 2 0 0 1 1.94 2.5l-1.54 6a2 2 0 0 1-1.95 1.5H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v2" /></svg>,
@@ -487,7 +487,7 @@ function Sidebar({
         <div className="sidebar-header" data-slot="sidebar-header">
           <div className="sidebar-brand-row">
             <div className="sidebar-brand">
-              <span className="sidebar-brand-icon" aria-hidden="true">{ICONS.logo}</span>
+              <AnimatedLogo className="sidebar-brand-icon" />
               <span className="sidebar-label sidebar-brand-text">
                 <span className="sidebar-brand-name">DocChat</span>
                 <span className="sidebar-workspace-subtitle">Personal workspace</span>

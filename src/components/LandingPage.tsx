@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type SVGProps } from 'react';
 import './LandingPage.css';
 import { useCursorRipple } from '../hooks/useCursorRipple';
+import AnimatedLogo from './AnimatedLogo';
 import { THEME_CHANGE_EVENT, resolvedTheme, setThemePreference } from '../utils/theme';
 
 // Lucide outline icons (ISC), inlined like the rest of the app.
@@ -98,10 +99,8 @@ const FAQS: [string, string][] = [
   ['Can I try DocChat without signing in?', 'Yes. The guided demo uses a fictional sample tenancy agreement and needs no account and no uploads.'],
 ];
 
-function Logo({ size = 28 }: { size?: number }) {
-  return (
-    <span className="lp-logo" style={{ width: size, height: size }} aria-hidden="true">{I.logo}</span>
-  );
+function Logo({ size = 28, trigger }: { size?: number; trigger?: 'brand' | 'self' }) {
+  return <AnimatedLogo className="lp-logo" style={{ width: size, height: size }} trigger={trigger} />;
 }
 
 function SectionHead({ label, title, description }: { label: string; title: string; description: string }) {
@@ -567,7 +566,7 @@ function LandingPage({ onSignIn, onGetStarted, onDemo, animateEnter = false, foc
 
         <section className="lp-final">
           <div className="lp-container lp-final-inner" data-reveal>
-            <Logo size={44} />
+            <Logo size={44} trigger="self" />
             <h2>Stop searching. Start understanding.</h2>
             <p>Turn your documents into conversations, insights and answers you can verify.</p>
             <div className="lp-cta-row">

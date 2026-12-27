@@ -4,12 +4,12 @@ import remarkGfm from 'remark-gfm';
 import { extractCitationNumbers, formatCitationSource } from '../../shared/rag.mjs';
 import { answerDemoQuestion, DEMO_QUESTIONS, SAMPLE_DOCUMENT, SAMPLE_SECTIONS, type DemoAnswer, type DemoCitation } from '../data/sampleDocument';
 import { useCursorRipple } from '../hooks/useCursorRipple';
+import AnimatedLogo from './AnimatedLogo';
 import { THEME_CHANGE_EVENT, resolvedTheme, setThemePreference } from '../utils/theme';
 import '../styles/demo.css';
 
 const ip: SVGProps<SVGSVGElement> = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
 const I = {
-  logo: (<svg {...ip}><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /><path d="M9 13h6M9 17h4" /></svg>),
   sun: (<svg {...ip}><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>),
   moon: (<svg {...ip}><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>),
   file: (<svg {...ip}><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /></svg>),
@@ -136,7 +136,7 @@ export default function DemoMode({ onExit, onHome, onSignIn, onGetStarted, anima
     <div className={`gd-page${animateEnter ? ' page-enter' : ''}`} ref={rootRef}>
       <header className="gd-header"><div className="gd-header-inner">
         <button type="button" className="gd-brand" onClick={onHome || onExit} aria-label="DocChat home">
-          <span className="gd-logo" aria-hidden="true">{I.logo}</span><span>DocChat</span>
+          <AnimatedLogo className="gd-logo" /><span>DocChat</span>
           <span className="gd-demo-tag">Guided demo</span>
         </button>
         <nav className="gd-nav" aria-label="Demo">

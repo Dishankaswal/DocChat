@@ -3,6 +3,7 @@ import { errorMessage } from '../utils/errorMessage';
 import { Button } from './ui';
 import { authRepository } from '../data/authRepository';
 import PrivacyNotice from './PrivacyNotice';
+import AnimatedLogo from './AnimatedLogo';
 import Turnstile, { TURNSTILE_SITE_KEY } from './Turnstile';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -320,7 +321,7 @@ function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon, 
       <div className="auth-header">
         {!isPageVariant && (
           <div className="auth-logo">
-            <span className="logo-icon">📄</span>
+            <AnimatedLogo className="logo-icon" style={{ width: 32, height: 32, borderRadius: 8, background: '#2563eb', color: '#fff', display: 'grid', placeItems: 'center' }} />
             <span className="logo-text">DocChat</span>
           </div>
         )}
