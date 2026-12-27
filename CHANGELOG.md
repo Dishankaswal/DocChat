@@ -4,6 +4,7 @@
 ## Unreleased
 
 ### Added
+- TypeScript migration phase 7 (hardening): strict TypeScript is now enforced across `src/` and `tests/` with `allowJs: false`, transitional migration configuration removed, lint bans on explicit `any` and suppressed compiler errors, and the production build typechecking before Vite. README and technical documentation now describe the React + TypeScript frontend. Backend JavaScript is unchanged, additional strictness flags remain deferred, and UI, animations and runtime behaviour are unchanged.
 - TypeScript migration phase 6 (workspace tests): the remaining 24 workspace JSX test suites migrated to strict TypeScript, completing the frontend test migration; test discovery, lint and format globs narrowed to TypeScript. Assertions, UI, animations and runtime behaviour are unchanged.
 - TypeScript migration phase 6 (public tests): the 18 public, authentication, landing, demo, routing, session-gate and theme JSX test suites migrated to strict TypeScript with typed mocks, hoisted state and DOM helpers. Assertions, UI, animations and runtime behaviour are unchanged.
 - TypeScript migration phase 6 (core tests): the 31 non-JSX frontend test suites migrated to strict TypeScript with typed mocks, fixtures and helpers, explicit Node types, and Vitest/TypeScript/ESLint discovery for test files. Assertions, coverage gates, backend JavaScript, UI and runtime behaviour are unchanged.

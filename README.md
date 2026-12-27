@@ -11,8 +11,11 @@ degrades gracefully before the database migrations are run or if
 embedding quota is unavailable — so chat keeps working, cited, at
 $0 on free tiers.
 
-Built with React, Supabase (Auth, Postgres, pgvector), Google Gemini
-and Netlify Serverless Functions.
+Built with React + TypeScript (strict mode across the frontend and
+its tests), Supabase (Auth, Postgres, pgvector), Google Gemini and
+Netlify Serverless Functions. The serverless backend and shared
+retrieval modules remain JavaScript (`.mjs`), consumed from
+TypeScript through typed declarations.
 
 [![CI](https://github.com/Dishankaswal/DocChat/actions/workflows/ci.yml/badge.svg)](https://github.com/Dishankaswal/DocChat/actions/workflows/ci.yml)
 [![License: ISC](https://img.shields.io/badge/License-ISC-blue.svg)](LICENSE)
@@ -64,9 +67,9 @@ Try the full product in under a minute:
 
 | Technology | Purpose |
 |---|---|
-| React | Frontend framework |
-| Vite | Build tool |
-| JavaScript | Application logic |
+| React + TypeScript | Frontend framework and strict-typed application logic (`src/`, `tests/`) |
+| Vite | Build tool (production build typechecks first) |
+| JavaScript (`.mjs`) | Netlify Functions backend and shared retrieval modules |
 | CSS | User interface styling |
 | Supabase Auth | Authentication |
 | PostgreSQL + pgvector | Database and semantic search |
@@ -81,7 +84,7 @@ Try the full product in under a minute:
 
 ```mermaid
 flowchart TD
-    subgraph Browser["React + Vite frontend"]
+    subgraph Browser["React + TypeScript + Vite frontend"]
         UI["Chat UI<br/>citations, chips, sample prompts"]
     end
 
@@ -187,12 +190,14 @@ DocChat/
 │   ├── styles/      # design-system.css tokens and shared primitives
 │   ├── data/        # Supabase repositories (documents/chats, auth)
 │   ├── hooks/       # useDocChat orchestration
+│   ├── types/       # domain, database, API, routing, session contracts
 │   ├── utils/
-│   ├── App.jsx
-│   ├── main.jsx
+│   ├── App.tsx
+│   ├── main.tsx
 │   ├── index.css
-│   └── supabaseClient.js
-├── tests/
+│   └── supabaseClient.ts
+├── tests/           # strict TypeScript suites (.test.ts / .test.tsx)
+├── tsconfig.json    # strict, allowJs: false
 ├── .env.example
 ├── package.json
 ├── package-lock.json
@@ -274,11 +279,12 @@ Run quality checks (no real credentials needed):
 
 ```bash
 npm run lint
+npm run typecheck   # strict tsc --noEmit over src + tests
 npm test
 npm run test:coverage   # gates netlify/functions + shared (80% lines)
 npm run eval:rag
 npm run audit:prod      # fails on high/critical production advisories
-npm run build
+npm run build       # typechecks, then builds
 ```
 
 ## 🌐 Deployment
@@ -370,11 +376,17 @@ and invented numbers stripped.
   comfortably inside Supabase/Netlify/Gemini free quotas.
 - **One design system, no UI dependency.** Colour, radius, spacing,
   focus and layout tokens live in `src/styles/design-system.css` and
-  shared Button/Chip primitives in `src/components/ui.jsx`, following
+  shared Button/Chip primitives in `src/components/ui.tsx`, following
   the patterns of established open-source document chat interfaces
   such as AnythingLLM. Landing, auth, demo and workspace all read the
   same tokens, so the product stays consistent without a paid or
   heavyweight component library.
+- **Strict TypeScript frontend.** All of `src/` and `tests/` is
+  strict TypeScript with `allowJs: false`; lint bans explicit `any`
+  and suppressed compiler errors, and the production build runs
+  `tsc --noEmit` before Vite. Domain, database, API, routing and
+  session contracts live in `src/types/`; the JavaScript backend is
+  reached through typed declarations for the shared modules.
 - **Deterministic chunking.** The same document always produces the
   same chunks, so re-indexing is idempotent and citation section
   numbers are stable.
