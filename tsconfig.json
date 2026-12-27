@@ -13,8 +13,7 @@
     "noEmit": true,
     "jsx": "react-jsx",
     "strict": true,
-    "allowJs": true,
-    "checkJs": false,
+    "allowJs": false,
     "forceConsistentCasingInFileNames": true,
     "types": ["vite/client", "node"]
   },

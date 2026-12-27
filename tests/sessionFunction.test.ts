@@ -378,7 +378,7 @@ describe('device label and claim decoding helpers', () => {
   });
 
   it('decodes claims and rejects malformed tokens', () => {
-    expect(decodeVerifiedClaims(makeToken()).session_id).toBe(SESSION_ID);
+    expect(decodeVerifiedClaims(makeToken())?.session_id).toBe(SESSION_ID);
     expect(decodeVerifiedClaims('nope')).toBeNull();
     expect(decodeVerifiedClaims('a.!!!.c')).toBeNull();
   });

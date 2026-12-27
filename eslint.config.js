@@ -20,13 +20,25 @@ export default [
     rules: {
       'no-unused-vars': 'off',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
+      // Strict TypeScript is enforced: no explicit any and no
+      // suppressed compiler errors in frontend or test code.
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/ban-ts-comment': [
+        'error',
+        {
+          'ts-expect-error': true,
+          'ts-ignore': true,
+          'ts-nocheck': true,
+          'ts-check': true,
+        },
+      ],
       // Type-only names (DocumentVisibilityState, RequestInit) are
       // checked by tsc, not runtime bindings.
       'no-undef': 'off',
     },
   },
   {
-    files: ['src/**/*.{js,jsx,ts,tsx}'],
+    files: ['src/**/*.{ts,tsx}'],
     ...react.configs.flat.recommended,
     languageOptions: {
       ecmaVersion: 'latest',
