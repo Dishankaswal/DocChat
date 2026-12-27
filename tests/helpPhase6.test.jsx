@@ -55,7 +55,7 @@ vi.mock('../src/data/docchatRepository.ts', () => ({
 import App from '../src/App.jsx';
 import HelpCentre from '../src/components/chat/HelpCentre.jsx';
 import { HELP_ARTICLES, searchHelpArticles } from '../src/components/chat/helpContent.ts';
-import { isMacPlatform } from '../src/hooks/useKeyboardShortcuts.js';
+import { isMacPlatform } from '../src/hooks/useKeyboardShortcuts.ts';
 
 const session = {
   user: { id: 'u1', email: 'dishank@example.com', user_metadata: { full_name: 'Dishank Aswal' } },

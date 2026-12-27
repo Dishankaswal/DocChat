@@ -1,8 +1,23 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
+/** Structural subset of Navigator the platform check reads. */
+export interface NavigatorLike {
+  userAgentData?: { platform?: string } | null;
+  platform?: string;
+  userAgent?: string;
+}
+
+export interface KeyboardShortcutsOptions {
+  onNewChat?: () => void;
+  onFocusComposer?: () => void;
+  enabled?: boolean;
+}
+
 // True on macOS/iOS where the modifier is Command, false on
 // Windows/Linux where it is Ctrl, null when it cannot be told.
-export function isMacPlatform(nav = typeof navigator !== 'undefined' ? navigator : null) {
+export function isMacPlatform(
+  nav: NavigatorLike | null = typeof navigator !== 'undefined' ? navigator : null
+): boolean | null {
   if (!nav) return null;
   const platform = nav.userAgentData?.platform || nav.platform || '';
   if (/mac|iphone|ipad|ipod/i.test(platform)) return true;
@@ -13,7 +28,7 @@ export function isMacPlatform(nav = typeof navigator !== 'undefined' ? navigator
   return null;
 }
 
-export function shortcutModifierLabel(isMac = isMacPlatform()) {
+export function shortcutModifierLabel(isMac: boolean | null = isMacPlatform()): string {
   if (isMac === true) return '⌘';
   if (isMac === false) return 'Ctrl';
   return '⌘ / Ctrl';
@@ -26,15 +41,22 @@ export function shortcutModifierLabel(isMac = isMacPlatform()) {
 // Note: some browsers reserve Cmd/Ctrl+K for the address bar and
 // may intercept it before the page sees the event; that cannot be
 // overridden from the web page.
-export function useKeyboardShortcuts({ onNewChat, onFocusComposer, enabled = true }) {
-  const handlersRef = useRef({ onNewChat, onFocusComposer });
+export function useKeyboardShortcuts({
+  onNewChat,
+  onFocusComposer,
+  enabled = true,
+}: KeyboardShortcutsOptions): void {
+  const handlersRef = useRef<Pick<KeyboardShortcutsOptions, 'onNewChat' | 'onFocusComposer'>>({
+    onNewChat,
+    onFocusComposer,
+  });
   useLayoutEffect(() => {
     handlersRef.current = { onNewChat, onFocusComposer };
   });
 
   useEffect(() => {
     if (!enabled) return undefined;
-    const onKeyDown = (event) => {
+    const onKeyDown = (event: KeyboardEvent) => {
       if (event.repeat || event.isComposing || event.keyCode === 229) return;
       if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
       const key = event.key?.toLowerCase();
