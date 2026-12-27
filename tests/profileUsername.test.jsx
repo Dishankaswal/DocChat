@@ -5,8 +5,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import SettingsPage from '../src/components/chat/SettingsPage.jsx';
 import Sidebar from '../src/components/chat/Sidebar.jsx';
 import { createAuthRepository } from '../src/data/authRepository.js';
-import { userDisplayName } from '../src/utils/userDisplayName.js';
-import { validateUsername } from '../src/utils/username.js';
+import { userDisplayName } from '../src/utils/userDisplayName.ts';
+import { validateUsername } from '../src/utils/username.ts';
 
 vi.mock('../src/supabaseClient.js', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },

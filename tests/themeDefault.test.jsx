@@ -31,7 +31,7 @@ import {
   resolveTheme,
   setThemePreference,
   storedThemePreference,
-} from '../src/utils/theme.js';
+} from '../src/utils/theme.ts';
 
 const themeInit = readFileSync('public/theme-init.js', 'utf8');
 const runThemeInit = () => {
@@ -178,7 +178,7 @@ describe('appearance preference', () => {
   });
 
   it('OS resolution lives in the theme layer and surfaces share one preference', () => {
-    for (const path of ['src/utils/theme.js', 'public/theme-init.js']) {
+    for (const path of ['src/utils/theme.ts', 'public/theme-init.js']) {
       expect(readFileSync(path, 'utf8'), path).toContain('prefers-color-scheme');
     }
     for (const path of [

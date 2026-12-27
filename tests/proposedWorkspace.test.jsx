@@ -10,7 +10,7 @@ import {
   resolveTheme,
   setThemePreference,
   storedThemePreference,
-} from '../src/utils/theme.js';
+} from '../src/utils/theme.ts';
 
 vi.mock('../src/supabaseClient.js', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },

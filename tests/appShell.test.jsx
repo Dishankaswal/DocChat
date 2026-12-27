@@ -278,7 +278,7 @@ describe('signed in app shell', () => {
 
 describe('user display name', () => {
   it('prefers metadata names and falls back to a formatted email prefix', async () => {
-    const { userDisplayName } = await import('../src/utils/userDisplayName.js');
+    const { userDisplayName } = await import('../src/utils/userDisplayName.ts');
     expect(userDisplayName({ email: 'x@example.com', user_metadata: { full_name: 'Dishank Aswal' } })).toBe('Dishank Aswal');
     expect(userDisplayName({ email: 'x@example.com', user_metadata: { first_name: 'Dishank', last_name: 'Aswal' } })).toBe('Dishank Aswal');
     expect(userDisplayName({ email: 'dishank.aswal2002@example.com' })).toBe('Dishank Aswal');

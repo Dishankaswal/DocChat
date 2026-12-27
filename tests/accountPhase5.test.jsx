@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Sidebar from '../src/components/chat/Sidebar.jsx';
 import SettingsPage from '../src/components/chat/SettingsPage.jsx';
-import { documentContextSummary } from '../src/utils/documentContext.js';
+import { documentContextSummary } from '../src/utils/documentContext.ts';
 
 vi.mock('../src/supabaseClient.js', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },

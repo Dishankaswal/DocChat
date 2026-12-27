@@ -9,7 +9,7 @@ import {
   parseRoute,
   safeNext,
   subscribeToRoute,
-} from '../src/utils/navigation.js';
+} from '../src/utils/navigation.ts';
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/');

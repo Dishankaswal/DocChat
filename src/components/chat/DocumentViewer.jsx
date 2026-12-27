@@ -3,7 +3,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { docChatRepository } from '../../data/docchatRepository';
 import { restoreFlattenedMarkdown, safeMarkdownComponents } from '../../utils/safeMarkdown.jsx';
-import { excerptHighlights } from '../../utils/pdfHighlight.js';
+import { excerptHighlights } from '../../utils/pdfHighlight.ts';
 
 const ZOOMS = [75, 100, 125, 150, 200];
 const iconProps = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };

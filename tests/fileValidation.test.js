@@ -5,7 +5,7 @@ import {
   formatBytes,
   truncateStoredText,
   validateFile,
-} from '../src/utils/fileValidation.js';
+} from '../src/utils/fileValidation.ts';
 
 const file = (name, type, size) => ({ name, type, size });
 

@@ -3,7 +3,7 @@ import {
   DEMO_QUESTIONS,
   SAMPLE_SECTIONS,
   answerDemoQuestion,
-} from '../src/data/sampleDocument.js';
+} from '../src/data/sampleDocument.ts';
 
 describe('guided demo local answers', () => {
   it('gives a distinct concise answer for each suggested question', () => {

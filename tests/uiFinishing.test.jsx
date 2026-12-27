@@ -5,7 +5,7 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 afterEach(() => cleanup());
 import { readFileSync } from 'node:fs';
 import Composer from '../src/components/chat/Composer.jsx';
-import { excerptHighlights } from '../src/utils/pdfHighlight.js';
+import { excerptHighlights } from '../src/utils/pdfHighlight.ts';
 
 const css = readFileSync('src/styles/workspace.css', 'utf8');
 const files = [

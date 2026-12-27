@@ -4,7 +4,7 @@ import {
   messageToRow,
   rowToMessage,
   sanitizeCitations,
-} from '../src/utils/citationPersistence.js';
+} from '../src/utils/citationPersistence.ts';
 
 describe('citation persistence', () => {
   it('round-trips citations through a saved message row', () => {

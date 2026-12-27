@@ -66,7 +66,7 @@ import MessageList from '../src/components/chat/MessageList.jsx';
 import DocumentViewer from '../src/components/chat/DocumentViewer.jsx';
 import { chunkText } from '../shared/rag.mjs';
 import { restoreFlattenedMarkdown } from '../src/utils/safeMarkdown.jsx';
-import { sanitizeCitations } from '../src/utils/citationPersistence.js';
+import { sanitizeCitations } from '../src/utils/citationPersistence.ts';
 
 const session = {
   user: {

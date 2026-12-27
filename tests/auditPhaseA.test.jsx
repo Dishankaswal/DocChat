@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import ReactMarkdown from 'react-markdown';
 import { render } from '@testing-library/react';
 import { safeMarkdownComponents } from '../src/utils/safeMarkdown.jsx';
-import { messagesToSavePayload } from '../src/utils/citationPersistence.js';
+import { messagesToSavePayload } from '../src/utils/citationPersistence.ts';
 import { errorClass, withRetry } from '../netlify/functions/_lib/reliability.mjs';
 
 const migration = readFileSync(
