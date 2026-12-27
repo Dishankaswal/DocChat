@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-vi.mock('../src/data/docchatRepository.js', () => ({
+vi.mock('../src/data/docchatRepository.ts', () => ({
   docChatRepository: { createSignedDocumentUrl: vi.fn(async () => null) },
 }));
 

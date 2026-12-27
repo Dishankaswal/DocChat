@@ -3,12 +3,12 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 
-vi.mock('../src/supabaseClient.js', () => ({
+vi.mock('../src/supabaseClient.ts', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },
 }));
 
 // Session gate: register resolves active so the workspace opens.
-vi.mock('../src/utils/sessionLimit.js', () => ({
+vi.mock('../src/utils/sessionLimit.ts', () => ({
   getCachedSessions: () => null,
   prefetchSessions: (client) => client.list(),
   invalidateSessionsCache: () => {},

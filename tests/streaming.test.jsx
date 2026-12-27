@@ -4,11 +4,11 @@ import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@t
 import MessageList from '../src/components/chat/MessageList.jsx';
 
 const streamChat = vi.fn();
-vi.mock('../src/utils/geminiClient.js', () => ({
+vi.mock('../src/utils/geminiClient.ts', () => ({
   streamChat: (...args) => streamChat(...args),
   analyzeDocument: vi.fn(async () => ''),
 }));
-vi.mock('../src/data/docchatRepository.js', () => ({
+vi.mock('../src/data/docchatRepository.ts', () => ({
   blankCitationsForDocument: (messages) => messages,
   fileTokenEstimate: () => 0,
   docChatRepository: {
@@ -26,7 +26,7 @@ vi.mock('../src/data/docchatRepository.js', () => ({
     renameChat: vi.fn(async () => {}),
   },
 }));
-vi.mock('../src/utils/ragClient.js', () => ({
+vi.mock('../src/utils/ragClient.ts', () => ({
   indexDocument: vi.fn(async () => ({ indexed: false })),
 }));
 

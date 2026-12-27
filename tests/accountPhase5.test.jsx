@@ -6,12 +6,12 @@ import Sidebar from '../src/components/chat/Sidebar.jsx';
 import SettingsPage from '../src/components/chat/SettingsPage.jsx';
 import { documentContextSummary } from '../src/utils/documentContext.ts';
 
-vi.mock('../src/supabaseClient.js', () => ({
+vi.mock('../src/supabaseClient.ts', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },
 }));
 
 // Session gate: register resolves active so the workspace opens.
-vi.mock('../src/utils/sessionLimit.js', () => ({
+vi.mock('../src/utils/sessionLimit.ts', () => ({
   getCachedSessions: () => null,
   prefetchSessions: (client) => client.list(),
   invalidateSessionsCache: () => {},

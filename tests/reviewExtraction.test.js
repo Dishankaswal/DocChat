@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { formatPdfPages, hasUsableTextLayer } from '../src/utils/pdfText.js';
+import { formatPdfPages, hasUsableTextLayer } from '../src/utils/pdfText.ts';
 import { extractionLabel } from '../src/components/chat/DocumentsPage.jsx';
 
 describe('verbatim extraction', () => {

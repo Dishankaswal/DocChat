@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const authState = vi.hoisted(() => ({ session: null }));
 
-vi.mock('../src/supabaseClient.js', () => ({
+vi.mock('../src/supabaseClient.ts', () => ({
   default: {
     auth: {
       getSession: async () => ({ data: { session: authState.session } }),
@@ -16,7 +16,7 @@ vi.mock('../src/supabaseClient.js', () => ({
 }));
 
 // Session gate: register resolves active so the workspace opens.
-vi.mock('../src/utils/sessionLimit.js', () => ({
+vi.mock('../src/utils/sessionLimit.ts', () => ({
   getCachedSessions: () => null,
   prefetchSessions: (client) => client.list(),
   invalidateSessionsCache: () => {},
@@ -31,7 +31,7 @@ vi.mock('../src/utils/sessionLimit.js', () => ({
   decodeOwnSessionId: () => 'test-session',
   startSessionHeartbeat: () => () => {},
 }));
-vi.mock('../src/data/docchatRepository.js', () => ({
+vi.mock('../src/data/docchatRepository.ts', () => ({
   docChatRepository: {
     fetchFiles: async () => [{
       id: 'f1', file_name: 'lease.pdf', file_type: 'application/pdf',

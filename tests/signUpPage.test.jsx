@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 const signUp = vi.fn().mockResolvedValue({ error: null });
-vi.mock('../src/supabaseClient.js', () => ({
+vi.mock('../src/supabaseClient.ts', () => ({
   default: {
     auth: {
       signInWithPassword: vi.fn().mockResolvedValue({ error: null }),

@@ -8,7 +8,7 @@ const resetPasswordForEmail = vi.fn();
 const resend = vi.fn();
 const updateUser = vi.fn();
 
-vi.mock('../src/supabaseClient.js', () => ({
+vi.mock('../src/supabaseClient.ts', () => ({
   default: {
     auth: {
       signInWithPassword: (...args) => signInWithPassword(...args),

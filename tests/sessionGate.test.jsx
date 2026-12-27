@@ -11,7 +11,7 @@ const gateState = vi.hoisted(() => ({
 }));
 const authState = vi.hoisted(() => ({ session: null, signOut: null }));
 
-vi.mock('../src/supabaseClient.js', () => ({
+vi.mock('../src/supabaseClient.ts', () => ({
   default: {
     auth: {
       getSession: async () => ({ data: { session: authState.session } }),
@@ -21,7 +21,7 @@ vi.mock('../src/supabaseClient.js', () => ({
   },
 }));
 
-vi.mock('../src/utils/sessionLimit.js', () => ({
+vi.mock('../src/utils/sessionLimit.ts', () => ({
   getCachedSessions: () => null,
   prefetchSessions: (client) => client.list(),
   invalidateSessionsCache: () => {},

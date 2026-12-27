@@ -4,14 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import SettingsPage from '../src/components/chat/SettingsPage.jsx';
 import Sidebar from '../src/components/chat/Sidebar.jsx';
-import { createAuthRepository } from '../src/data/authRepository.js';
+import { createAuthRepository } from '../src/data/authRepository.ts';
 import { userDisplayName } from '../src/utils/userDisplayName.ts';
 import { validateUsername } from '../src/utils/username.ts';
 
-vi.mock('../src/supabaseClient.js', () => ({
+vi.mock('../src/supabaseClient.ts', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },
 }));
-vi.mock('../src/utils/sessionLimit.js', () => ({
+vi.mock('../src/utils/sessionLimit.ts', () => ({
   getCachedSessions: () => null,
   prefetchSessions: (client) => client.list(),
   invalidateSessionsCache: () => {},

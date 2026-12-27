@@ -7,14 +7,14 @@ import {
   blankCitationsForDocument,
   createDocChatRepository,
   fileTokenEstimate,
-} from '../src/data/docchatRepository.js';
-import { createAuthRepository } from '../src/data/authRepository.js';
+} from '../src/data/docchatRepository.ts';
+import { createAuthRepository } from '../src/data/authRepository.ts';
 import { validateAnswerCitations } from '../shared/rag.mjs';
 import { evaluateCases, percentile } from '../shared/evalMetrics.mjs';
 import { retrieveLocally } from '../shared/rag.mjs';
 import PrivacyNotice from '../src/components/PrivacyNotice.jsx';
 
-vi.mock('../src/supabaseClient.js', () => ({ default: { auth: {}, from: vi.fn(), rpc: vi.fn() } }));
+vi.mock('../src/supabaseClient.ts', () => ({ default: { auth: {}, from: vi.fn(), rpc: vi.fn() } }));
 
 const migration = readFileSync(
   'supabase/migrations/20261221000400_audit_phase_b.sql',
