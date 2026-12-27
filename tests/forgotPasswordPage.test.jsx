@@ -15,7 +15,7 @@ vi.mock('../src/supabaseClient.ts', () => ({
   },
 }));
 
-import { ForgotPasswordPage } from '../src/components/SignInPage.jsx';
+import { ForgotPasswordPage } from '../src/components/SignInPage.tsx';
 
 const css = readFileSync('src/styles/signin.css', 'utf8');
 

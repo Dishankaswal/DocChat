@@ -43,8 +43,8 @@ describe('design system', () => {
     expect(ui).toContain('export function Button');
     expect(ui).toContain('export function Chip');
     for (const file of [
-      'src/components/Auth.jsx',
-      'src/components/PasswordRecovery.jsx',
+      'src/components/Auth.tsx',
+      'src/components/PasswordRecovery.tsx',
       'src/components/chat/Composer.jsx',
       'src/components/chat/MessageList.jsx',
     ]) {

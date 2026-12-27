@@ -20,7 +20,7 @@ vi.mock('../src/supabaseClient.ts', () => ({
   },
 }));
 
-import Auth, { validateAuthForm } from '../src/components/Auth.jsx';
+import Auth, { validateAuthForm } from '../src/components/Auth.tsx';
 
 beforeEach(() => {
   signInWithPassword.mockReset().mockResolvedValue({ error: null });
