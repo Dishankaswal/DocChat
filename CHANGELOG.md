@@ -4,6 +4,7 @@
 ## Unreleased
 
 ### Added
+- Streaming evaluation attempt recorded: benchmark v1.0.0 preflight and dry-run passed, but the authenticated `eval:live` run was blocked before any request because secure environment variables were absent, so no TTFT, p50/p95 or per-metric streaming figures are claimed.
 - Security audit remediation: revoked-key secret-scanning alert resolved as revoked, stale Dependabot branches removed, major dependency upgrades deferred pending individual assessment, SECURITY.md and REVIEW_STATUS.md refreshed with verified 2026-12-27 evidence.
 - GitGuardian incident 44253977 investigated: the flagged password-like string from PR #162 was a synthetic fixture in mocked session tests, not a real credential. Affected tests now use locally generated synthetic password fixtures; no suppression or history rewrite. See `SECURITY.md`.
 - Frozen benchmark v1.0.0 current-implementation run recorded: 24/24 overall through the authenticated production UI with approximate timing only and no failed cases. An equivalent pre-hybrid baseline cannot be reproduced under identical production conditions, so no baseline-versus-current comparison or latency percentile is claimed; see `docs/EVAL_PRODUCTION.md`.

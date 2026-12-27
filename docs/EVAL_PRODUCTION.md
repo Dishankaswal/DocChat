@@ -176,3 +176,23 @@ Evidence limits, stated plainly:
 - No benchmark, corpus, case, scoring, retrieval or UI changes were
   made for this run. No credentials, tokens, account identifiers or
   document IDs are recorded in this evidence.
+
+## Streaming script attempt (27 December 2026): blocked, no metrics claimed
+
+`npm run eval:verify` passed for frozen benchmark v1.0.0 (lease,
+policy, handbook; 24 cases) and `npm run eval:live -- --dry-run`
+passed. The authenticated streaming run itself could not execute in
+this environment: `DOCCHAT_URL`, `DOCCHAT_TOKEN`,
+`DOCCHAT_DOCUMENT_IDS` and `DOCCHAT_DOCUMENT_LABELS` were not
+present in the secure environment, so `npm run eval:live` exited
+with code 2 before making any request. No token or document IDs
+were sought through chat, logs or the repository.
+
+Consequently no streaming pass rate, Recall@k, fact recall, citation
+accuracy, abstention, security, TTFT or full-response p50/p95
+figures are claimed from this attempt, and the 24/24 authenticated
+UI result above remains overall-only with approximate timing. To
+complete this step, supply the four variables through a secure
+environment (exactly the three indexed corpus IDs labelled lease,
+policy, handbook), confirm the deployed revision, then run
+`npm run eval:live` unchanged against benchmark v1.0.0.
