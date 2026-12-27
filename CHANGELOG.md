@@ -27,6 +27,7 @@
 - Maximum two active login sessions with device-limit screen, active-session management and server-side revocation.
 
 ### Fixed
+- My Documents no longer blinks on open: the documents region had two competing entrance animations, and removing the route-enter class restarted a second fade from opacity 0. The shared route motion now owns the single entrance, loaded documents stay visible during background revalidation, and skeleton rows show only during genuine initial loading.
 - Active sessions load faster: the list is prefetched when Settings opens, cached in memory with background revalidation and request deduplication, and skeleton rows reserve the card height while loading. Cache invalidates on login, logout and revocation. Settings tab switches now animate only the tab panel, so headings no longer ghost or shift.
 - Intentional sign-out goes directly from the workspace to the landing page without mounting the sign-in page. The route guard previously reacted to the SIGNED_OUT emission before sign-out navigated home, flashing sign-in; an intentional-sign-out state now holds the guard off and renders landing through cleanup, while involuntary session loss still redirects to sign-in with a notice and Back cannot restore authenticated content.
 - Document selector dismissal no longer jitters: the pending-prompt Continue footer stays mounted through the exit animation and the prompt is cancelled only after it completes, so the bottom-anchored panel keeps its dimensions and anchor. Opening and closing animate only opacity and a 5px vertical translation.
