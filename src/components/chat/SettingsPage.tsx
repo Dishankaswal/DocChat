@@ -4,7 +4,10 @@
 // of DocChat (no Tailwind/shadcn stack, no extra dependency). Theme
 // state is the shared global preference in utils/theme; sign out and
 // account deletion call the existing auth operations.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type MouseEvent, type ReactElement, type RefObject } from 'react';
+import type { ThemePreference } from '../../types/domain';
+import type { SessionLimitClient, SessionListEntry, SessionResult } from '../../types/session';
+import { errorMessage } from '../../utils/errorMessage';
 import { authRepository } from '../../data/authRepository';
 import { docChatRepository } from '../../data/docchatRepository';
 import {
@@ -29,7 +32,7 @@ const iconProps = {
   strokeLinecap: 'round',
   strokeLinejoin: 'round',
   'aria-hidden': true,
-};
+} as const;
 
 const ICONS = {
   settings: (
@@ -73,23 +76,39 @@ const ICONS = {
   ),
 };
 
-const TABS = [
+export type SettingsTabId = 'general' | 'account' | 'data';
+
+const TABS: { id: SettingsTabId; label: string; icon: ReactElement }[] = [
   { id: 'general', label: 'General', icon: ICONS.settings },
   { id: 'account', label: 'Account', icon: ICONS.userRound },
   { id: 'data', label: 'Data & privacy', icon: ICONS.shield },
 ];
 
-const APPEARANCES = [
+const APPEARANCES: { value: ThemePreference; label: string; icon: ReactElement }[] = [
   { value: 'light', label: 'Light', icon: ICONS.sun },
   { value: 'dark', label: 'Dark', icon: ICONS.moon },
   { value: 'system', label: 'System', icon: ICONS.monitor },
 ];
 
+function isSettingsTabId(value: string): value is SettingsTabId {
+  return TABS.some((tab) => tab.id === value);
+}
+
+type PendingRevoke =
+  | { type: 'one'; session: SessionListEntry; trigger: HTMLElement }
+  | { type: 'all'; count: number; trigger: HTMLElement };
+
+function isSessionNotActive(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const { code, status } = error as { code?: unknown; status?: unknown };
+  return code === 'session_not_active' || status === 403;
+}
+
 // Miniature DocChat workspace drawn with CSS: sidebar with logo and
 // navigation lines, main area with a message and a composer with a
 // blue send button.
-function ThemePreview({ variant }) {
-  const pane = (mode) => (
+function ThemePreview({ variant }: { variant: ThemePreference }) {
+  const pane = (mode: 'light' | 'dark') => (
     <span className={`settings-preview-pane preview-${mode}`}>
       <span className="settings-preview-sidebar">
         <span className="settings-preview-logo" />
@@ -123,7 +142,7 @@ function ThemePreview({ variant }) {
 
 function AppearanceSection() {
   const [preference, setPreference] = useState(() => storedThemePreference());
-  const cardRefs = useRef([]);
+  const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   // Stay in sync when the sidebar toggle changes the shared
   // preference. Light is the first-visit default; System follows
@@ -134,17 +153,17 @@ function AppearanceSection() {
     return () => window.removeEventListener(THEME_CHANGE_EVENT, sync);
   }, []);
 
-  const choose = (value) => setPreference(setThemePreference(value));
+  const choose = (value: ThemePreference) => setPreference(setThemePreference(value));
 
-  const onKeyDown = (event, index) => {
-    let next = null;
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let next: number | null = null;
     if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % APPEARANCES.length;
     else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index + APPEARANCES.length - 1) % APPEARANCES.length;
     else if (event.key === 'Home') next = 0;
     else if (event.key === 'End') next = APPEARANCES.length - 1;
     if (next === null) return;
     event.preventDefault();
-    choose(APPEARANCES[next].value);
+    choose(APPEARANCES[next]?.value ?? 'light');
     cardRefs.current[next]?.focus();
   };
 
@@ -198,16 +217,16 @@ function AppearanceSection() {
 // Split the server-provided "Browser on OS" device label for
 // display. Labels without that shape (for example "Unknown
 // device") stay whole, with no invented browser or OS.
-export function parseDeviceLabel(deviceLabel = '') {
+export function parseDeviceLabel(deviceLabel: string | undefined = ''): { label: string; browser: string; os: string } {
   const label = String(deviceLabel || '').trim() || 'Unknown device';
   const match = label.match(/^(.+?)\s+on\s+(.+)$/i);
   if (!match) return { label, browser: '', os: '' };
-  return { label, browser: match[1].trim(), os: match[2].trim() };
+  return { label, browser: (match[1] || '').trim(), os: (match[2] || '').trim() };
 }
 
 // One identification line per fact, omitting anything the server
 // did not provide instead of guessing.
-function sessionMeta(session) {
+function sessionMeta(session: SessionListEntry): string[] {
   const { browser, os } = parseDeviceLabel(session.deviceLabel);
   const signedIn = formatSessionWhen(session.createdAt);
   const lastActive = formatSessionWhen(session.lastSeenAt);
@@ -230,9 +249,16 @@ function sessionMeta(session) {
 // iframe), Escape to close, and focus return to the trigger (or a
 // fallback element when the trigger row no longer exists, for
 // example after a successful revoke removes it).
-function useSettingsDialog({ onClose, busy, trigger, fallbackRef }) {
-  const dialogRef = useRef(null);
-  const initialFocusRef = useRef(null);
+interface SettingsDialogOptions {
+  onClose: () => void;
+  busy: boolean;
+  trigger?: HTMLElement | null;
+  fallbackRef?: RefObject<HTMLElement | null>;
+}
+
+function useSettingsDialog({ onClose, busy, trigger, fallbackRef }: SettingsDialogOptions) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const initialFocusRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     initialFocusRef.current?.focus();
@@ -245,14 +271,14 @@ function useSettingsDialog({ onClose, busy, trigger, fallbackRef }) {
     target?.focus?.();
   }, [busy, onClose, trigger, fallbackRef]);
 
-  const onKeyDown = (event) => {
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape') {
       event.preventDefault();
       close();
       return;
     }
     if (event.key !== 'Tab') return;
-    const focusable = dialogRef.current?.querySelectorAll(
+    const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
       'button:not([disabled]), input:not([disabled]), iframe, [tabindex]:not([tabindex="-1"])'
     );
     if (!focusable?.length) return;
@@ -267,7 +293,7 @@ function useSettingsDialog({ onClose, busy, trigger, fallbackRef }) {
     }
   };
 
-  const onOverlayMouseDown = (event) => {
+  const onOverlayMouseDown = (event: MouseEvent<HTMLDivElement>) => {
     if (event.target === event.currentTarget) close();
   };
 
@@ -279,7 +305,7 @@ function useSettingsDialog({ onClose, busy, trigger, fallbackRef }) {
 // widget for a fresh token after a failed attempt. When no site
 // key is configured the widget renders nothing and the token
 // stays empty, matching the auth pages.
-function useCaptchaConfirmation(captchaSiteKey) {
+function useCaptchaConfirmation(captchaSiteKey: string | undefined) {
   const siteKey = captchaSiteKey ?? TURNSTILE_SITE_KEY;
   const [captchaToken, setCaptchaToken] = useState('');
   const [captchaKey, setCaptchaKey] = useState(0);
@@ -300,7 +326,15 @@ function useCaptchaConfirmation(captchaSiteKey) {
 // device. Mounted fresh per open so password, error and captcha
 // always start reset. The error renders directly below the
 // password field.
-function RevokeSessionDialog({ pending, onClose, onConfirm, fallbackRef, captchaSiteKey }) {
+interface RevokeSessionDialogProps {
+  pending: PendingRevoke;
+  onClose: () => void;
+  onConfirm: (password: string, captchaToken: string) => Promise<void>;
+  fallbackRef?: RefObject<HTMLElement | null>;
+  captchaSiteKey?: string;
+}
+
+function RevokeSessionDialog({ pending, onClose, onConfirm, fallbackRef, captchaSiteKey }: RevokeSessionDialogProps) {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -313,7 +347,7 @@ function RevokeSessionDialog({ pending, onClose, onConfirm, fallbackRef, captcha
   const title = isAll ? 'Sign out all other devices?' : 'Sign out this device?';
   const canConfirm = password.length > 0 && captchaReady && !busy;
 
-  const submit = async (event) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!canConfirm) return;
     setBusy(true);
@@ -322,7 +356,7 @@ function RevokeSessionDialog({ pending, onClose, onConfirm, fallbackRef, captcha
       await onConfirm(password, captchaToken);
       // Parent closes the dialog and refreshes the list.
     } catch (err) {
-      setError(err?.message || 'Could not sign out that device. Please try again.');
+      setError(errorMessage(err, 'Could not sign out that device. Please try again.'));
       resetCaptcha();
       setBusy(false);
     }
@@ -425,17 +459,30 @@ function RevokeSessionDialog({ pending, onClose, onConfirm, fallbackRef, captcha
 // all) opens a confirmation dialog asking for the password and
 // a Turnstile token. If this device is no longer active
 // (revoked elsewhere), sign out locally instead of showing a list.
-function ActiveSessions({ sessionClient = defaultSessionClient, onSignOut, captchaSiteKey }) {
-  const [state, setState] = useState(() => {
+interface ActiveSessionsProps {
+  sessionClient?: SessionLimitClient;
+  onSignOut?: () => Promise<void> | void;
+  captchaSiteKey?: string;
+}
+
+interface SessionsState {
+  status: 'loading' | 'ready' | 'error';
+  sessions: SessionListEntry[];
+  maxSessions: number;
+  message: string;
+}
+
+function ActiveSessions({ sessionClient = defaultSessionClient, onSignOut, captchaSiteKey }: ActiveSessionsProps) {
+  const [state, setState] = useState<SessionsState>(() => {
     const cached = getCachedSessions();
     return cached
       ? { status: 'ready', sessions: cached.result.sessions, maxSessions: cached.result.maxSessions, message: '' }
       : { status: 'loading', sessions: [], maxSessions: 2, message: '' };
   });
-  const [pending, setPending] = useState(null);
-  const headingRef = useRef(null);
+  const [pending, setPending] = useState<PendingRevoke | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
 
-  const applyResult = async (result) => {
+  const applyResult = async (result: SessionResult): Promise<boolean> => {
     if (result.status !== 'active') {
       await onSignOut?.();
       return false;
@@ -444,16 +491,16 @@ function ActiveSessions({ sessionClient = defaultSessionClient, onSignOut, captc
     return true;
   };
 
-  const load = async (force = false) => {
+  const load = async (force = false): Promise<void> => {
     try {
       await applyResult(await prefetchSessions(sessionClient, { force }));
     } catch (err) {
-      if (err?.code === 'session_not_active' || err?.status === 403) {
+      if (isSessionNotActive(err)) {
         await onSignOut?.();
         return;
       }
       setState((prev) => (prev.status === 'ready' ? prev
-        : { status: 'error', sessions: [], maxSessions: 2, message: err?.message || 'Could not load your active sessions.' }));
+        : { status: 'error', sessions: [], maxSessions: 2, message: errorMessage(err, 'Could not load your active sessions.') }));
     }
   };
 
@@ -464,7 +511,8 @@ function ActiveSessions({ sessionClient = defaultSessionClient, onSignOut, captc
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const confirmRevoke = async (password, captchaToken) => {
+  const confirmRevoke = async (password: string, captchaToken: string): Promise<void> => {
+    if (!pending) return;
     try {
       const result = pending.type === 'all'
         ? await sessionClient.revokeOthers(password, captchaToken)
@@ -480,7 +528,7 @@ function ActiveSessions({ sessionClient = defaultSessionClient, onSignOut, captc
       if (!pending.trigger?.isConnected) headingRef.current?.focus();
       else pending.trigger.focus();
     } catch (err) {
-      if (err?.code === 'session_not_active' || err?.status === 403) {
+      if (isSessionNotActive(err)) {
         setPending(null);
         await onSignOut?.();
         return;
@@ -493,7 +541,9 @@ function ActiveSessions({ sessionClient = defaultSessionClient, onSignOut, captc
 
   const sessions = state.sessions.filter((session) => session.status === 'active');
   const others = sessions.filter((session) => !session.isCurrent);
-  const openDialog = (next) => (event) => {
+  const openDialog = (
+    next: { type: 'one'; session: SessionListEntry } | { type: 'all'; count: number }
+  ) => (event: MouseEvent<HTMLButtonElement>) => {
     setPending({ ...next, trigger: event.currentTarget });
   };
 
@@ -590,7 +640,19 @@ function ActiveSessions({ sessionClient = defaultSessionClient, onSignOut, captc
   );
 }
 
-function AccountSection({ userDisplayName, username, userEmail, avatarUrl, onSignOut, onUsernameChange, updateUsername, sessionClient, captchaSiteKey }) {
+interface AccountSectionProps {
+  userDisplayName: string;
+  username?: string;
+  userEmail?: string;
+  avatarUrl?: string | null;
+  onSignOut?: () => Promise<void> | void;
+  onUsernameChange?: (username: string) => void;
+  updateUsername: (value: string) => Promise<string>;
+  sessionClient?: SessionLimitClient;
+  captchaSiteKey?: string;
+}
+
+function AccountSection({ userDisplayName, username, userEmail, avatarUrl, onSignOut, onUsernameChange, updateUsername, sessionClient, captchaSiteKey }: AccountSectionProps) {
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState('');
   const savedUsername = username || userDisplayName || '';
@@ -605,7 +667,7 @@ function AccountSection({ userDisplayName, username, userEmail, avatarUrl, onSig
   }
   const usernameChanged = normalizeUsername(usernameDraft) !== normalizeUsername(savedUsername);
 
-  const saveUsername = async (event) => {
+  const saveUsername = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (usernameSaving || !usernameChanged) return;
     const { username: nextUsername, error: validationError } = validateUsername(usernameDraft);
@@ -623,7 +685,7 @@ function AccountSection({ userDisplayName, username, userEmail, avatarUrl, onSig
       onUsernameChange?.(saved);
       setUsernameStatus('Username updated.');
     } catch (err) {
-      setUsernameError(err?.message || 'Username could not be updated. Please try again.');
+      setUsernameError(errorMessage(err, 'Username could not be updated. Please try again.'));
     } finally {
       setUsernameSaving(false);
     }
@@ -639,7 +701,7 @@ function AccountSection({ userDisplayName, username, userEmail, avatarUrl, onSig
     try {
       await onSignOut?.();
     } catch (err) {
-      setError(err?.message || 'Sign out failed. Please try again.');
+      setError(errorMessage(err, 'Sign out failed. Please try again.'));
       setSigningOut(false);
     }
   };
@@ -737,7 +799,16 @@ function AccountSection({ userDisplayName, username, userEmail, avatarUrl, onSig
   );
 }
 
-function DeleteAccountDialog({ open, onClose, onDeleted, deleteAccount, trigger, captchaSiteKey }) {
+interface DeleteAccountDialogProps {
+  open: boolean;
+  onClose: () => void;
+  onDeleted?: () => void;
+  deleteAccount: (password: string, captchaToken: string) => Promise<unknown>;
+  trigger?: HTMLElement | null;
+  captchaSiteKey?: string;
+}
+
+function DeleteAccountDialog({ open, onClose, onDeleted, deleteAccount, trigger, captchaSiteKey }: DeleteAccountDialogProps) {
   const [confirmText, setConfirmText] = useState('');
   const [password, setPassword] = useState('');
   const [deleting, setDeleting] = useState(false);
@@ -754,7 +825,7 @@ function DeleteAccountDialog({ open, onClose, onDeleted, deleteAccount, trigger,
   const canDelete =
     confirmText === 'DELETE' && password.length > 0 && captchaReady && !deleting;
 
-  const submit = async (event) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!canDelete) return;
     setDeleting(true);
@@ -763,7 +834,7 @@ function DeleteAccountDialog({ open, onClose, onDeleted, deleteAccount, trigger,
       await deleteAccount(password, captchaToken);
       onDeleted?.();
     } catch (err) {
-      setError(err?.message || 'Account deletion failed. Please try again.');
+      setError(errorMessage(err, 'Account deletion failed. Please try again.'));
       resetCaptcha();
       setDeleting(false);
     }
@@ -860,9 +931,15 @@ function DeleteAccountDialog({ open, onClose, onDeleted, deleteAccount, trigger,
   );
 }
 
-function DataPrivacySection({ onAccountDeleted, deleteAccount, captchaSiteKey }) {
+interface DataPrivacySectionProps {
+  onAccountDeleted?: () => void;
+  deleteAccount: (password: string, captchaToken: string) => Promise<unknown>;
+  captchaSiteKey?: string;
+}
+
+function DataPrivacySection({ onAccountDeleted, deleteAccount, captchaSiteKey }: DataPrivacySectionProps) {
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [deleteTrigger, setDeleteTrigger] = useState(null);
+  const [deleteTrigger, setDeleteTrigger] = useState<HTMLElement | null>(null);
 
   // Focus return is handled by the dialog itself.
   const closeDialog = () => setDialogOpen(false);
@@ -928,6 +1005,22 @@ function DataPrivacySection({ onAccountDeleted, deleteAccount, captchaSiteKey })
   );
 }
 
+export interface SettingsPageProps {
+  userDisplayName: string;
+  username?: string;
+  userEmail?: string;
+  avatarUrl?: string | null;
+  onSignOut?: () => Promise<void> | void;
+  onAccountDeleted?: () => void;
+  deleteAccount?: (password: string, captchaToken: string) => Promise<unknown>;
+  updateUsername?: (value: string) => Promise<string>;
+  onUsernameChange?: (username: string) => void;
+  sessionClient?: SessionLimitClient;
+  captchaSiteKey?: string;
+  settingsTab?: string;
+  onTabChange?: (tab: string) => void;
+}
+
 export default function SettingsPage({
   userDisplayName,
   username,
@@ -942,36 +1035,36 @@ export default function SettingsPage({
   captchaSiteKey,
   settingsTab = 'general',
   onTabChange,
-}) {
+}: SettingsPageProps) {
   const tabFromRoute = settingsTab === 'privacy' ? 'data' : settingsTab;
-  const [activeTab, setActiveTab] = useState(
-    TABS.some((tab) => tab.id === tabFromRoute) ? tabFromRoute : 'general'
+  const [activeTab, setActiveTab] = useState<SettingsTabId>(
+    isSettingsTabId(tabFromRoute) ? tabFromRoute : 'general'
   );
   const [previousRouteTab, setPreviousRouteTab] = useState(tabFromRoute);
   if (tabFromRoute !== previousRouteTab) {
     setPreviousRouteTab(tabFromRoute);
-    setActiveTab(TABS.some((tab) => tab.id === tabFromRoute) ? tabFromRoute : 'general');
+    setActiveTab(isSettingsTabId(tabFromRoute) ? tabFromRoute : 'general');
   }
-  const selectTab = (id) => {
+  const selectTab = (id: SettingsTabId) => {
     setActiveTab(id);
     onTabChange?.(id === 'data' ? 'privacy' : id);
   };
-  const tabRefs = useRef([]);
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
   useEffect(() => {
     // Prefetch active sessions on entering Settings so the Account
     // tab renders from cache; failures surface there, not here.
     prefetchSessions(sessionClient || defaultSessionClient).catch(() => {});
   }, [sessionClient]);
 
-  const onTabKeyDown = (event, index) => {
-    let next = null;
+  const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let next: number | null = null;
     if (event.key === 'ArrowRight') next = (index + 1) % TABS.length;
     else if (event.key === 'ArrowLeft') next = (index + TABS.length - 1) % TABS.length;
     else if (event.key === 'Home') next = 0;
     else if (event.key === 'End') next = TABS.length - 1;
     if (next === null) return;
     event.preventDefault();
-    selectTab(TABS[next].id);
+    selectTab(TABS[next]?.id ?? 'general');
     tabRefs.current[next]?.focus();
   };
 

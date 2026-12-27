@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import Sidebar from '../src/components/chat/Sidebar.jsx';
+import Sidebar from '../src/components/chat/Sidebar.tsx';
 import MessageList from '../src/components/chat/MessageList.tsx';
 
 vi.mock('../src/supabaseClient.ts', () => ({
