@@ -8,7 +8,12 @@ import { useId, useState } from 'react';
 // expansion can transition smoothly downwards without the native
 // details element snapping open. Other surfaces keep the plain
 // details element unchanged.
-function PrivacyNotice({ className = '', animated = false }) {
+interface PrivacyNoticeProps {
+  className?: string;
+  animated?: boolean;
+}
+
+function PrivacyNotice({ className = '', animated = false }: PrivacyNoticeProps) {
   const [open, setOpen] = useState(false);
   const bodyId = useId();
 

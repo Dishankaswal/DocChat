@@ -7,11 +7,16 @@ import { useEffect, useRef } from 'react';
 
 export const TURNSTILE_SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || '';
 
-export default function Turnstile({ onToken, siteKey = TURNSTILE_SITE_KEY }) {
-  const ref = useRef(null);
+interface TurnstileProps {
+  onToken: (token: string) => void;
+  siteKey?: string;
+}
+
+export default function Turnstile({ onToken, siteKey = TURNSTILE_SITE_KEY }: TurnstileProps) {
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!siteKey) { onToken(''); return undefined; }
-    let widgetId;
+    let widgetId: string | undefined;
     const render = () => {
       if (!ref.current || !window.turnstile) return;
       widgetId = window.turnstile.render(ref.current, {

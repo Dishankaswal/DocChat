@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import type { ResolvedTheme } from '../types/domain';
 
 // Fluid Blue: a lightweight organic canvas trail behind landing
 // content. Canvas 2D was chosen over a WebGL fluid simulation: soft
@@ -30,8 +31,23 @@ function fluidEnabled() {
   );
 }
 
-export default function FluidBlue({ theme }) {
-  const canvasRef = useRef(null);
+interface FluidBlob {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  life: number;
+  born: number;
+  colour: string;
+}
+
+interface FluidBlueProps {
+  theme: ResolvedTheme;
+}
+
+export default function FluidBlue({ theme }: FluidBlueProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const themeRef = useRef(theme);
   useEffect(() => {
     themeRef.current = theme;
@@ -43,10 +59,10 @@ export default function FluidBlue({ theme }) {
     const ctx = canvas.getContext?.('2d');
     if (!ctx) return undefined; // graceful fallback, page unaffected
 
-    const blobs = [];
+    const blobs: FluidBlob[] = [];
     let raf = 0;
     let running = false;
-    let last = null;
+    let last: { x: number; y: number } | null = null;
     let colourIndex = 0;
 
     const resize = () => {
@@ -55,7 +71,7 @@ export default function FluidBlue({ theme }) {
     };
     resize();
 
-    const draw = (now) => {
+    const draw = (now: number) => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       const dark = themeRef.current === 'dark';
       const peak = dark ? PEAK_OPACITY.dark : PEAK_OPACITY.light;
@@ -106,7 +122,7 @@ export default function FluidBlue({ theme }) {
       }
     };
 
-    const spawn = (x, y, vx, vy, speed) => {
+    const spawn = (x: number, y: number, vx: number, vy: number, speed: number) => {
       colourIndex = (colourIndex + 1) % COLOURS.length;
       blobs.push({
         x: x * SCALE,
@@ -123,7 +139,7 @@ export default function FluidBlue({ theme }) {
       if (blobs.length > MAX_BLOBS) blobs.splice(0, blobs.length - MAX_BLOBS);
     };
 
-    const onPointerMove = (event) => {
+    const onPointerMove = (event: PointerEvent) => {
       if (event.pointerType && event.pointerType !== 'mouse' && event.pointerType !== 'pen') return;
       const { clientX: x, clientY: y } = event;
       if (last) {
