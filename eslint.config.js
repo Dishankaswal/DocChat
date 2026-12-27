@@ -47,7 +47,7 @@ export default [
     settings: { react: { version: 'detect' } },
   },
   {
-    files: ['netlify/**/*.mjs', 'shared/**/*.mjs', 'scripts/**/*.mjs', 'tests/**/*.{js,ts}', '*.config.js'],
+    files: ['netlify/**/*.mjs', 'shared/**/*.mjs', 'scripts/**/*.mjs', 'tests/**/*.ts', '*.config.js'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
@@ -55,7 +55,7 @@ export default [
     },
   },
   {
-    files: ['tests/**/*.{jsx,tsx}'],
+    files: ['tests/**/*.tsx'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',

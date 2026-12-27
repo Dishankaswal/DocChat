@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import SettingsPage from '../src/components/chat/SettingsPage.tsx';
 import Sidebar from '../src/components/chat/Sidebar.tsx';
 import { setThemePreference } from '../src/utils/theme.ts';
+import { must } from './helpers/dom.ts';
 
 vi.mock('../src/supabaseClient.ts', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },
@@ -13,7 +14,7 @@ vi.mock('../src/supabaseClient.ts', () => ({
 // Session gate: register resolves active so the workspace opens.
 vi.mock('../src/utils/sessionLimit.ts', () => ({
   getCachedSessions: () => null,
-  prefetchSessions: (client) => client.list(),
+  prefetchSessions: (client: { list: () => unknown }) => client.list(),
   invalidateSessionsCache: () => {},
   createSessionLimit: () => ({
     register: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
@@ -46,7 +47,7 @@ function sidebarProps(overrides = {}) {
     currentChatId: 'c1',
     selectedTokens: 120,
     userDisplayName: 'Dishank Aswal',
-    view: 'settings',
+    view: 'settings' as const,
     onNavigate: vi.fn(),
     onNewChat: vi.fn(),
     onLoadChat: vi.fn(),
@@ -92,9 +93,9 @@ describe('Phase 4 settings structure and tabs', () => {
     fireEvent.keyDown(general, { key: 'ArrowRight' });
     expect(screen.getByRole('tab', { name: /Account/ }).getAttribute('aria-selected')).toBe('true');
     expect(document.activeElement).toBe(screen.getByRole('tab', { name: /Account/ }));
-    fireEvent.keyDown(document.activeElement, { key: 'End' });
+    fireEvent.keyDown(must(document.activeElement), { key: 'End' });
     expect(screen.getByRole('tab', { name: /Data & privacy/ }).getAttribute('aria-selected')).toBe('true');
-    fireEvent.keyDown(document.activeElement, { key: 'Home' });
+    fireEvent.keyDown(must(document.activeElement), { key: 'Home' });
     expect(screen.getByRole('tab', { name: /General/ }).getAttribute('aria-selected')).toBe('true');
   });
 });
@@ -133,7 +134,7 @@ describe('appearance selection', () => {
     fireEvent.keyDown(dark, { key: 'ArrowRight' });
     expect(screen.getByRole('radio', { name: 'System appearance' }).getAttribute('aria-checked')).toBe('true');
     expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'System appearance' }));
-    fireEvent.keyDown(document.activeElement, { key: 'ArrowRight' });
+    fireEvent.keyDown(must(document.activeElement), { key: 'ArrowRight' });
     expect(screen.getByRole('radio', { name: 'Light appearance' }).getAttribute('aria-checked')).toBe('true');
     expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Light appearance' }));
   });
@@ -164,14 +165,14 @@ describe('account tab and sign out', () => {
     expect(screen.getByText('Your account')).toBeTruthy();
     expect(screen.getByText('Dishank Aswal')).toBeTruthy();
     expect(screen.getByText('Personal account')).toBeTruthy();
-    expect(screen.getByLabelText('Username').value).toBe('dishankaswal');
+    expect(screen.getByLabelText<HTMLInputElement>('Username').value).toBe('dishankaswal');
     expect(screen.getByText('dishank@example.com')).toBeTruthy();
-    expect(document.querySelector('.settings-avatar').textContent).toBe('DA');
-    expect(screen.getByRole('button', { name: 'Save username' }).disabled).toBe(true);
+    expect(must(document.querySelector('.settings-avatar')).textContent).toBe('DA');
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save username' }).disabled).toBe(true);
   });
 
   it('signs out once with loading state and surfaces errors', async () => {
-    let resolveSignOut;
+    let resolveSignOut: ((value?: unknown) => void) | undefined;
     const onSignOut = vi.fn(() => new Promise((resolve) => { resolveSignOut = resolve; }));
     render(<SettingsPage {...settingsProps({ onSignOut })} />);
     fireEvent.click(screen.getByRole('tab', { name: /Account/ }));
@@ -179,8 +180,8 @@ describe('account tab and sign out', () => {
     fireEvent.click(button);
     fireEvent.click(button);
     expect(onSignOut).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: /Signing out/ }).disabled).toBe(true);
-    await act(async () => { resolveSignOut(); });
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: /Signing out/ }).disabled).toBe(true);
+    await act(async () => { resolveSignOut?.(); });
 
     const failing = vi.fn().mockRejectedValue(new Error('Network unavailable'));
     cleanup();
@@ -188,7 +189,7 @@ describe('account tab and sign out', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Account/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Network unavailable'));
-    expect(screen.getByRole('button', { name: 'Sign out' }).disabled).toBe(false);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Sign out' }).disabled).toBe(false);
   });
 });
 
@@ -196,7 +197,7 @@ describe('data and privacy deletion', () => {
   function openDialog(props = {}) {
     const utils = render(<SettingsPage {...settingsProps(props)} />);
     fireEvent.click(screen.getByRole('tab', { name: /Data & privacy/ }));
-    const trigger = screen.getByRole('button', { name: 'Delete account' });
+    const trigger = screen.getByRole<HTMLButtonElement>('button', { name: 'Delete account' });
     fireEvent.click(trigger);
     return { ...utils, trigger };
   }
@@ -210,7 +211,7 @@ describe('data and privacy deletion', () => {
     expect(deleteAccount).not.toHaveBeenCalled();
     expect(screen.getByRole('alertdialog')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Delete your account?' })).toBeTruthy();
-    const confirm = within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete account' });
+    const confirm = within(screen.getByRole('alertdialog')).getByRole<HTMLButtonElement>('button', { name: 'Delete account' });
     expect(confirm.disabled).toBe(true);
     fireEvent.change(screen.getByLabelText('Type DELETE to confirm.'), { target: { value: 'delete' } });
     fireEvent.change(screen.getByLabelText('Re-enter your password.'), { target: { value: 'secret' } });
@@ -223,26 +224,26 @@ describe('data and privacy deletion', () => {
     expect(document.activeElement).toBe(trigger);
     // Reopening resets the confirmation input.
     fireEvent.click(trigger);
-    expect(screen.getByLabelText('Type DELETE to confirm.').value).toBe('');
+    expect(screen.getByLabelText<HTMLInputElement>('Type DELETE to confirm.').value).toBe('');
     fireEvent.keyDown(screen.getByRole('alertdialog'), { key: 'Escape' });
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(deleteAccount).not.toHaveBeenCalled();
   });
 
   it('deletes once via the service with password and reports success only after', async () => {
-    let resolveDelete;
+    let resolveDelete: ((value: { deleted: boolean }) => void) | undefined;
     const deleteAccount = vi.fn(() => new Promise((resolve) => { resolveDelete = resolve; }));
     const onAccountDeleted = vi.fn();
     openDialog({ deleteAccount, onAccountDeleted });
     fireEvent.change(screen.getByLabelText('Type DELETE to confirm.'), { target: { value: 'DELETE' } });
     fireEvent.change(screen.getByLabelText('Re-enter your password.'), { target: { value: 'secret' } });
-    const confirm = within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete account' });
+    const confirm = within(screen.getByRole('alertdialog')).getByRole<HTMLButtonElement>('button', { name: 'Delete account' });
     fireEvent.click(confirm);
     fireEvent.click(confirm);
     expect(deleteAccount).toHaveBeenCalledTimes(1);
     expect(deleteAccount).toHaveBeenCalledWith('secret', '');
     expect(onAccountDeleted).not.toHaveBeenCalled();
-    await act(async () => { resolveDelete({ deleted: true }); });
+    await act(async () => { resolveDelete?.({ deleted: true }); });
     expect(onAccountDeleted).toHaveBeenCalledTimes(1);
   });
 
@@ -252,7 +253,7 @@ describe('data and privacy deletion', () => {
     openDialog({ deleteAccount, onAccountDeleted });
     fireEvent.change(screen.getByLabelText('Type DELETE to confirm.'), { target: { value: 'DELETE' } });
     fireEvent.change(screen.getByLabelText('Re-enter your password.'), { target: { value: 'wrong' } });
-    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete account' }));
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole<HTMLButtonElement>('button', { name: 'Delete account' }));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Password confirmation failed.'));
     expect(screen.getByRole('alertdialog')).toBeTruthy();
     expect(onAccountDeleted).not.toHaveBeenCalled();
@@ -267,7 +268,7 @@ describe('persistent sidebar on settings route', () => {
     expect(screen.getByRole('button', { name: 'Settings' }).className).toContain('active');
     const chatButton = screen.getByRole('button', { name: 'Lease questions' });
     expect(chatButton.getAttribute('aria-current')).toBeNull();
-    expect(chatButton.closest('.sidebar-chat-item').className).not.toContain('active');
+    expect(must(chatButton.closest('.sidebar-chat-item')).className).not.toContain('active');
     fireEvent.click(chatButton);
     expect(onLoadChat).toHaveBeenCalledWith('c1');
   });

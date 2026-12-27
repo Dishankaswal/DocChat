@@ -7,6 +7,7 @@ import Sidebar from '../src/components/chat/Sidebar.tsx';
 import Composer from '../src/components/chat/Composer.tsx';
 import MessageList from '../src/components/chat/MessageList.tsx';
 import DocumentViewer from '../src/components/chat/DocumentViewer.tsx';
+import { must } from './helpers/dom.ts';
 
 vi.mock('../src/supabaseClient.ts', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },
@@ -19,8 +20,8 @@ afterEach(() => {
 });
 
 const turns = [
-  { id: 'a1', role: 'assistant', content: 'First answer', citations: [] },
-  { id: 'a2', role: 'assistant', content: 'Second answer', citations: [] },
+  { id: 'a1', role: 'assistant' as const, content: 'First answer', citations: [] },
+  { id: 'a2', role: 'assistant' as const, content: 'Second answer', citations: [] },
 ];
 const listProps = {
   loading: false,
@@ -81,7 +82,7 @@ describe('local copy feedback', () => {
 });
 
 describe('cited excerpt copy', () => {
-  const file = { id: 'f1', file_name: 'lease.pdf', file_type: 'application/pdf' };
+  const file = { file_size: 1024, token_estimate: 100, indexed_at: null, index_truncated: false, chunk_count: 1, storage_path: null, page_count: null, ingestion_status: 'ready' as const, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null,  id: 'f1', file_name: 'lease.pdf', file_type: 'application/pdf' };
   const citation = { content: 'Rent is due monthly.', pageNumber: 2, chunkIndex: 0 };
 
   it('copies the excerpt with local check feedback and restores', async () => {
@@ -117,13 +118,13 @@ describe('cited excerpt copy', () => {
 });
 
 describe('standardised sidebar icons', () => {
-  const sidebarProps = (open) => ({
+  const sidebarProps = (open: boolean) => ({
     open,
     chats: [],
     currentChatId: null,
     selectedTokens: 0,
     userDisplayName: 'Dishank Aswal',
-    view: 'home',
+    view: 'home' as const,
     onNavigate: vi.fn(),
     onNewChat: vi.fn(),
     onLoadChat: vi.fn(),
@@ -139,7 +140,7 @@ describe('standardised sidebar icons', () => {
       'square-pen', 'search', 'folder-open', 'settings',
       'circle-help', 'chevrons-up-down',
     ]) {
-      const icon = container.querySelector(`[data-icon="${name}"]`);
+      const icon = must(container.querySelector(`[data-icon="${name}"]`));
       expect(icon, name).toBeTruthy();
       expect(icon.getAttribute('fill')).toBe('none');
       expect(icon.getAttribute('stroke')).toBe('currentColor');

@@ -5,11 +5,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import Composer from '../src/components/chat/Composer.tsx';
 import MessageList from '../src/components/chat/MessageList.tsx';
+import { must } from './helpers/dom.ts';
 
 afterEach(() => cleanup());
 const files = [
-  { id: 'f1', file_name: 'Report.pdf', page_count: 8 },
-  { id: 'f2', file_name: 'Notes.txt', page_count: null },
+  { file_type: 'application/pdf', file_size: 1024, token_estimate: 100, indexed_at: null, index_truncated: false, chunk_count: 1, storage_path: null, ingestion_status: 'ready' as const, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null,  id: 'f1', file_name: 'Report.pdf', page_count: 8 },
+  { file_type: 'application/pdf', file_size: 1024, token_estimate: 100, indexed_at: null, index_truncated: false, chunk_count: 1, storage_path: null, ingestion_status: 'ready' as const, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null,  id: 'f2', file_name: 'Notes.txt', page_count: null },
 ];
 
 describe('reference chat composer', () => {
@@ -18,7 +19,7 @@ describe('reference chat composer', () => {
       <Composer ref={createRef()} input="hello" loading={false} failedQuestion=""
         onInput={vi.fn()} onSend={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()}
         files={files} selectedFiles={[]} wouldExceedLimit={() => false}
-        onToggleFile={vi.fn()} onUploadFile={vi.fn()} onOpenDocuments={vi.fn()} />
+        onToggleFile={vi.fn()} onUploadFile={vi.fn()} />
     );
     expect(screen.getByLabelText('Attach document')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Knowledge/ })).toBeNull();
@@ -30,7 +31,7 @@ describe('reference chat composer', () => {
       <Composer ref={createRef()} input="" loading failedQuestion=""
         onInput={vi.fn()} onSend={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()}
         files={files} selectedFiles={[]} wouldExceedLimit={() => false}
-        onToggleFile={vi.fn()} onUploadFile={vi.fn()} onOpenDocuments={vi.fn()} />
+        onToggleFile={vi.fn()} onUploadFile={vi.fn()} />
     );
     expect(screen.getByRole('button', { name: 'Stop generating' })).toBeTruthy();
   });
@@ -41,7 +42,7 @@ describe('reference chat composer', () => {
       <Composer ref={createRef()} input="" loading={false} failedQuestion=""
         onInput={vi.fn()} onSend={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()}
         files={files} selectedFiles={['f1']} wouldExceedLimit={() => false}
-        onToggleFile={onToggleFile} onUploadFile={vi.fn()} onOpenDocuments={vi.fn()} />
+        onToggleFile={onToggleFile} onUploadFile={vi.fn()} />
     );
     fireEvent.click(screen.getByRole('button', { name: 'Documents, 1 of 2 documents selected' }));
     expect(screen.getByRole('dialog', { name: 'Select documents' })).toBeTruthy();
@@ -58,15 +59,14 @@ describe('reference conversation', () => {
     render(
       <MessageList
         messages={[
-          { role: 'user', content: 'Summarise it' },
+          { role: 'user' as const, content: 'Summarise it' },
           {
-            role: 'assistant',
+            role: 'assistant' as const,
             content: '## Key findings\n\n| Item | Value |\n| --- | --- |\n| Cost | Lower |\n\n```js\nconst total = 42;\n```\n\nSource [1]',
             citations: [{ citation: 1, documentId: 'f1', fileName: 'Report.pdf', pageNumber: 4, chunkIndex: 3, content: 'Excerpt', similarity: 0.9 }],
           },
         ]}
-        files={files} selectedFiles={['f1']} loading={false} copiedIndex={null}
-        messagesEndRef={{ current: null }} onSendPrompt={vi.fn()} onCopy={vi.fn()}
+        loading={false} copiedIndex={undefined} onSendPrompt={vi.fn()} onCopy={vi.fn()}
         onRegenerate={vi.fn()} onOpenCitation={onOpenCitation}
       />
     );
@@ -74,7 +74,7 @@ describe('reference conversation', () => {
     expect(screen.getByRole('heading', { name: 'Key findings' })).toBeTruthy();
     expect(screen.getByRole('table')).toBeTruthy();
     expect(document.querySelector('.code-token-keyword')?.textContent).toBe('const');
-    fireEvent.click(document.querySelector('.citation-chip'));
+    fireEvent.click(must(document.querySelector('.citation-chip')));
     expect(onOpenCitation).toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Copy answer' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Regenerate answer' })).toBeTruthy();
@@ -85,8 +85,7 @@ describe('reference conversation', () => {
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
     const props = {
-      files, selectedFiles: ['f1'], loading: false, copiedIndex: null,
-      messagesEndRef: { current: null }, onSendPrompt: vi.fn(), onCopy: vi.fn(),
+      loading: false, copiedIndex: undefined, onSendPrompt: vi.fn(), onCopy: vi.fn(),
       onRegenerate: vi.fn(), onOpenCitation: vi.fn(),
     };
     const { rerender } = render(<MessageList {...props} messages={[]} />);
@@ -95,8 +94,8 @@ describe('reference conversation', () => {
         {...props}
         loading
         messages={[
-          { id: 'u1', role: 'user', content: 'New question' },
-          { id: 'a1', role: 'assistant', content: '', citations: [], status: 'pending' },
+          { id: 'u1', role: 'user' as const, content: 'New question' },
+          { id: 'a1', role: 'assistant' as const, content: '', citations: [], status: 'pending' as const },
         ]}
       />
     );

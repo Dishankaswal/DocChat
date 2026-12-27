@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import MessageList from '../src/components/chat/MessageList.tsx';
+import { must } from './helpers/dom.ts';
 
 afterEach(() => {
   cleanup();
@@ -19,10 +20,10 @@ const props = {
 };
 
 const turns = [
-  { id: 'u1', role: 'user', content: 'First question' },
-  { id: 'a1', role: 'assistant', content: 'First answer', citations: [] },
-  { id: 'u2', role: 'user', content: 'Second question' },
-  { id: 'a2', role: 'assistant', content: 'Second answer', citations: [] },
+  { id: 'u1', role: 'user' as const, content: 'First question' },
+  { id: 'a1', role: 'assistant' as const, content: 'First answer', citations: [] },
+  { id: 'u2', role: 'user' as const, content: 'Second question' },
+  { id: 'a2', role: 'assistant' as const, content: 'Second answer', citations: [] },
 ];
 
 describe('response action toolbars', () => {
@@ -48,7 +49,7 @@ describe('response action toolbars', () => {
     const { container, rerender } = render(
       <MessageList {...props} messages={turns} />
     );
-    const copyIcon = container.querySelector('[data-icon="copy"]');
+    const copyIcon = must(container.querySelector('[data-icon="copy"]'));
     expect(copyIcon.getAttribute('fill')).toBe('none');
     expect(copyIcon.getAttribute('stroke')).toBe('currentColor');
     expect(copyIcon.getAttribute('stroke-width')).toBe('1.75');
@@ -75,9 +76,9 @@ describe('response action toolbars', () => {
       scrollTop: { value: 0, writable: true, configurable: true },
       scrollTo: { value: scrollTo, configurable: true },
     });
-    const spacer = container.querySelector('.message-scroller-spacer');
+    const spacer = must(container.querySelector<HTMLElement>('.message-scroller-spacer'));
     Object.defineProperty(spacer, 'offsetHeight', { value: 24, configurable: true });
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function () {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
       const top = this.dataset?.messageAnchor ? 900 : 0;
       return { top, bottom: top + 40, left: 0, right: 0, width: 0, height: 40, x: 0, y: top, toJSON: () => {} };
     });
@@ -89,8 +90,8 @@ describe('response action toolbars', () => {
           loading
           messages={[
             ...turns.slice(0, 2),
-            { id: 'u3', role: 'user', content: 'Third question' },
-            { id: 'a3', role: 'assistant', content: '', citations: [], status: 'pending' },
+            { id: 'u3', role: 'user' as const, content: 'Third question' },
+            { id: 'a3', role: 'assistant' as const, content: '', citations: [], status: 'pending' as const },
           ]}
         />
       </div>
@@ -109,7 +110,7 @@ describe('response action styling', () => {
   const css = readFileSync('src/styles/workspace.css', 'utf8');
 
   it('keeps the toolbar in flow with the approved dimensions and tokens', () => {
-    const toolbar = css.match(/\.proposed-layout \.message-actions \{[^}]*\}/g).pop();
+    const toolbar = must(css.match(/\.proposed-layout \.message-actions \{[^}]*\}/g)).pop();
     expect(toolbar).toContain('gap: 4px');
     expect(toolbar).toContain('margin-top: 10px');
     expect(toolbar).not.toMatch(/position:\s*(fixed|sticky)/);

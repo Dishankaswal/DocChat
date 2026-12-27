@@ -26,12 +26,13 @@ import ChatInterface, {
   clampSidebarWidth, sidebarMaxWidth,
 } from '../src/components/ChatInterface.tsx';
 import { sidebarTypeScale } from '../src/components/chat/Sidebar.tsx';
+import { must } from './helpers/dom.ts';
 
 function renderShell() {
   return render(
     <ChatInterface
       userId="u1" userDisplayName="Dishank Aswal" onLogout={vi.fn()}
-      route={{ view: 'home', chatId: null, params: new URLSearchParams() }}
+      route={{ name: 'app', path: '/app', hash: '', view: 'home', chatId: null, params: new URLSearchParams() }}
       onNavigate={vi.fn()}
     />
   );
@@ -68,7 +69,7 @@ describe('resizable sidebar', () => {
     act(() => window.dispatchEvent(new window.MouseEvent('pointerup')));
     expect(container.querySelector('.sidebar-resizing')).toBeNull();
     expect(localStorage.getItem('docchat-sidebar-width')).toBe('360');
-    const aside = container.querySelector('.minimalist-sidebar');
+    const aside = must(container.querySelector<HTMLElement>('.minimalist-sidebar'));
     expect(aside.style.getPropertyValue('--sidebar-expanded-width')).toBe('360px');
   });
 
@@ -104,7 +105,7 @@ describe('resizable sidebar', () => {
     const expand = screen.getByRole('button', { name: 'Expand sidebar' });
     expect(expand.querySelector('[data-icon="panel-left-open"]')).toBeTruthy();
     expect(container.querySelectorAll('.sidebar-topbar-toggle')).toHaveLength(1);
-    const svg = expand.querySelector('svg');
+    const svg = must(expand.querySelector('svg'));
     expect(svg.getAttribute('stroke-width')).toBe('1.75');
     expect(svg.innerHTML).toContain('m14 9 3 3-3 3');
   });
@@ -115,7 +116,7 @@ describe('resizable sidebar', () => {
     expect(sidebarTypeScale(298)).toBe(1.05);
     expect(sidebarTypeScale(360)).toBe(1.1);
     expect(sidebarTypeScale(999)).toBe(1.1);
-    expect(sidebarTypeScale('nope')).toBe(1);
+    expect(sidebarTypeScale(Number.NaN)).toBe(1);
     // Monotonic with no jumps across the range.
     let previous = 1;
     for (let width = 237; width <= 360; width += 1) {
@@ -128,7 +129,7 @@ describe('resizable sidebar', () => {
 
   it('typography scale follows drag, persists, restores on narrow and collapse', () => {
     const { container } = renderShell();
-    const aside = container.querySelector('.minimalist-sidebar');
+    const aside = must(container.querySelector<HTMLElement>('.minimalist-sidebar'));
     const scale = () => aside.style.getPropertyValue('--sidebar-type-scale');
     expect(scale()).toBe('1');
     const handle = screen.getByRole('separator', { name: 'Resize sidebar' });

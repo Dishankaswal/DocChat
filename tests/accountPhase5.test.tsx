@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Sidebar from '../src/components/chat/Sidebar.tsx';
 import SettingsPage from '../src/components/chat/SettingsPage.tsx';
 import { documentContextSummary } from '../src/utils/documentContext.ts';
+import { must } from './helpers/dom.ts';
 
 vi.mock('../src/supabaseClient.ts', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },
@@ -13,7 +14,7 @@ vi.mock('../src/supabaseClient.ts', () => ({
 // Session gate: register resolves active so the workspace opens.
 vi.mock('../src/utils/sessionLimit.ts', () => ({
   getCachedSessions: () => null,
-  prefetchSessions: (client) => client.list(),
+  prefetchSessions: (client: { list: () => unknown }) => client.list(),
   invalidateSessionsCache: () => {},
   createSessionLimit: () => ({
     register: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
@@ -35,7 +36,7 @@ function sidebarProps(overrides = {}) {
     selectedTokens: 12500,
     selectedCount: 2,
     userDisplayName: 'Dishank Aswal',
-    view: 'home',
+    view: 'home' as const,
     onNavigate: vi.fn(),
     onNewChat: vi.fn(),
     onLoadChat: vi.fn(),
@@ -148,7 +149,7 @@ describe('Phase 5 account popover', () => {
   });
 
   it('signs out once with loading and error handling', async () => {
-    let resolveSignOut;
+    let resolveSignOut: ((value?: unknown) => void) | undefined;
     const onSignOut = vi.fn(() => new Promise((resolve) => { resolveSignOut = resolve; }));
     render(<Sidebar {...sidebarProps({ onSignOut })} />);
     fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
@@ -156,8 +157,8 @@ describe('Phase 5 account popover', () => {
     fireEvent.click(button);
     fireEvent.click(button);
     expect(onSignOut).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: /Signing out/ }).disabled).toBe(true);
-    await act(async () => { resolveSignOut(); });
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: /Signing out/ }).disabled).toBe(true);
+    await act(async () => { resolveSignOut?.(); });
     expect(screen.queryByRole('dialog', { name: 'Account' })).toBeNull();
 
     const failing = vi.fn().mockRejectedValue(new Error('Network unavailable'));
@@ -166,7 +167,7 @@ describe('Phase 5 account popover', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Network unavailable'));
-    expect(screen.getByRole('button', { name: 'Sign out' }).disabled).toBe(false);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Sign out' }).disabled).toBe(false);
   });
 
   it('closes on route change and truncates long names with avatar image support', () => {
@@ -190,7 +191,7 @@ describe('Phase 5 account popover', () => {
     fireEvent.click(trigger);
     expect(screen.getByRole('dialog', { name: 'Account' })).toBeTruthy();
     rerender(
-      <Sidebar {...sidebarProps({ userDisplayName: longName, avatarUrl: 'https://example.com/a.png', view: 'documents' })} />
+      <Sidebar {...sidebarProps({ userDisplayName: longName, avatarUrl: 'https://example.com/a.png', view: 'documents' as const })} />
     );
     expect(screen.queryByRole('dialog', { name: 'Account' })).toBeNull();
   });
@@ -227,7 +228,7 @@ describe('Phase 5.1 account popover regression', () => {
   // A real browser click is a sequence, not a lone click event.
   // The outside-dismissal handler listens on pointerdown, so the
   // full sequence must be exercised to catch immediate dismissal.
-  function realisticClick(el) {
+  function realisticClick(el: Element) {
     fireEvent.pointerDown(el, { pointerId: 1, button: 0 });
     fireEvent.mouseDown(el, { button: 0 });
     fireEvent.pointerUp(el, { pointerId: 1, button: 0 });
@@ -235,7 +236,7 @@ describe('Phase 5.1 account popover regression', () => {
     fireEvent.click(el, { button: 0 });
   }
 
-  function mockFooterRect(trigger, left = 12) {
+  function mockFooterRect(trigger: HTMLElement, left = 12) {
     trigger.getBoundingClientRect = () => ({
       left, top: 730, right: left + 236, bottom: 780,
       width: 236, height: 50, x: left, y: 730, toJSON() {},
@@ -249,8 +250,8 @@ describe('Phase 5.1 account popover regression', () => {
     // behind the entire application and never appeared.
     const shell = readFileSync('src/index.css', 'utf8');
     const css = readFileSync('src/styles/sidebar.css', 'utf8');
-    const shellZ = Number(shell.match(/\.fullscreen-chat \{[^}]*z-index: (\d+)/)[1]);
-    const popoverZ = Number(css.match(/\.account-popover \{[^}]*z-index: (\d+)/)[1]);
+    const shellZ = Number(must(shell.match(/\.fullscreen-chat \{[^}]*z-index: (\d+)/))[1]);
+    const popoverZ = Number(must(css.match(/\.account-popover \{[^}]*z-index: (\d+)/))[1]);
     expect(shellZ).toBe(9999);
     expect(popoverZ).toBeGreaterThan(shellZ);
   });

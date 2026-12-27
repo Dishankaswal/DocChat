@@ -11,6 +11,7 @@ import {
   setThemePreference,
   storedThemePreference,
 } from '../src/utils/theme.ts';
+import { must } from './helpers/dom.ts';
 
 vi.mock('../src/supabaseClient.ts', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },
@@ -18,7 +19,7 @@ vi.mock('../src/supabaseClient.ts', () => ({
 
 const now = new Date();
 now.setHours(12, 0, 0, 0);
-const daysAgo = (days) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - days, 12).toISOString();
+const daysAgo = (days: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - days, 12).toISOString();
 const chats = [
   { id: 'today', title: 'Today chat', updated_at: daysAgo(0) },
   { id: 'yesterday', title: 'Yesterday chat', updated_at: daysAgo(1) },
@@ -34,7 +35,7 @@ function sidebarProps(overrides = {}) {
     currentChatId: 'today',
     selectedTokens: 120,
     userDisplayName: 'Dishank Aswal',
-    view: 'home',
+    view: 'home' as const,
     onNavigate: vi.fn(),
     onNewChat: vi.fn(),
     onLoadChat: vi.fn(),
@@ -120,7 +121,7 @@ describe('proposed workspace sidebar', () => {
 
   it('supports collapsed tooltips and Light and Dark themes', () => {
     const { container, rerender } = render(<Sidebar {...sidebarProps({ open: false })} />);
-    expect(container.querySelector('.minimalist-sidebar').className).toContain('collapsed');
+    expect(must(container.querySelector('.minimalist-sidebar')).className).toContain('collapsed');
     expect(screen.getByRole('button', { name: 'New chat' }).dataset.tooltip).toMatch(/^New chat \((⌘|Ctrl)\+K\)$/);
     expect(screen.getByRole('button', { name: 'Search chats' }).dataset.tooltip).toBe('Search chats');
 
@@ -166,8 +167,8 @@ describe('proposed welcome and composer', () => {
     const onSendPrompt = vi.fn();
     render(
       <MessageList
-        messages={[]} files={[]} selectedFiles={[]} loading={false}
-        copiedIndex={null} messagesEndRef={{ current: null }}
+        messages={[]} loading={false}
+        copiedIndex={undefined}
         onSendPrompt={onSendPrompt} onCopy={vi.fn()} onRegenerate={vi.fn()}
         onOpenCitation={vi.fn()}
       />
@@ -189,15 +190,15 @@ describe('proposed welcome and composer', () => {
 
   it('shows selected/available count and opens the unified selector', () => {
     const files = [
-      { id: 'f1', file_name: 'Report.pdf', page_count: 8 },
-      { id: 'f2', file_name: 'Notes.txt', page_count: null },
+      { file_type: 'application/pdf', file_size: 1024, token_estimate: 100, indexed_at: null, index_truncated: false, chunk_count: 1, storage_path: null, ingestion_status: 'ready' as const, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null,  id: 'f1', file_name: 'Report.pdf', page_count: 8 },
+      { file_type: 'application/pdf', file_size: 1024, token_estimate: 100, indexed_at: null, index_truncated: false, chunk_count: 1, storage_path: null, ingestion_status: 'ready' as const, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null,  id: 'f2', file_name: 'Notes.txt', page_count: null },
     ];
     render(
       <Composer
         ref={createRef()} input="" loading={false} failedQuestion=""
         onInput={vi.fn()} onSend={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()}
         files={files} selectedFiles={[]} wouldExceedLimit={() => false}
-        onToggleFile={vi.fn()} onUploadFile={vi.fn()} onOpenDocuments={vi.fn()}
+        onToggleFile={vi.fn()} onUploadFile={vi.fn()}
       />
     );
     const trigger = screen.getByRole('button', { name: 'Documents, 0 of 2 documents selected' });

@@ -3,12 +3,13 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import DocumentsPage, { documentKind, documentStatus } from '../src/components/chat/DocumentsPage.tsx';
+import { must } from './helpers/dom.ts';
 
 const files = [
-  { id: '1', file_name: 'Resume.pdf', file_type: 'application/pdf', file_size: 60313, token_estimate: 1254, indexed_at: '2026-12-22', storage_path: 'u/1' },
-  { id: '2', file_name: 'lion.png', file_type: 'image/png', file_size: 108953, token_estimate: 202, storage_path: 'u/2' },
-  { id: '3', file_name: 'notes.md', file_type: 'text/markdown', file_size: 2048, ingestion_status: 'failed', storage_path: 'u/3' },
-  { id: '4', file_name: 'data.csv', file_type: 'text/csv', file_size: 4096, ingestion_status: 'processing' },
+  { index_truncated: false, chunk_count: 1, page_count: null, ingestion_status: 'ready' as const, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null,  id: '1', file_name: 'Resume.pdf', file_type: 'application/pdf', file_size: 60313, token_estimate: 1254, indexed_at: '2026-12-22', storage_path: 'u/1' },
+  { indexed_at: null, index_truncated: false, chunk_count: 1, page_count: null, ingestion_status: 'ready' as const, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null,  id: '2', file_name: 'lion.png', file_type: 'image/png', file_size: 108953, token_estimate: 202, storage_path: 'u/2' },
+  { token_estimate: 100, indexed_at: null, index_truncated: false, chunk_count: 1, page_count: null, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null,  id: '3', file_name: 'notes.md', file_type: 'text/markdown', file_size: 2048, ingestion_status: 'failed' as const, storage_path: 'u/3' },
+  { token_estimate: 100, indexed_at: null, index_truncated: false, chunk_count: 1, storage_path: null, page_count: null, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null,  id: '4', file_name: 'data.csv', file_type: 'text/csv', file_size: 4096, ingestion_status: 'processing' as const },
 ];
 function props(overrides = {}) {
   return {
@@ -26,7 +27,7 @@ describe('My Documents page', () => {
     render(<DocumentsPage {...props()} />);
     expect(screen.getByRole('heading', { name: 'My Documents' })).toBeTruthy();
     expect(screen.getByText('Manage your files and chat with your documents.')).toBeTruthy();
-    expect(screen.getByText('Total files').previousSibling.textContent).toBe('4');
+    expect(must(screen.getByText('Total files').previousSibling).textContent).toBe('4');
     expect(screen.getByText('58.9 KB · 1,254 tokens')).toBeTruthy();
     expect(screen.getAllByText('Indexed').length).toBeGreaterThan(1);
     expect(screen.getAllByText('Failed')[0]).toBeTruthy();
@@ -67,7 +68,7 @@ describe('My Documents page', () => {
   it('select-all visible is indeterminate and preserves hidden selections', () => {
     const p = props();
     render(<DocumentsPage {...p} />);
-    const all = screen.getByLabelText('Select all visible documents');
+    const all = screen.getByLabelText<HTMLInputElement>('Select all visible documents');
     expect(all.indeterminate).toBe(true);
     fireEvent.change(screen.getByLabelText('Filter documents'), { target: { value: 'images' } });
     fireEvent.click(screen.getByLabelText('Select all visible documents'));
@@ -93,13 +94,13 @@ describe('My Documents page', () => {
     const { rerender, container } = render(<DocumentsPage {...p} />);
     fireEvent.click(screen.getByRole('button', { name: /Chat with selected/ }));
     expect(p.onChatWithSelected).toHaveBeenCalledWith(['1']);
-    const drop = container.querySelector('.documents-dropzone');
+    const drop = must(container.querySelector('.documents-dropzone'));
     const file = new File(['x'], 'a.txt', { type: 'text/plain' });
     fireEvent.drop(drop, { dataTransfer: { files: [file] } });
     expect(p.onUploadFile).toHaveBeenCalledWith(file);
     rerender(<DocumentsPage {...props({ files: [], selectedFiles: [] })} />);
     expect(screen.getByText('No documents yet')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Chat with selected/ }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: /Chat with selected/ }).disabled).toBe(true);
     rerender(<DocumentsPage {...props({ files: [], error: 'Could not load your documents.' })} />);
     expect(screen.getByRole('alert')).toBeTruthy();
     expect(screen.queryByText('No documents yet')).toBeNull();
@@ -155,7 +156,7 @@ describe('My Documents page', () => {
     // 53+16 + stats 72+16 + toolbar 36+12 + table margin 10 +
     // selection footer 36+16 + dropzone 96.
     const chrome = 52 + 40 + 69 + 88 + 48 + 10 + 52 + 96;
-    const tableFor = (h) => h - chrome;
+    const tableFor = (h: number) => h - chrome;
     const fiveRows = 38 + 5 * 54;
     for (const h of [768, 800, 900, 1080]) expect(tableFor(h)).toBeGreaterThanOrEqual(fiveRows);
     // 25 documents exceed the table region, so rows scroll internally.
@@ -163,7 +164,7 @@ describe('My Documents page', () => {
   });
 
   it('renders 25 documents and opens the last menu outside the table', () => {
-    const many = Array.from({ length: 25 }, (_, i) => ({
+    const many = Array.from({ length: 25 }, (_, i) => ({ index_truncated: false, chunk_count: 1, page_count: null, ingestion_status: 'ready' as const, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null, 
       id: String(i + 1), file_name: `document-${i + 1}-with-a-fairly-long-name.pdf`,
       file_type: 'application/pdf', file_size: 1024 * (i + 1), token_estimate: 100 + i,
       indexed_at: '2026-12-22', storage_path: `u/${i + 1}`,
@@ -172,7 +173,7 @@ describe('My Documents page', () => {
     expect(container.querySelectorAll('.documents-table tbody tr')).toHaveLength(25);
     fireEvent.click(screen.getByLabelText('Actions for document-25-with-a-fairly-long-name.pdf'));
     const menu = screen.getByRole('menu');
-    expect(container.querySelector('.documents-table-wrap').contains(menu)).toBe(false);
+    expect(must(container.querySelector('.documents-table-wrap')).contains(menu)).toBe(false);
     expect(document.body.contains(menu)).toBe(true);
     expect(screen.getByRole('menuitem', { name: /Delete document/ })).toBeTruthy();
   });

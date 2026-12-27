@@ -9,18 +9,19 @@ vi.mock('../src/data/docchatRepository.ts', () => ({
 import DocumentViewer from '../src/components/chat/DocumentViewer.tsx';
 import MessageList from '../src/components/chat/MessageList.tsx';
 import { restoreFlattenedMarkdown } from '../src/utils/safeMarkdown.tsx';
+import { domRect, must } from './helpers/dom.ts';
 
 afterEach(() => {
   cleanup();
-  delete globalThis.ResizeObserver;
+  Reflect.deleteProperty(globalThis, 'ResizeObserver');
 });
 
-const file = {
+const file = { file_size: 1024, token_estimate: 100, indexed_at: null, index_truncated: false, chunk_count: 1, ingestion_status: 'ready' as const, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null, 
   id: 'f1', file_name: 'lion.png', file_type: 'image/png',
   storage_path: null, page_count: null,
 };
 
-function renderExcerpt(content) {
+function renderExcerpt(content: string) {
   render(
     <DocumentViewer
       file={file}
@@ -28,7 +29,7 @@ function renderExcerpt(content) {
       onClose={vi.fn()}
     />
   );
-  return document.querySelector('.document-viewer-excerpt-body');
+  return must(document.querySelector('.document-viewer-excerpt-body'));
 }
 
 describe('source excerpt markdown', () => {
@@ -41,8 +42,8 @@ describe('source excerpt markdown', () => {
     expect(paragraphs[0].textContent).toBe(
       'Lions typically live in groups of 10 to 15 animals, which are called prides.'
     );
-    expect(body.querySelector('strong').textContent).toBe('prides');
-    expect(body.querySelector('strong').parentElement).toBe(paragraphs[0]);
+    expect(must(body.querySelector('strong')).textContent).toBe('prides');
+    expect(must(body.querySelector('strong')).parentElement).toBe(paragraphs[0]);
   });
 
   it('flattened heading running into body text does not bold the paragraph', () => {
@@ -53,8 +54,8 @@ describe('source excerpt markdown', () => {
     const body = renderExcerpt(flattened);
     expect(body.querySelector('h3')).toBeNull();
     expect(body.querySelectorAll('p')).toHaveLength(1);
-    expect(body.querySelector('p').textContent).toContain('Lion Facts Lions typically');
-    expect(body.querySelector('strong').textContent).toBe('prides');
+    expect(must(body.querySelector('p')).textContent).toContain('Lion Facts Lions typically');
+    expect(must(body.querySelector('strong')).textContent).toBe('prides');
     expect(body.textContent).not.toContain('**');
   });
 
@@ -87,17 +88,17 @@ describe('source excerpt markdown', () => {
       'const group = "pride";',
       '```',
     ].join('\n'));
-    expect(body.querySelector('h1').textContent).toBe('Lions');
-    expect(body.querySelector('h2').textContent).toBe('Habitat');
-    expect(body.querySelector('em').textContent).toBe('savannas');
-    expect(body.querySelector('code.inline-code').textContent).toBe('pride');
-    const ordered = body.querySelector('ol');
+    expect(must(body.querySelector('h1')).textContent).toBe('Lions');
+    expect(must(body.querySelector('h2')).textContent).toBe('Habitat');
+    expect(must(body.querySelector('em')).textContent).toBe('savannas');
+    expect(must(body.querySelector('code.inline-code')).textContent).toBe('pride');
+    const ordered = must(body.querySelector('ol'));
     expect([...ordered.children].map((li) => li.textContent)).toEqual([
       'First point', 'Second point',
     ]);
-    expect(body.querySelector('ul ul li').textContent).toBe('Inner');
-    expect(body.querySelector('table td').textContent).toBe('Group');
-    expect(body.querySelector('.code-block').textContent).toContain('const group');
+    expect(must(body.querySelector('ul ul li')).textContent).toBe('Inner');
+    expect(must(body.querySelector('table td')).textContent).toBe('Group');
+    expect(must(body.querySelector('.code-block')).textContent).toContain('const group');
     expect(body.textContent).not.toContain('**');
   });
 
@@ -115,7 +116,7 @@ describe('source excerpt markdown', () => {
 
   it('preserves literal markdown in code and drops only unpaired bold markers', () => {
     const body = renderExcerpt('Use `**stars**` literally. Lions are called **prides.');
-    expect(body.querySelector('code.inline-code').textContent).toBe('**stars**');
+    expect(must(body.querySelector('code.inline-code')).textContent).toBe('**stars**');
     expect(body.textContent).toContain('Lions are called prides.');
     expect(body.textContent.replace('**stars**', '')).not.toContain('**');
   });
@@ -124,7 +125,7 @@ describe('source excerpt markdown', () => {
     const long = `${'Lions rest during the day. '.repeat(80)}\n\nCalled **prides**\n.`;
     const body = renderExcerpt(long);
     expect(body.textContent).toContain('Called prides.');
-    expect(body.querySelector('strong').textContent).toBe('prides');
+    expect(must(body.querySelector('strong')).textContent).toBe('prides');
   });
 
   it('excerpt typography keeps inline elements inline in both themes', () => {
@@ -151,21 +152,22 @@ describe('source excerpt markdown', () => {
 
 describe('conversation scroll anchoring', () => {
   function setupConversation() {
-    let resizeCallback = null;
+    let resizeCallback: ResizeObserverCallback = () => {};
     globalThis.ResizeObserver = class {
-      constructor(callback) { resizeCallback = callback; }
+      constructor(callback: ResizeObserverCallback) { resizeCallback = callback; }
       observe() {}
+      unobserve() {}
       disconnect() {}
     };
-    const citation = {
+    const citation = { similarity: 0.9, 
       citation: 1, documentId: 'f1', fileName: 'lion.png', chunkIndex: 0,
       content: 'Lion excerpt.',
     };
     const messages = [
-      { id: 'u1', role: 'user', content: 'First question?' },
-      { id: 'a1', role: 'assistant', content: 'First answer [1].', citations: [citation] },
-      { id: 'u2', role: 'user', content: 'Second question?' },
-      { id: 'a2', role: 'assistant', content: 'Second answer [1].', citations: [citation] },
+      { id: 'u1', role: 'user' as const, content: 'First question?' },
+      { id: 'a1', role: 'assistant' as const, content: 'First answer [1].', citations: [citation] },
+      { id: 'u2', role: 'user' as const, content: 'Second question?' },
+      { id: 'a2', role: 'assistant' as const, content: 'Second answer [1].', citations: [citation] },
     ];
     render(
       <div className="chat-messages-area">
@@ -179,7 +181,7 @@ describe('conversation scroll anchoring', () => {
         />
       </div>
     );
-    const scroller = document.querySelector('.chat-messages-area');
+    const scroller = must(document.querySelector('.chat-messages-area'));
     const elements = [...document.querySelectorAll('.chat-message')];
     const tops = [-500, -300, 20, 220];
     let width = 800;
@@ -189,11 +191,11 @@ describe('conversation scroll anchoring', () => {
       scrollHeight: { configurable: true, get: () => 2400 },
     });
     scroller.scrollTop = 600;
-    scroller.getBoundingClientRect = () => ({ top: 0, bottom: 500, width });
+    scroller.getBoundingClientRect = () => domRect(0, 0, width, 500);
     elements.forEach((element, i) => {
       element.getBoundingClientRect = () => {
         const top = tops[i] - (scroller.scrollTop - 600);
-        return { top, bottom: top + 180, width };
+        return domRect(0, top, width, 180);
       };
     });
     // Reader scrolled away from the tail: detached, anchor is u2 at 20px.
@@ -201,12 +203,12 @@ describe('conversation scroll anchoring', () => {
     fireEvent.scroll(scroller);
     return {
       scroller, tops,
-      resizeTo(nextWidth, shift) {
+      resizeTo(nextWidth: number, shift: number) {
         width = nextWidth;
         tops.forEach((top, i) => { tops[i] = top + shift; });
-        resizeCallback();
+        resizeCallback([], {} as ResizeObserver);
       },
-      shift(shift) {
+      shift(shift: number) {
         tops.forEach((top, i) => { tops[i] = top + shift; });
       },
     };
@@ -227,7 +229,7 @@ describe('conversation scroll anchoring', () => {
 
   it('expanding Sources above the anchor restores its offset', async () => {
     const { scroller, shift } = setupConversation();
-    const details = document.querySelector('.sources-section');
+    const details = must(document.querySelector('.sources-section'));
     shift(90);
     details.dispatchEvent(new Event('toggle', { bubbles: true }));
     await waitFor(() => expect(scroller.scrollTop).toBe(690));

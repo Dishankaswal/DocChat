@@ -3,8 +3,9 @@ import { createRef } from 'react';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { domRect, must } from './helpers/dom.ts';
 
-const authState = vi.hoisted(() => ({ session: null, pending: false }));
+const authState = vi.hoisted(() => ({ session: null as { user: { id: string; email: string; user_metadata: { full_name: string } } } | null, pending: false }));
 
 vi.mock('../src/supabaseClient.ts', () => ({
   default: {
@@ -21,7 +22,7 @@ vi.mock('../src/supabaseClient.ts', () => ({
 // Session gate: register resolves active so the workspace opens.
 vi.mock('../src/utils/sessionLimit.ts', () => ({
   getCachedSessions: () => null,
-  prefetchSessions: (client) => client.list(),
+  prefetchSessions: (client: { list: () => unknown }) => client.list(),
   invalidateSessionsCache: () => {},
   createSessionLimit: () => ({
     register: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
@@ -36,7 +37,7 @@ vi.mock('../src/utils/sessionLimit.ts', () => ({
 }));
 vi.mock('../src/data/docchatRepository.ts', () => ({
   docChatRepository: {
-    fetchFiles: async () => [{
+    fetchFiles: async () => [{ file_size: 1024, indexed_at: null, index_truncated: false, chunk_count: 1, ingestion_status: 'ready' as const, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null, 
       id: 'f1', file_name: 'lease.pdf', file_type: 'application/pdf',
       storage_path: null, page_count: null, token_estimate: 10,
     }],
@@ -45,11 +46,11 @@ vi.mock('../src/data/docchatRepository.ts', () => ({
     ],
     loadChat: async () => ({
       messages: [
-        { role: 'user', content: 'When does it end?' },
+        { role: 'user' as const, content: 'When does it end?' },
         {
-          role: 'assistant',
+          role: 'assistant' as const,
           content: 'Lease answer [1].',
-          citations: [{
+          citations: [{ similarity: 0.9, 
             citation: 1, documentId: 'f1', fileName: 'lease.pdf',
             chunkIndex: 0, content: 'Lease excerpt.',
           }],
@@ -60,7 +61,7 @@ vi.mock('../src/data/docchatRepository.ts', () => ({
     saveChat: async () => 'c1',
     createSignedDocumentUrl: async () => 'https://example.test/lease.pdf',
   },
-  blankCitationsForDocument: (messages) => messages,
+  blankCitationsForDocument: <T,>(messages: T) => messages,
   fileTokenEstimate: () => 0,
 }));
 
@@ -78,7 +79,7 @@ const session = {
   },
 };
 const originalRect = HTMLElement.prototype.getBoundingClientRect;
-const pointer = (target, type, init) => fireEvent(
+const pointer = (target: Element | Window, type: string, init: MouseEventInit) => fireEvent(
   target,
   new window.MouseEvent(type, { bubbles: true, cancelable: true, ...init })
 );
@@ -98,18 +99,18 @@ afterEach(() => {
 
 describe('selector left anchor', () => {
   const files = [
-    { id: 'f1', file_name: 'Resume.pdf', file_type: 'application/pdf', token_estimate: 10 },
-    { id: 'f2', file_name: 'lion.png', file_type: 'image/png', token_estimate: 20 },
+    { file_size: 1024, indexed_at: null, index_truncated: false, chunk_count: 1, storage_path: null, page_count: null, ingestion_status: 'ready' as const, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null,  id: 'f1', file_name: 'Resume.pdf', file_type: 'application/pdf', token_estimate: 10 },
+    { file_size: 1024, indexed_at: null, index_truncated: false, chunk_count: 1, storage_path: null, page_count: null, ingestion_status: 'ready' as const, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null,  id: 'f2', file_name: 'lion.png', file_type: 'image/png', token_estimate: 20 },
   ];
   let wrapLeft = 280;
   let wrapTop = 600;
   const mockRects = () => {
     HTMLElement.prototype.getBoundingClientRect = function rect() {
       if (this.classList?.contains('input-wrapper')) {
-        return { left: wrapLeft, top: wrapTop, width: 642, height: 128, right: wrapLeft + 642, bottom: 728 };
+        return domRect(wrapLeft, wrapTop, 642, 128);
       }
       if (this.classList?.contains('documents-btn')) {
-        return { left: 330, top: 686, width: 150, height: 32, right: 480, bottom: 718 };
+        return domRect(330, 686, 150, 32);
       }
       return originalRect.call(this);
     };
@@ -127,7 +128,7 @@ describe('selector left anchor', () => {
     mockRects();
     const { container } = renderComposer();
     fireEvent.click(screen.getByRole('button', { name: /Documents, 1 of 2/ }));
-    const panel = container.querySelector('#composer-documents-panel');
+    const panel = must(container.querySelector<HTMLElement>('#composer-documents-panel'));
     expect(panel.parentElement).toBe(container.querySelector('.input-wrapper'));
     expect(panel.style.left).toBe('');
     expect(panel.style.bottom).toBe('');
@@ -156,7 +157,7 @@ describe('source viewer width', () => {
     window.history.replaceState(null, '', '/app/chat/c1');
     render(<App />);
     expect(await screen.findByText(/Lease answer/)).toBeTruthy();
-    fireEvent.click(document.querySelector('.citation-chip'));
+    fireEvent.click(must(document.querySelector('.citation-chip')));
     const divider = await screen.findByRole('separator', { name: 'Resize source viewer' });
     expect(divider.getAttribute('aria-valuenow')).toBe('355');
 
@@ -169,11 +170,11 @@ describe('source viewer width', () => {
 
     HTMLElement.prototype.getBoundingClientRect = function rect() {
       if (this.classList?.contains('chat-workspace')) {
-        return { left: 0, top: 0, width: 1000, height: 768, right: 1000, bottom: 768 };
+        return domRect(0, 0, 1000, 768);
       }
       return originalRect.call(this);
     };
-    const workspace = document.querySelector('.chat-workspace');
+    const workspace = must(document.querySelector<HTMLElement>('.chat-workspace'));
     pointer(divider, 'pointerdown', { clientX: 580 });
     pointer(window, 'pointermove', { clientX: 500 });
     // CSS variable and aria update directly during the drag; the
@@ -191,11 +192,11 @@ describe('source viewer width', () => {
     window.history.replaceState(null, '', '/app/chat/c1');
     render(<App />);
     expect(await screen.findByText(/Lease answer/)).toBeTruthy();
-    fireEvent.click(document.querySelector('.citation-chip'));
+    fireEvent.click(must(document.querySelector('.citation-chip')));
     const divider = await screen.findByRole('separator', { name: 'Resize source viewer' });
-    const workspace = document.querySelector('.chat-workspace');
-    const panel = workspace.querySelector('.document-viewer');
-    const history = document.querySelector('.sidebar-content');
+    const workspace = must(document.querySelector<HTMLElement>('.chat-workspace'));
+    const panel = must(workspace.querySelector<HTMLElement>('.document-viewer'));
+    const history = must(document.querySelector('.sidebar-content'));
     for (let i = 0; i < 3; i += 1) {
       fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
       expect(workspace.style.getPropertyValue('--viewer-width')).toBe('480px');
@@ -221,11 +222,11 @@ describe('source viewer width', () => {
     expect(divider.getAttribute('aria-valuenow')).toBe('347');
     HTMLElement.prototype.getBoundingClientRect = function rect() {
       if (this.classList?.contains('chat-workspace')) {
-        return { left: 0, top: 0, width: 1000, height: 768, right: 1000, bottom: 768 };
+        return domRect(0, 0, 1000, 768);
       }
       return originalRect.call(this);
     };
-    const workspace = document.querySelector('.chat-workspace');
+    const workspace = must(document.querySelector<HTMLElement>('.chat-workspace'));
     pointer(divider, 'pointerdown', { clientX: 560 });
     pointer(window, 'pointermove', { clientX: 640 });
     expect(workspace.style.getPropertyValue('--viewer-width')).toBe('360px');
@@ -255,7 +256,7 @@ describe('source viewer width', () => {
 });
 
 describe('excerpt divider', () => {
-  const file = { id: 'f1', file_name: 'notes.md', file_type: 'text/markdown', storage_path: null, page_count: null };
+  const file = { file_size: 1024, token_estimate: 100, indexed_at: null, index_truncated: false, chunk_count: 1, ingestion_status: 'ready' as const, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null,  id: 'f1', file_name: 'notes.md', file_type: 'text/markdown', storage_path: null, page_count: null };
   const citation = { documentId: 'f1', chunkIndex: 0, content: 'Rent is due monthly. '.repeat(20) };
 
   it('restores height, drag and keyboard resize, collapse keeps preference', () => {
@@ -264,13 +265,13 @@ describe('excerpt divider', () => {
       <DocumentViewer file={file} citation={citation} onClose={vi.fn()} />
     );
     const divider = screen.getByRole('separator', { name: 'Resize cited excerpt' });
-    const scroll = container.querySelector('.document-viewer-excerpt-scroll');
+    const scroll = must(container.querySelector<HTMLElement>('.document-viewer-excerpt-scroll'));
     expect(divider.getAttribute('aria-orientation')).toBe('horizontal');
     expect(divider.getAttribute('aria-valuemin')).toBe('72');
     expect(divider.getAttribute('aria-valuenow')).toBe('200');
     expect(scroll.style.height).toBe('200px');
     // Complete excerpt and copy control are preserved.
-    expect(container.querySelector('.document-viewer-excerpt-body').textContent)
+    expect(must(container.querySelector('.document-viewer-excerpt-body')).textContent)
       .toContain('Rent is due monthly.');
     expect(screen.getByRole('button', { name: 'Copy cited excerpt' })).toBeTruthy();
 
@@ -287,15 +288,15 @@ describe('excerpt divider', () => {
     pointer(window, 'pointerup', {});
     expect(localStorage.getItem('docchat-excerpt-height')).toBe('216');
 
-    const summary = container.querySelector('.document-viewer-excerpt summary');
+    const summary = must(container.querySelector('.document-viewer-excerpt summary'));
     fireEvent.click(summary);
-    expect(container.querySelector('.document-viewer-excerpt').open).toBe(false);
+    expect(must(container.querySelector<HTMLDetailsElement>('.document-viewer-excerpt')).open).toBe(false);
     expect(screen.queryByRole('separator', { name: 'Resize cited excerpt' })).toBeNull();
     fireEvent.click(summary);
-    expect(container.querySelector('.document-viewer-excerpt').open).toBe(true);
+    expect(must(container.querySelector<HTMLDetailsElement>('.document-viewer-excerpt')).open).toBe(true);
     expect(screen.getByRole('separator', { name: 'Resize cited excerpt' })
       .getAttribute('aria-valuenow')).toBe('216');
-    expect(container.querySelector('.document-viewer-excerpt-scroll').style.height)
+    expect(must(container.querySelector<HTMLElement>('.document-viewer-excerpt-scroll')).style.height)
       .toBe('216px');
   });
 
@@ -318,7 +319,7 @@ describe('open pdf and toolbar', () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
     const { container } = render(
       <DocumentViewer
-        file={{
+        file={{ file_size: 1024, token_estimate: 100, indexed_at: null, index_truncated: false, chunk_count: 1, ingestion_status: 'ready' as const, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null, 
           id: 'f9', file_name: 'A very long research paper filename that should truncate.pdf',
           file_type: 'application/pdf', page_count: 12, storage_path: 'u1/paper.pdf',
         }}
@@ -334,14 +335,14 @@ describe('open pdf and toolbar', () => {
       expect(link.textContent).toContain('Open PDF');
       expect(link.querySelector('[data-icon="external-link"]')).toBeTruthy();
     });
-    expect(screen.getByLabelText('Zoom level').value).toBe('fit');
+    expect(screen.getByLabelText<HTMLInputElement>('Zoom level').value).toBe('fit');
     expect(screen.getByText('Fit width')).toBeTruthy();
     // Cited page is preserved on open; manual navigation resets scroll.
-    expect(screen.getByLabelText('Page number').value).toBe('3');
-    const stage = container.querySelector('.document-viewer-scroll');
+    expect(screen.getByLabelText<HTMLInputElement>('Page number').value).toBe('3');
+    const stage = must(container.querySelector('.document-viewer-scroll'));
     stage.scrollTop = 120;
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    expect(screen.getByLabelText('Page number').value).toBe('4');
+    expect(screen.getByLabelText<HTMLInputElement>('Page number').value).toBe('4');
     expect(stage.scrollTop).toBe(0);
   });
 

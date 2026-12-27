@@ -9,6 +9,7 @@ vi.mock('../src/supabaseClient.ts', () => ({
 
 import Sidebar from '../src/components/chat/Sidebar.tsx';
 import { conversationStatusFor } from '../src/components/ChatInterface.tsx';
+import { must } from './helpers/dom.ts';
 
 const chats = [
   { id: 'old', title: 'Old lease notes', updated_at: '2026-12-20T10:00:00Z' },
@@ -23,7 +24,7 @@ function sidebarProps(overrides = {}) {
     currentChatId: 'new',
     selectedTokens: 0,
     userDisplayName: 'Dishank Aswal',
-    view: 'home',
+    view: 'home' as const,
     onNavigate: vi.fn(),
     onNewChat: vi.fn(),
     onLoadChat: vi.fn(),
@@ -56,8 +57,8 @@ describe('search chats dialog', () => {
 
     const dialog = openSearch();
     // Portalled to body, above the shell, not inside the sidebar.
-    expect(dialog.closest('.chat-search-overlay').parentElement).toBe(document.body);
-    expect(container.querySelector('[data-slot="sidebar"]').contains(dialog)).toBe(false);
+    expect(must(dialog.closest('.chat-search-overlay')).parentElement).toBe(document.body);
+    expect(must(container.querySelector<HTMLElement>('[data-slot="sidebar"]')).contains(dialog)).toBe(false);
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     expect(within(dialog).getByText('Recent')).toBeTruthy();
     // Recent first, regardless of sidebar group order.
@@ -94,7 +95,7 @@ describe('search chats dialog', () => {
       .toBe(screen.getByRole('button', { name: 'Search chats' }));
 
     const reopened = openSearch();
-    const input2 = within(reopened).getByLabelText('Search chat history');
+    const input2 = within(reopened).getByLabelText<HTMLInputElement>('Search chat history');
     expect(input2.value).toBe('');
     fireEvent.change(input2, { target: { value: 'zzz' } });
     expect(within(reopened).getByText('No chats match your search.')).toBeTruthy();
@@ -115,7 +116,7 @@ describe('search chats dialog', () => {
     expect(document.activeElement).toBe(trigger);
 
     dialog = openSearch();
-    fireEvent.mouseDown(dialog.closest('.chat-search-overlay'));
+    fireEvent.mouseDown(must(dialog.closest('.chat-search-overlay')));
     act(() => vi.advanceTimersByTime(180));
     expect(screen.queryByRole('dialog', { name: 'Search chats' })).toBeNull();
     expect(document.activeElement).toBe(trigger);
@@ -133,7 +134,7 @@ describe('search chats dialog', () => {
       <Sidebar {...sidebarProps({ open: false, chats: [], currentChatId: null })} />
     );
     const dialog = openSearch();
-    expect(container.querySelector('[data-slot="sidebar"]').dataset.state).toBe('collapsed');
+    expect(must(container.querySelector<HTMLElement>('[data-slot="sidebar"]')).dataset.state).toBe('collapsed');
     expect(within(dialog).getByText('No chat history yet')).toBeTruthy();
   });
 
@@ -149,10 +150,10 @@ describe('search chats dialog', () => {
 
 describe('chat switching status derivation', () => {
   const base = {
-    routeChatId: null,
-    currentChatId: null,
-    conversationLoad: { id: null, status: 'ready' },
-    loadedRouteChatId: undefined,
+    routeChatId: null as string | null,
+    currentChatId: null as string | null,
+    conversationLoad: { id: null as string | null, status: 'ready' as const },
+    loadedRouteChatId: null as string | null,
   };
   it('never shows welcome or the previous chat while switching', () => {
     // Direct load / switch to an existing chat: loading placeholder.
@@ -160,16 +161,16 @@ describe('chat switching status derivation', () => {
       .toBe('loading');
     expect(conversationStatusFor({
       ...base, routeChatId: 'b', currentChatId: null,
-      conversationLoad: { id: 'b', status: 'loading' },
+      conversationLoad: { id: 'b', status: 'loading' as const },
     })).toBe('loading');
     // Ready only when the routed chat is the loaded one.
     expect(conversationStatusFor({
       ...base, routeChatId: 'b', currentChatId: 'b',
-      conversationLoad: { id: 'b', status: 'ready' },
+      conversationLoad: { id: 'b', status: 'ready' as const },
     })).toBe('ready');
     expect(conversationStatusFor({
       ...base, routeChatId: 'b',
-      conversationLoad: { id: 'b', status: 'error' },
+      conversationLoad: { id: 'b', status: 'error' as const },
     })).toBe('error');
     // Back to /app from a route-loaded chat: placeholder, not stale.
     expect(conversationStatusFor({
@@ -182,7 +183,7 @@ describe('chat switching status derivation', () => {
 });
 
 describe('stability and delete-hover CSS', () => {
-  const css = (path) => readFileSync(path, 'utf8');
+  const css = (path: string) => readFileSync(path, 'utf8');
 
   it('search dialog uses the reference dimensions above the shell', () => {
     const sidebar = css('src/styles/sidebar.css');

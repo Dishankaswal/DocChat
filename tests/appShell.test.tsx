@@ -12,6 +12,7 @@ import {
 } from '../src/components/chat/AppPanels.tsx';
 import SettingsPage from '../src/components/chat/SettingsPage.tsx';
 import HelpCentre from '../src/components/chat/HelpCentre.tsx';
+import { must } from './helpers/dom.ts';
 
 vi.mock('../src/supabaseClient.ts', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },
@@ -20,7 +21,7 @@ vi.mock('../src/supabaseClient.ts', () => ({
 // Session gate: register resolves active so the workspace opens.
 vi.mock('../src/utils/sessionLimit.ts', () => ({
   getCachedSessions: () => null,
-  prefetchSessions: (client) => client.list(),
+  prefetchSessions: (client: { list: () => unknown }) => client.list(),
   invalidateSessionsCache: () => {},
   createSessionLimit: () => ({
     register: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
@@ -36,13 +37,13 @@ vi.mock('../src/utils/sessionLimit.ts', () => ({
 
 afterEach(() => cleanup());
 
-const file = {
+const file = { file_type: 'application/pdf', indexed_at: null, index_truncated: false, chunk_count: 1, storage_path: null, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null, 
   id: 'f1',
   file_name: 'lease.pdf',
   file_size: 2048,
   token_estimate: 120,
   page_count: 4,
-  ingestion_status: 'ready',
+  ingestion_status: 'ready' as const,
 };
 
 function sidebarProps(overrides = {}) {
@@ -58,7 +59,7 @@ function sidebarProps(overrides = {}) {
     indexingId: null,
     uploadProgress: '',
     userDisplayName: 'Dishank Aswal',
-    view: 'home',
+    view: 'home' as const,
     onNavigate: vi.fn(),
     onNewChat: vi.fn(),
     onLoadChat: vi.fn(),
@@ -241,7 +242,7 @@ describe('signed in app shell', () => {
         onInput={vi.fn()} onSend={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()}
         files={[file, { ...file, id: 'f2', file_name: 'paper.pdf' }]}
         selectedFiles={['f1']} wouldExceedLimit={() => false}
-        onToggleFile={onToggleFile} onUploadFile={vi.fn()} onOpenDocuments={vi.fn()}
+        onToggleFile={onToggleFile} onUploadFile={vi.fn()}
       />
     );
     fireEvent.click(screen.getByRole('button', { name: /Documents, 1 of 2/ }));
@@ -270,7 +271,7 @@ describe('signed in app shell', () => {
     expect(within(dialog).queryByText('Lease questions')).toBeNull();
     expect(within(dialog).getByText('Paper summary')).toBeTruthy();
     // Sidebar history stays complete behind the dialog.
-    expect(within(document.querySelector('[data-slot="sidebar"]')).getByText('Lease questions')).toBeTruthy();
+    expect(within(must(document.querySelector<HTMLElement>('[data-slot="sidebar"]'))).getByText('Lease questions')).toBeTruthy();
     // Collapse toggle lives in the workspace topbar, not the sidebar.
     expect(screen.queryByRole('button', { name: 'Collapse sidebar' })).toBeNull();
   });
@@ -288,7 +289,7 @@ describe('user display name', () => {
     const { rerender } = render(<Sidebar {...sidebarProps()} />);
     expect(screen.getByText('Dishank Aswal')).toBeTruthy();
     expect(screen.queryByText(/@example\.com/)).toBeNull();
-    expect(document.querySelector('.sidebar-avatar').textContent).toBe('DA');
+    expect(must(document.querySelector('.sidebar-avatar')).textContent).toBe('DA');
     rerender(<SettingsPage userDisplayName="Dishank Aswal" username="dishankaswal" onSignOut={vi.fn()} deleteAccount={vi.fn()} />);
     fireEvent.click(screen.getByRole('tab', { name: /Account/ }));
     expect(screen.getByText('Dishank Aswal')).toBeTruthy();
@@ -306,23 +307,23 @@ describe('document viewer', () => {
     const onClose = vi.fn();
     render(
       <DocumentViewer
-        file={{ id: 'f9', file_name: 'Research paper.pdf', file_type: 'application/pdf', page_count: 12, storage_path: 'u1/paper.pdf' }}
+        file={{ file_size: 1024, token_estimate: 100, indexed_at: null, index_truncated: false, chunk_count: 1, ingestion_status: 'ready' as const, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null,  id: 'f9', file_name: 'Research paper.pdf', file_type: 'application/pdf', page_count: 12, storage_path: 'u1/paper.pdf' }}
         citation={{ documentId: 'f9', fileName: 'Research paper.pdf', pageNumber: 3, content: 'Retrieval augmented generation combines search with generation.' }}
         onClose={onClose}
       />
     );
     expect(screen.getByText('Research paper.pdf')).toBeTruthy();
     expect(screen.getByText(/Cited excerpt/)).toBeTruthy();
-    expect(document.querySelector('.document-viewer-excerpt-body').textContent).toContain('Retrieval augmented');
+    expect(must(document.querySelector('.document-viewer-excerpt-body')).textContent).toContain('Retrieval augmented');
     expect(spy).toHaveBeenCalledWith('u1/paper.pdf');
     // No framed embed (CSP blocks it); PDF.js canvas + error fallback.
     expect(document.querySelector('iframe')).toBeNull();
     expect(await screen.findByText('Unable to load document preview')).toBeTruthy();
-    expect(screen.getByLabelText('Page number').value).toBe('3');
+    expect(screen.getByLabelText<HTMLInputElement>('Page number').value).toBe('3');
     fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
-    expect(screen.getByLabelText('Page number').value).toBe('4');
+    expect(screen.getByLabelText<HTMLInputElement>('Page number').value).toBe('4');
     fireEvent.change(screen.getByLabelText('Zoom level'), { target: { value: '150' } });
-    expect(screen.getByLabelText('Zoom level').value).toBe('150');
+    expect(screen.getByLabelText<HTMLInputElement>('Zoom level').value).toBe('150');
     expect(screen.getAllByRole('link', { name: 'Open document in new tab' })).toHaveLength(2);
     fireEvent.click(screen.getByRole('button', { name: 'Close document viewer' }));
     expect(onClose).toHaveBeenCalled();
@@ -333,13 +334,13 @@ describe('document viewer', () => {
     const { default: DocumentViewer } = await import('../src/components/chat/DocumentViewer.tsx');
     render(
       <DocumentViewer
-        file={{ id: 'f2', file_name: 'notes.txt', page_count: null, storage_path: null }}
+        file={{ file_type: 'application/pdf', file_size: 1024, token_estimate: 100, indexed_at: null, index_truncated: false, chunk_count: 1, ingestion_status: 'ready' as const, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null,  id: 'f2', file_name: 'notes.txt', page_count: null, storage_path: null }}
         citation={{ documentId: 'f2', content: 'Important note.' }}
         onClose={vi.fn()}
       />
     );
     expect(screen.getByText(/original file is not stored/)).toBeTruthy();
-    expect(document.querySelector('.document-viewer-excerpt-body').textContent).toContain('Important note');
+    expect(must(document.querySelector('.document-viewer-excerpt-body')).textContent).toContain('Important note');
   });
 
   it('citation chip opens the viewer callback', async () => {
@@ -347,13 +348,12 @@ describe('document viewer', () => {
     const onOpenCitation = vi.fn();
     render(
       <MessageList
-        messages={[{ role: 'assistant', content: 'Answer [1]', citations: [{ citation: 1, documentId: 'f9', fileName: 'Research paper.pdf', pageNumber: 3, chunkIndex: 2, content: 'Excerpt' }] }]}
-        files={[]} selectedFiles={[]} loading={false} copiedIndex={null}
-        messagesEndRef={{ current: null }} onSendPrompt={vi.fn()} onCopy={vi.fn()}
+        messages={[{ role: 'assistant' as const, content: 'Answer [1]', citations: [{ similarity: 0.9,  citation: 1, documentId: 'f9', fileName: 'Research paper.pdf', pageNumber: 3, chunkIndex: 2, content: 'Excerpt' }] }]}
+        loading={false} copiedIndex={undefined} onSendPrompt={vi.fn()} onCopy={vi.fn()}
         onRegenerate={vi.fn()} onOpenCitation={onOpenCitation}
       />
     );
-    fireEvent.click(document.querySelector('.citation-chip'));
+    fireEvent.click(must(document.querySelector('.citation-chip')));
     expect(onOpenCitation).toHaveBeenCalledWith(expect.objectContaining({ documentId: 'f9', pageNumber: 3 }));
   });
 });
@@ -374,7 +374,7 @@ describe('documents section', () => {
     expect(screen.getByText('PDF')).toBeTruthy();
     expect(screen.getByText(/Or drag and drop a file here/)).toBeTruthy();
     const dropped = new File(['hello'], 'notes.txt', { type: 'text/plain' });
-    fireEvent.drop(container.querySelector('.documents-card'), {
+    fireEvent.drop(must(container.querySelector('.documents-card')), {
       dataTransfer: { files: [dropped] },
     });
     expect(props.onUploadFile).toHaveBeenCalledWith(dropped);
