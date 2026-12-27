@@ -64,7 +64,7 @@ vi.mock('../src/data/docchatRepository.ts', () => ({
   fileTokenEstimate: () => 0,
 }));
 
-import App from '../src/App.jsx';
+import App from '../src/App.tsx';
 import Composer from '../src/components/chat/Composer.tsx';
 import DocumentViewer from '../src/components/chat/DocumentViewer.tsx';
 

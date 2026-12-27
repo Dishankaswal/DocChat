@@ -1,4 +1,8 @@
-import { Suspense, lazy, useRef, useState, useEffect } from 'react';
+import { Suspense, lazy, useRef, useState, useEffect, type ReactNode } from 'react';
+import type { Session } from '@supabase/supabase-js';
+import type { ResolvedTheme } from './types/domain';
+import type { AuthMode, Route } from './types/routes';
+import type { SessionListEntry, SessionResult, SessionStatus } from './types/session';
 import supabase from './supabaseClient';
 import Auth from './components/Auth';
 import SignInPage, { ForgotPasswordPage, ResetPasswordPage, SignUpPage } from './components/SignInPage';
@@ -23,7 +27,7 @@ import {
 // disable the limit.
 const sessionClient = createSessionLimit({ send: fetchFunction });
 
-const ENDED_MESSAGES = {
+const ENDED_MESSAGES: Record<Exclude<SessionStatus, 'active' | 'blocked'>, string> = {
   revoked: 'You were signed out on this device because your account was signed in elsewhere. Please sign in again.',
   released: 'Your session has ended. Please sign in again.',
   expired: 'Your session has expired. Please sign in again.',
@@ -58,7 +62,19 @@ const DemoMode = lazy(() => import('./components/DemoMode'));
 // painted at least one frame with the incoming page at opacity 0 and
 // nothing above it, which read as a sequential white blink, and any
 // shell remount could drop the imperatively inserted node entirely.
-function PublicShell({ theme, leaving, direction, children }) {
+interface LeavingSnapshot {
+  html: string;
+  key: number;
+}
+
+interface PublicShellProps {
+  theme: ResolvedTheme;
+  leaving: LeavingSnapshot | null;
+  direction: 'forward' | 'back';
+  children: ReactNode;
+}
+
+function PublicShell({ theme, leaving, direction, children }: PublicShellProps) {
   return (
     <div className="public-shell" data-motion-direction={direction || 'forward'}>
       <FluidBlue theme={theme} />
@@ -81,8 +97,9 @@ function PublicShell({ theme, leaving, direction, children }) {
 // the snapshot can never duplicate anchors or form targets, iframes
 // (Turnstile) and canvases become empty space of the same slot, and
 // nothing in the snapshot is focusable or clickable.
-function snapshotPage(root, scrollY) {
+function snapshotPage(root: Element, scrollY: number): string {
   const clone = root.cloneNode(true);
+  if (!(clone instanceof HTMLElement)) return '';
   clone.classList.remove('page-enter');
   clone.classList.add('page-leaving');
   clone.removeAttribute('id');
@@ -106,7 +123,7 @@ function snapshotPage(root, scrollY) {
 // restored sidebar width) so content replaces it without a flash
 // or layout shift. Theme is already resolved before first paint by
 // public/theme-init.js, and the skeleton reads the same tokens.
-function AppShellSkeleton({ route }) {
+function AppShellSkeleton({ route }: { route: Route }) {
   let sidebarWidth = 236;
   try {
     if (window.localStorage.getItem('docchat-sidebar-open') === 'false') {
@@ -164,7 +181,7 @@ function AppShellSkeleton({ route }) {
 }
 
 function App() {
-  const [session, setSession] = useState(null);
+  const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState(false);
   const [route, setRoute] = useState(() => {
@@ -174,8 +191,8 @@ function App() {
   const [showSplash, setShowSplash] = useState(false);
   // Smooth enter transition between the landing page, sign-in and
   // sign-up, in either direction (clicks and browser back/forward).
-  const [pageEnter, setPageEnter] = useState({ animate: false, focusHeading: false, direction: 'forward' });
-  const [leaving, setLeaving] = useState(null);
+  const [pageEnter, setPageEnter] = useState<{ animate: boolean; focusHeading: boolean; direction: 'forward' | 'back' }>({ animate: false, focusHeading: false, direction: 'forward' });
+  const [leaving, setLeaving] = useState<LeavingSnapshot | null>(null);
   const [theme, setTheme] = useState(() => resolvedTheme());
   useEffect(() => {
     const onThemeChange = () => setTheme(resolvedTheme());
@@ -193,7 +210,12 @@ function App() {
   // Session gate: checking | active | blocked | error. The
   // workspace renders only when active; blocked renders the
   // device-limit screen; error fails closed with a retry.
-  const [gate, setGate] = useState({ status: 'checking', sessions: [], maxSessions: 2, message: '' });
+  const [gate, setGate] = useState<{
+    status: 'checking' | 'active' | 'blocked' | 'error';
+    sessions: SessionListEntry[];
+    maxSessions: number;
+    message: string;
+  }>({ status: 'checking', sessions: [], maxSessions: 2, message: '' });
   const [sessionNotice, setSessionNotice] = useState('');
   // Intentional sign-out in progress. While set, the route guard
   // stands down and the landing page renders directly, so the
@@ -201,10 +223,10 @@ function App() {
   // sign-in page on its way home.
   const [signingOut, setSigningOut] = useState(false);
   const signingOutRef = useRef(false);
-  const registeredForRef = useRef(null);
+  const registeredForRef = useRef<string | null>(null);
   const gateAttemptRef = useRef(0);
   const initialSessionCheckedRef = useRef(false);
-  const sessionRef = useRef(null);
+  const sessionRef = useRef<Session | null>(null);
   const routeRef = useRef(route);
   useEffect(() => {
     routeRef.current = route;
@@ -213,7 +235,7 @@ function App() {
   // Track whether navigation came from the keyboard so focus can
   // land on the new page heading without hijacking mouse users.
   useEffect(() => {
-    const onKey = (event) => {
+    const onKey = (event: KeyboardEvent) => {
       if (['Tab', 'Enter', ' '].includes(event.key) || (event.altKey && event.key.startsWith('Arrow'))) {
         keyboardNavRef.current = true;
       }
@@ -231,7 +253,8 @@ function App() {
   useEffect(() => subscribeToRoute((next) => {
     applyLegacyRedirect();
     const parsed = parseRoute();
-    const pageKey = (r) => (r.name === 'landing'
+    type PageKey = 'landing' | 'demo' | 'signin' | 'signup' | 'forgot' | 'reset' | 'other';
+    const pageKey = (r: Route): PageKey => (r.name === 'landing'
       ? 'landing'
       : r.name === 'auth' && r.authMode === 'login'
         ? 'signin'
@@ -244,7 +267,7 @@ function App() {
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     // Capture the outgoing page before React swaps it, while it is
     // still on screen at its current scroll position.
-    let snapshot = null;
+    let snapshot: LeavingSnapshot | null = null;
     if (animate && !reduced) {
       const outgoing = document.querySelector('.public-shell > .lp, .public-shell > .si-page, .public-shell > .gd-page');
       if (outgoing) snapshot = { html: snapshotPage(outgoing, window.scrollY), key: Date.now() };
@@ -252,7 +275,7 @@ function App() {
     setLeaving(snapshot);
     // Direction follows page order, so Back reads as reverse
     // motion and Forward as forward motion on the same tokens.
-    const order = { landing: 0, demo: 1, signin: 2, signup: 3, forgot: 4, reset: 5 };
+    const order: Record<PageKey, number> = { landing: 0, demo: 1, signin: 2, signup: 3, forgot: 4, reset: 5, other: 0 };
     const direction = (order[to] ?? 0) < (order[from] ?? 0) ? 'back' : 'forward';
     setPageEnter({ animate: animate && !reduced, focusHeading: animate && keyboardNavRef.current, direction });
     routeRef.current = parsed;
@@ -308,7 +331,7 @@ function App() {
     return () => { active = false; subscription.unsubscribe(); };
   }, []);
 
-  const endSessionLocally = async (message, path = '/signin') => {
+  const endSessionLocally = async (message: string, path = '/signin') => {
     gateAttemptRef.current += 1;
     registeredForRef.current = null;
     setShowSplash(false);
@@ -323,7 +346,7 @@ function App() {
     navigate(path, { replace: true });
   };
 
-  const applyGateResult = (result) => {
+  const applyGateResult = (result: SessionResult): SessionResult => {
     if (result.status === 'active') {
       setGate({ status: 'active', sessions: result.sessions, maxSessions: result.maxSessions, message: '' });
       return result;
@@ -354,7 +377,7 @@ function App() {
         status: 'error',
         sessions: [],
         maxSessions: 2,
-        message: err?.message || 'Could not verify your session. Please retry.',
+        message: err instanceof Error && err.message ? err.message : 'Could not verify your session. Please retry.',
       });
       throw err;
     }
@@ -461,9 +484,13 @@ function App() {
     }
   }, [loading, authError, signingOut, session, route]);
 
-  const openAuth = (mode) => navigate(AUTH_PATHS[mode]);
+  const openAuth = (mode: AuthMode) => navigate(AUTH_PATHS[mode]);
   const openDemo = () => navigate('/demo');
   const backHome = () => navigate('/');
+
+  const authMode = route.name === 'auth' ? route.authMode : undefined;
+  const metadataString = (value: unknown): string | undefined =>
+    typeof value === 'string' && value ? value : undefined;
 
   if (loading) {
     // Workspace refresh gets the shell skeleton; public routes keep
@@ -483,7 +510,7 @@ function App() {
   return (
     <ErrorBoundary>
       {signingOut || route.name === 'reset' || (session && gate.status === 'blocked') || (!session && (route.name === 'landing' || route.name === 'demo'
-        || (route.name === 'auth' && ['login', 'signup', 'forgot'].includes(route.authMode || 'login')))) ? (
+        || (route.name === 'auth' && ['login', 'signup', 'forgot'].includes(authMode || 'login')))) ? (
         // One shell element for all three pages: navigation swaps
         // only the child, so the shell, its Fluid Blue canvas and the
         // leaving snapshot are never remounted during the crossfade.
@@ -535,7 +562,7 @@ function App() {
               onGetStarted={() => openAuth('signup')}
               onDemo={openDemo}
             />
-          ) : route.authMode === 'forgot' ? (
+          ) : authMode === 'forgot' ? (
             <ForgotPasswordPage
               animateEnter={pageEnter.animate}
               focusHeading={pageEnter.focusHeading}
@@ -543,7 +570,7 @@ function App() {
               onDemo={openDemo}
               onModeChange={(mode) => navigate(AUTH_PATHS[mode])}
             />
-          ) : route.authMode === 'signup' ? (
+          ) : authMode === 'signup' ? (
             <SignUpPage
               animateEnter={pageEnter.animate}
               focusHeading={pageEnter.focusHeading}
@@ -590,7 +617,7 @@ function App() {
               </p>
             </section>
             <div className="auth-shell">
-              <Auth key={route.authMode || 'login'} initialMode={route.authMode || 'login'} onModeChange={(mode) => navigate(AUTH_PATHS[mode])} />
+              <Auth key={authMode || 'login'} initialMode={authMode || 'login'} onModeChange={(mode) => navigate(AUTH_PATHS[mode])} />
               <button
                 type="button"
                 className="demo-entry-btn"
@@ -626,17 +653,17 @@ function App() {
             userId={session.user.id}
             userDisplayName={userDisplayName(session.user)}
             username={
-              session.user.user_metadata?.username ||
-              session.user.user_metadata?.user_name ||
-              session.user.user_metadata?.preferred_username ||
+              metadataString(session.user.user_metadata?.username) ||
+              metadataString(session.user.user_metadata?.user_name) ||
+              metadataString(session.user.user_metadata?.preferred_username) ||
               session.user.email?.split('@')[0]
             }
-            userEmail={session.user.email}
+            userEmail={session.user.email ?? undefined}
             avatarUrl={
-              session.user.user_metadata?.avatar_url ||
-              session.user.user_metadata?.picture
+              metadataString(session.user.user_metadata?.avatar_url) ||
+              metadataString(session.user.user_metadata?.picture)
             }
-            onUsernameChange={(username) => {
+            onUsernameChange={(username: string) => {
               sessionRef.current = sessionRef.current ? {
                 ...sessionRef.current,
                 user: {
@@ -647,7 +674,7 @@ function App() {
               setSession(sessionRef.current);
             }}
             onLogout={handleLogout}
-            route={route}
+            route={route.name === 'app' ? route : null}
             onNavigate={navigate}
             onReady={() => setAppReady(true)}
           />

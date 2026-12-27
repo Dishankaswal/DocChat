@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const tokens = readFileSync('src/styles/design-system.css', 'utf8');
-const main = readFileSync('src/main.jsx', 'utf8');
+const main = readFileSync('src/main.tsx', 'utf8');
 const landingCss = readFileSync('src/components/LandingPage.css', 'utf8');
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 

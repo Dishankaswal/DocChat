@@ -14,7 +14,10 @@ import './styles/motion.css';
 
 initTheme();
 
-ReactDOM.createRoot(document.getElementById('root')).render(
+const rootElement = document.getElementById('root');
+if (!rootElement) throw new Error('DocChat root element is missing.');
+
+ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
     <ErrorBoundary><App /></ErrorBoundary>
   </React.StrictMode>

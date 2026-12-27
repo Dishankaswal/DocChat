@@ -4,6 +4,8 @@
 ## Unreleased
 
 ### Added
+- TypeScript migration phase 5 (workspace shell, app and entry): chat interface shell, application routing/session gate and entry point migrated to strict TypeScript with typed props, route/session contracts, events and refs, completing the workspace component migration. Document selection, PDF rendering, citations, resizing, chat streaming, session management, approved animations, layouts, loading states and accessibility are unchanged.
+- TypeScript migration phase 5 (sidebar and settings): sidebar/search/account popover and settings page migrated to strict TypeScript with typed props, refs, session contracts and settings tabs. Navigation, history, account/session flows, layouts, animations and runtime behaviour are unchanged.
 - TypeScript migration phase 5 (composer, viewer, messages): document selector composer, PDF/citation source viewer and message list migrated to strict TypeScript with typed props, refs, PDF.js and citation contracts. Document selection, PDF rendering, citations, resizing, chat streaming, scroll anchoring and animations are unchanged.
 - TypeScript migration phase 5 (workspace panels): documents page, help centre and document panels migrated to strict TypeScript with typed props, events and refs. Document selection, layouts, animations and runtime behaviour are unchanged.
 - TypeScript migration phase 4 (public components): reusable UI primitives, error boundary, Turnstile, privacy notice, ocean splash, Fluid Blue, safe markdown, authentication, landing and demo components migrated to strict TypeScript with typed props, events, refs and callbacks. Approved designs, animations, cursor effects, authentication flows, lazy loading and runtime behaviour are unchanged.

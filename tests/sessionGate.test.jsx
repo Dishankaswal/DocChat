@@ -44,11 +44,11 @@ vi.mock('../src/utils/sessionLimit.ts', () => ({
   },
 }));
 
-vi.mock('../src/components/ChatInterface.jsx', () => ({
+vi.mock('../src/components/ChatInterface.tsx', () => ({
   default: () => <div>Workspace open</div>,
 }));
 
-import App from '../src/App.jsx';
+import App from '../src/App.tsx';
 import SettingsPage from '../src/components/chat/SettingsPage.tsx';
 
 const session = {
