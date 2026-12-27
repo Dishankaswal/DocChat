@@ -28,6 +28,12 @@ declare global {
 }
 
 declare module 'react' {
+  // React 18 types predate the inert attribute; the runtime passes
+  // it through to the DOM element.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  interface HTMLAttributes<T> {
+    inert?: boolean;
+  }
   interface CSSProperties {
     [key: `--${string}`]: string | number;
   }

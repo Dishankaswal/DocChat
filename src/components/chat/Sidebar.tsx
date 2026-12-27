@@ -3,7 +3,11 @@
 // collapsed state), implemented with plain React because DocChat has
 // no Tailwind/shadcn stack. Icons are Lucide-style inline SVGs so no
 // dependency is added. All colours come from semantic theme tokens.
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type PointerEvent, type ReactElement, type Ref } from 'react';
+import type { ChatSummary, ThemePreference } from '../../types/domain';
+import type { AppView } from '../../types/routes';
+import type { LoadStatus } from '../../hooks/useDocChat';
+import { errorMessage } from '../../utils/errorMessage';
 import { createPortal } from 'react-dom';
 import { GEMINI_TOKEN_LIMIT } from '../../hooks/useDocChat';
 import { THEME_CHANGE_EVENT, resolvedTheme, setThemePreference } from '../../utils/theme';
@@ -18,7 +22,7 @@ const iconProps = {
   strokeLinecap: 'round',
   strokeLinejoin: 'round',
   'aria-hidden': true,
-};
+} as const;
 
 const ICONS = {
   panel: <svg {...iconProps} data-icon="panel-left"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M9 3v18" /></svg>,
@@ -44,24 +48,26 @@ const ICONS = {
   loader: <svg {...iconProps} data-icon="loader-circle" className="account-spinner"><path d="M21 12a9 9 0 1 1-6.219-8.56" /></svg>,
 };
 
-export const CHAT_GROUPS = ['Today', 'Yesterday', 'Previous 7 Days', 'Previous 30 Days', 'Older'];
+export const CHAT_GROUPS = ['Today', 'Yesterday', 'Previous 7 Days', 'Previous 30 Days', 'Older'] as const;
+export type ChatGroupLabel = (typeof CHAT_GROUPS)[number];
+export type SidebarChat = ChatSummary & { created_at?: string | null };
 
 // Sidebar typography grows smoothly with the expanded width:
 // current sizes at the 236px default, up to 10% larger at the
 // 360px maximum, clamped outside that range so narrower widths
 // (218px minimum) keep the approved typography.
-export function sidebarTypeScale(width) {
+export function sidebarTypeScale(width: number): number {
   const value = Number(width);
   if (!Number.isFinite(value)) return 1;
   const progress = Math.max(0, Math.min(1, (value - 236) / (360 - 236)));
   return Number((1 + 0.1 * progress).toFixed(4));
 }
 
-export function chatGroupLabel(updatedAt, now = new Date()) {
-  const date = new Date(updatedAt);
+export function chatGroupLabel(updatedAt: string | null | undefined, now = new Date()): ChatGroupLabel {
+  const date = new Date(updatedAt || '');
   if (Number.isNaN(date.getTime())) return 'Older';
-  const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  const days = Math.round((startOfDay(now) - startOfDay(date)) / 86400000);
+  const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const days = Math.round((startOfDay(now).getTime() - startOfDay(date).getTime()) / 86400000);
   if (days <= 0) return 'Today';
   if (days === 1) return 'Yesterday';
   if (days <= 7) return 'Previous 7 Days';
@@ -69,12 +75,45 @@ export function chatGroupLabel(updatedAt, now = new Date()) {
   return 'Older';
 }
 
-export function groupChats(chats, now = new Date()) {
-  const groups = new Map(CHAT_GROUPS.map((label) => [label, []]));
-  for (const chat of chats) groups.get(chatGroupLabel(chat.updated_at, now)).push(chat);
+export function groupChats(
+  chats: SidebarChat[],
+  now = new Date()
+): { label: ChatGroupLabel; chats: SidebarChat[] }[] {
+  const groups = new Map<ChatGroupLabel, SidebarChat[]>(
+    CHAT_GROUPS.map((label) => [label, []])
+  );
+  for (const chat of chats) groups.get(chatGroupLabel(chat.updated_at, now))?.push(chat);
   return CHAT_GROUPS
-    .map((label) => ({ label, chats: groups.get(label) }))
+    .map((label) => ({ label, chats: groups.get(label) || [] }))
     .filter((group) => group.chats.length > 0);
+}
+
+export interface SidebarProps {
+  open: boolean;
+  width?: number;
+  maxWidth?: number;
+  dragging?: boolean;
+  onResizeStart?: (event: PointerEvent<HTMLDivElement>) => void;
+  onResizeKeyDown?: (event: KeyboardEvent<HTMLDivElement>) => void;
+  chats: SidebarChat[];
+  historyStatus?: LoadStatus;
+  onRetryHistory?: () => void;
+  selectionPending?: boolean;
+  currentChatId?: string | null;
+  selectedTokens: number;
+  selectedCount?: number | null;
+  documentTokenLimit?: number;
+  userDisplayName: string;
+  avatarUrl?: string | null;
+  view: AppView;
+  onNavigate: (view: AppView) => void;
+  onNewChat: () => void;
+  onLoadChat: (chatId: string) => void;
+  onRenameChat?: (chatId: string, title: string) => Promise<void> | void;
+  onDeleteChat: (chatId: string) => void;
+  onCollapse?: () => void;
+  onOpenSettingsTab?: (tab: string) => void;
+  onSignOut?: () => Promise<void> | void;
 }
 
 function Sidebar({
@@ -103,33 +142,33 @@ function Sidebar({
   onCollapse,
   onOpenSettingsTab,
   onSignOut,
-}) {
+}: SidebarProps) {
   // Search lives in a centred dialog portalled above the shell, not
   // inline in the sidebar, so opening it never shifts history or
   // expands a collapsed rail. It closes on route changes.
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchClosing, setSearchClosing] = useState(false);
-  const [searchBodyHeight, setSearchBodyHeight] = useState(null);
+  const [searchBodyHeight, setSearchBodyHeight] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const [activeSearchIndex, setActiveSearchIndex] = useState(0);
-  const [menuChatId, setMenuChatId] = useState(null);
-  const [renamingId, setRenamingId] = useState(null);
+  const [menuChatId, setMenuChatId] = useState<string | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [accountOpen, setAccountOpen] = useState(false);
-  const [accountPos, setAccountPos] = useState(null);
+  const [accountPos, setAccountPos] = useState<{ left: number; width: number; bottom: number; maxHeight: number } | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [signOutError, setSignOutError] = useState('');
   const [resolved, setResolved] = useState(() => resolvedTheme());
-  const [activeNav, setActiveNav] = useState(null);
-  const searchRef = useRef(null);
-  const searchTriggerRef = useRef(null);
-  const searchDialogRef = useRef(null);
-  const searchBodyInnerRef = useRef(null);
-  const searchCloseTimerRef = useRef(null);
+  const [activeNav, setActiveNav] = useState<string | null>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const searchTriggerRef = useRef<HTMLButtonElement>(null);
+  const searchDialogRef = useRef<HTMLDivElement>(null);
+  const searchBodyInnerRef = useRef<HTMLDivElement>(null);
+  const searchCloseTimerRef = useRef<number | undefined>(undefined);
   const searchListId = useId().replace(/:/g, '');
-  const rootRef = useRef(null);
-  const accountTriggerRef = useRef(null);
-  const accountNameRef = useRef(null);
+  const rootRef = useRef<HTMLElement>(null);
+  const accountTriggerRef = useRef<HTMLButtonElement>(null);
+  const accountNameRef = useRef<HTMLSpanElement>(null);
   const [accountNameTruncated, setAccountNameTruncated] = useState(false);
   const measureAccountName = useCallback(() => {
     const name = accountNameRef.current;
@@ -142,7 +181,7 @@ function Sidebar({
     if (accountNameRef.current) observer?.observe(accountNameRef.current);
     return () => observer?.disconnect();
   }, [measureAccountName, userDisplayName, open, width]);
-  const accountPopoverRef = useRef(null);
+  const accountPopoverRef = useRef<HTMLDivElement>(null);
 
   const groups = useMemo(() => groupChats(chats), [chats]);
   const sortedChats = useMemo(
@@ -161,7 +200,7 @@ function Sidebar({
     activeSearchIndex,
     Math.max(0, searchResults.length - 1)
   );
-  const searchOptionId = (index) => `${searchListId}-option-${index}`;
+  const searchOptionId = (index: number) => `${searchListId}-option-${index}`;
   const initials = (userDisplayName || 'DocChat')
     .split(/\s+/).filter(Boolean).slice(0, 2)
     .map((part) => part[0]).join('').toUpperCase();
@@ -173,13 +212,14 @@ function Sidebar({
   // Close menus on outside click or Escape, like shadcn dropdowns.
   useEffect(() => {
     if (!menuChatId && !accountOpen) return undefined;
-    const onPointer = (e) => {
-      if (!rootRef.current?.contains(e.target) && !accountPopoverRef.current?.contains(e.target)) {
+    const onPointer = (e: globalThis.PointerEvent) => {
+      const target = e.target instanceof Node ? e.target : null;
+      if (!rootRef.current?.contains(target) && !accountPopoverRef.current?.contains(target)) {
         setMenuChatId(null);
         setAccountOpen(false);
       }
     };
-    const onKey = (e) => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') {
         setMenuChatId(null);
         if (accountOpen) {
@@ -202,7 +242,7 @@ function Sidebar({
     return () => window.removeEventListener(THEME_CHANGE_EVENT, sync);
   }, []);
 
-  const chooseTheme = (value) => {
+  const chooseTheme = (value: ThemePreference) => {
     setThemePreference(value);
     setResolved(resolvedTheme());
   };
@@ -247,7 +287,7 @@ function Sidebar({
     if (activeNav === 'search') setActiveNav(null);
   }
 
-  const openSettingsTab = (tab) => {
+  const openSettingsTab = (tab: string) => {
     setAccountOpen(false);
     if (onOpenSettingsTab) onOpenSettingsTab(tab);
     else navigate('settings', 'settings');
@@ -261,7 +301,7 @@ function Sidebar({
       await onSignOut?.();
       setAccountOpen(false);
     } catch (err) {
-      setSignOutError(err?.message || 'Sign out failed. Please try again.');
+      setSignOutError(errorMessage(err) || 'Sign out failed. Please try again.');
     } finally {
       setSigningOut(false);
     }
@@ -323,14 +363,14 @@ function Sidebar({
     setSearchOpen(true);
   };
 
-  const selectSearchChat = (chat) => {
+  const selectSearchChat = (chat: SidebarChat | undefined) => {
     if (!chat) return;
     closeSearch(true, true);
     setActiveNav(null);
     onLoadChat(chat.id);
   };
 
-  const onSearchDialogKeyDown = (event) => {
+  const onSearchDialogKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
@@ -338,7 +378,7 @@ function Sidebar({
       return;
     }
     if (event.key === 'Tab') {
-      const focusable = searchDialogRef.current?.querySelectorAll(
+      const focusable = searchDialogRef.current?.querySelectorAll<HTMLElement>(
         'button:not([disabled]), input:not([disabled])'
       );
       if (!focusable?.length) return;
@@ -370,19 +410,26 @@ function Sidebar({
     }
   };
 
-  const navigate = (next, navKey) => {
+  const navigate = (next: AppView, navKey: string) => {
     setActiveNav(navKey);
     setAccountOpen(false);
     onNavigate(next);
   };
 
-  const submitRename = async (chat) => {
+  const submitRename = async (chat: SidebarChat) => {
     const title = renameValue.trim();
     setRenamingId(null);
     if (title && title !== chat.title) await onRenameChat?.(chat.id, title);
   };
 
-  const navButton = (key, label, icon, onClick, isActive, extra = {}) => {
+  const navButton = (
+    key: string,
+    label: string,
+    icon: ReactElement,
+    onClick: () => void,
+    isActive: boolean,
+    extra: ButtonHTMLAttributes<HTMLButtonElement> & { ref?: Ref<HTMLButtonElement> } = {}
+  ) => {
     const { ref, ...rest } = extra;
     return (
     <button
@@ -475,7 +522,7 @@ function Sidebar({
         </div>
 
         <div className="sidebar-content" data-slot="sidebar-content"
-          aria-hidden={!open || undefined} inert={open ? undefined : ''}>
+          aria-hidden={!open || undefined} inert={!open}>
           {historyStatus === 'loading' ? (
             <div className="reload-history" role="status" aria-label="Loading chat history">
               <span className="reload-placeholder reload-line short" />
@@ -685,7 +732,7 @@ function Sidebar({
                       className={`account-context-progress${context.isNearLimit || context.isOverLimit ? ' warning' : ''}`}
                       role="progressbar"
                       aria-label="Document context used"
-                      aria-valuemin="0"
+                      aria-valuemin={0}
                       aria-valuemax={context.limit}
                       aria-valuenow={Math.min(context.tokens, context.limit)}
                       aria-valuetext={context.isEmpty
