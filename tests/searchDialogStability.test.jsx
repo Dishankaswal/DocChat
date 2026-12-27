@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 
-vi.mock('../src/supabaseClient.js', () => ({
+vi.mock('../src/supabaseClient.ts', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },
 }));
 

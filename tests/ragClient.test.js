@@ -3,12 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const getSession = vi.fn();
 const refreshSession = vi.fn();
 
-vi.mock('../src/supabaseClient.js', () => ({
+vi.mock('../src/supabaseClient.ts', () => ({
   default: { auth: { getSession, refreshSession } },
 }));
 
 const { indexDocument } = await import(
-  '../src/utils/ragClient.js'
+  '../src/utils/ragClient.ts'
 );
 
 const documents = [

@@ -13,12 +13,12 @@ import {
 import SettingsPage from '../src/components/chat/SettingsPage.jsx';
 import HelpCentre from '../src/components/chat/HelpCentre.jsx';
 
-vi.mock('../src/supabaseClient.js', () => ({
+vi.mock('../src/supabaseClient.ts', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },
 }));
 
 // Session gate: register resolves active so the workspace opens.
-vi.mock('../src/utils/sessionLimit.js', () => ({
+vi.mock('../src/utils/sessionLimit.ts', () => ({
   getCachedSessions: () => null,
   prefetchSessions: (client) => client.list(),
   invalidateSessionsCache: () => {},
@@ -298,7 +298,7 @@ describe('user display name', () => {
 
 describe('document viewer', () => {
   it('opens cited PDF via signed url with page, zoom and highlighted excerpt', async () => {
-    const repo = await import('../src/data/docchatRepository.js');
+    const repo = await import('../src/data/docchatRepository.ts');
     const spy = vi.spyOn(repo.docChatRepository, 'createSignedDocumentUrl')
       .mockResolvedValue('https://example.test/signed/paper.pdf?token=<redacted>');
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));

@@ -1,10 +1,18 @@
 import supabase from '../supabaseClient';
 
+export interface AuthHeadersOptions {
+  forceRefresh?: boolean;
+}
+
+export interface FetchFunctionOptions {
+  signal?: AbortSignal;
+}
+
 // Sessions restored from storage can hold an access token that is
 // expired or about to expire (for example after the project's JWT
 // signing keys were rotated). Refresh proactively near expiry, and
 // let callers force one refresh + retry after a 401.
-export async function authHeaders({ forceRefresh = false } = {}) {
+export async function authHeaders({ forceRefresh = false }: AuthHeadersOptions = {}): Promise<Record<string, string>> {
   let {
     data: { session },
     error,
@@ -30,8 +38,12 @@ export async function authHeaders({ forceRefresh = false } = {}) {
 
 // POST JSON to a Netlify function with the session token. On a 401
 // (stale token), refresh the session once and retry the request.
-export async function fetchFunction(path, payload, { signal } = {}) {
-  const send = async (forceRefresh) =>
+export async function fetchFunction(
+  path: string,
+  payload: unknown,
+  { signal }: FetchFunctionOptions = {}
+): Promise<Response> {
+  const send = async (forceRefresh: boolean): Promise<Response> =>
     fetch(path, {
       method: 'POST',
       headers: await authHeaders({ forceRefresh }),

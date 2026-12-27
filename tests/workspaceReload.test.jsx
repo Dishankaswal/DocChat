@@ -8,12 +8,12 @@ const repo = vi.hoisted(() => ({
   loadChat: vi.fn(),
   saveChat: vi.fn(async () => 'saved'),
 }));
-vi.mock('../src/data/docchatRepository.js', () => ({
+vi.mock('../src/data/docchatRepository.ts', () => ({
   docChatRepository: repo, fileTokenEstimate: () => 0,
   blankCitationsForDocument: (messages) => messages,
 }));
-vi.mock('../src/utils/geminiClient.js', () => ({ streamChat: vi.fn(), analyzeDocument: vi.fn() }));
-vi.mock('../src/utils/ragClient.js', () => ({ indexDocument: vi.fn() }));
+vi.mock('../src/utils/geminiClient.ts', () => ({ streamChat: vi.fn(), analyzeDocument: vi.fn() }));
+vi.mock('../src/utils/ragClient.ts', () => ({ indexDocument: vi.fn() }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); sessionStorage.clear(); });
 const deferred = () => {
   let resolve;

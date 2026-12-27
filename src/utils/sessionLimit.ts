@@ -16,8 +16,23 @@
 // must fail closed on session_registry_unavailable (show a retry
 // screen, do not enter the workspace).
 
+import type {
+  SessionAction,
+  SessionLimitClient,
+  SessionResult,
+  SessionStatus,
+} from '../types/session';
+
+export interface SessionLimitErrorOptions {
+  code?: string;
+  status?: number;
+}
+
 export class SessionLimitError extends Error {
-  constructor(message, { code = 'session_request_failed', status = 0 } = {}) {
+  code: string;
+  status: number;
+
+  constructor(message: string, { code = 'session_request_failed', status = 0 }: SessionLimitErrorOptions = {}) {
     super(message);
     this.name = 'SessionLimitError';
     this.code = code;
@@ -25,7 +40,7 @@ export class SessionLimitError extends Error {
   }
 }
 
-const KNOWN_STATUSES = new Set([
+const KNOWN_STATUSES: ReadonlySet<string> = new Set<SessionStatus>([
   'active',
   'blocked',
   'revoked',
@@ -34,13 +49,43 @@ const KNOWN_STATUSES = new Set([
   'unregistered',
 ]);
 
-export function createSessionLimit({ send, path = '/.netlify/functions/session' }) {
+export type SessionSend = (path: string, payload: unknown) => Promise<Response>;
+
+export interface CreateSessionLimitOptions {
+  send: SessionSend;
+  path?: string;
+}
+
+interface SessionResponseBody {
+  status?: unknown;
+  code?: unknown;
+  sessions?: unknown;
+  maxSessions?: unknown;
+  activeCount?: unknown;
+  revokedCount?: unknown;
+  authSessionsRevoked?: unknown;
+  error?: unknown;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function stringOr(value: unknown, fallback: string): string {
+  return typeof value === 'string' && value ? value : fallback;
+}
+
+function numberOrNull(value: unknown): number | null {
+  return typeof value === 'number' ? value : null;
+}
+
+export function createSessionLimit({ send, path = '/.netlify/functions/session' }: CreateSessionLimitOptions): SessionLimitClient {
   if (typeof send !== 'function') {
     throw new TypeError('createSessionLimit requires a send function');
   }
 
-  async function action(name, payload = {}) {
-    let response;
+  async function action(name: SessionAction, payload: Record<string, unknown> = {}): Promise<SessionResult> {
+    let response: Response;
     try {
       response = await send(path, { action: name, ...payload });
     } catch {
@@ -49,24 +94,27 @@ export function createSessionLimit({ send, path = '/.netlify/functions/session' 
         { code: 'session_network_error' }
       );
     }
-    const body = await response.json().catch(() => ({}));
-    if (KNOWN_STATUSES.has(body?.status)) {
+    const rawBody: unknown = await response.json().catch(() => ({}));
+    const body: SessionResponseBody = isRecord(rawBody) ? rawBody : {};
+    if (typeof body.status === 'string' && KNOWN_STATUSES.has(body.status)) {
       // Includes 403 device_limit / session_revoked: the caller
       // renders from this data instead of catching.
       return {
-        status: body.status,
-        code: body.code || 'ok',
-        sessions: Array.isArray(body.sessions) ? body.sessions : [],
-        maxSessions: body.maxSessions ?? 2,
-        activeCount: body.activeCount ?? null,
-        revokedCount: body.revokedCount ?? null,
-        authSessionsRevoked: body.authSessionsRevoked ?? null,
-        error: body.error || '',
+        status: body.status as SessionStatus,
+        code: stringOr(body.code, 'ok'),
+        sessions: Array.isArray(body.sessions)
+          ? (body.sessions as SessionResult['sessions'])
+          : [],
+        maxSessions: typeof body.maxSessions === 'number' ? body.maxSessions : 2,
+        activeCount: numberOrNull(body.activeCount),
+        revokedCount: numberOrNull(body.revokedCount),
+        authSessionsRevoked: numberOrNull(body.authSessionsRevoked),
+        error: stringOr(body.error, ''),
       };
     }
     throw new SessionLimitError(
-      body?.error || 'Session request failed. Please try again.',
-      { code: body?.code || 'session_request_failed', status: response.status }
+      stringOr(body.error, 'Session request failed. Please try again.'),
+      { code: stringOr(body.code, 'session_request_failed'), status: response.status }
     );
   }
 
@@ -84,8 +132,8 @@ export function createSessionLimit({ send, path = '/.netlify/functions/session' 
     // Both require the account password; the server re-authenticates
     // before revoking. `handle` is the opaque id from a session
     // list entry, never a session id or token.
-    revoke: (handle, password, captchaToken) => action('revoke', { handle, password, ...(captchaToken ? { captchaToken } : {}) }),
-    revokeOthers: (password, captchaToken) => action('revoke-others', { password, ...(captchaToken ? { captchaToken } : {}) }),
+    revoke: (handle: string, password: string, captchaToken?: string) => action('revoke', { handle, password, ...(captchaToken ? { captchaToken } : {}) }),
+    revokeOthers: (password: string, captchaToken?: string) => action('revoke-others', { password, ...(captchaToken ? { captchaToken } : {}) }),
   };
 }
 
@@ -94,7 +142,7 @@ export function createSessionLimit({ send, path = '/.netlify/functions/session' 
 // refresh does not need re-registering). This value is untrusted
 // display plumbing: it is never sent to the server, which derives
 // the session from the verified token itself.
-export function decodeOwnSessionId(accessToken) {
+export function decodeOwnSessionId(accessToken: unknown): string | null {
   try {
     const payload = String(accessToken).split('.')[1];
     if (!payload) return null;
@@ -103,7 +151,8 @@ export function decodeOwnSessionId(accessToken) {
       base64.length + ((4 - (base64.length % 4)) % 4),
       '='
     );
-    const claims = JSON.parse(atob(padded));
+    const claims: unknown = JSON.parse(atob(padded));
+    if (!isRecord(claims)) return null;
     return typeof claims.session_id === 'string' ? claims.session_id : null;
   } catch {
     return null;
@@ -118,13 +167,21 @@ export function decodeOwnSessionId(accessToken) {
 // (network, 503) is reported through onError and does not end the
 // session locally: the server idle expiry is the backstop, and a
 // transient failure must not log the user out.
+export interface SessionHeartbeatOptions {
+  client: Pick<SessionLimitClient, 'heartbeat'>;
+  onStatus?: (result: SessionResult) => void;
+  onError?: (error: unknown) => void;
+  intervalMs?: number;
+  doc?: Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'> | null;
+}
+
 export function startSessionHeartbeat({
   client,
   onStatus,
   onError,
   intervalMs = 5 * 60_000,
   doc = typeof document !== 'undefined' ? document : null,
-}) {
+}: SessionHeartbeatOptions): () => void {
   let stopped = false;
   let inFlight = false;
 
@@ -147,7 +204,7 @@ export function startSessionHeartbeat({
   };
   doc?.addEventListener?.('visibilitychange', onVisibility);
 
-  return function stop() {
+  return function stop(): void {
     stopped = true;
     clearInterval(timer);
     doc?.removeEventListener?.('visibilitychange', onVisibility);
@@ -164,22 +221,25 @@ export function startSessionHeartbeat({
 // the authority for the 2-device limit; a stale list can only affect
 // display, and revoke still re-authenticates server-side.
 export const SESSIONS_CACHE_FRESH_MS = 15000;
-let sessionsCache = null; // { result, at }
-let sessionsInflight = null;
+let sessionsCache: { result: SessionResult; at: number } | null = null;
+let sessionsInflight: Promise<SessionResult> | null = null;
 let sessionsGeneration = 0;
 
-export function getCachedSessions(now = Date.now()) {
+export function getCachedSessions(now: number = Date.now()): { result: SessionResult; fresh: boolean } | null {
   if (!sessionsCache) return null;
   return { result: sessionsCache.result, fresh: now - sessionsCache.at < SESSIONS_CACHE_FRESH_MS };
 }
 
-export function invalidateSessionsCache() {
+export function invalidateSessionsCache(): void {
   sessionsGeneration += 1;
   sessionsCache = null;
   sessionsInflight = null;
 }
 
-export function prefetchSessions(client, { force = false } = {}) {
+export function prefetchSessions(
+  client: Pick<SessionLimitClient, 'list'> | null | undefined,
+  { force = false }: { force?: boolean } = {}
+): Promise<SessionResult> {
   if (!client || typeof client.list !== 'function') return Promise.reject(new SessionLimitError('Session service unavailable.'));
   if (!force) {
     const cached = getCachedSessions();

@@ -8,7 +8,7 @@ import Composer from '../src/components/chat/Composer.jsx';
 import MessageList from '../src/components/chat/MessageList.jsx';
 import DocumentViewer from '../src/components/chat/DocumentViewer.jsx';
 
-vi.mock('../src/supabaseClient.js', () => ({
+vi.mock('../src/supabaseClient.ts', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },
 }));
 

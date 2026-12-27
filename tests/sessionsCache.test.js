@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { getCachedSessions, invalidateSessionsCache, prefetchSessions } from '../src/utils/sessionLimit.js';
+import { getCachedSessions, invalidateSessionsCache, prefetchSessions } from '../src/utils/sessionLimit.ts';
 
 const active = { status: 'active', sessions: [{ handle: 'h1', status: 'active', isCurrent: true }], maxSessions: 2 };
 

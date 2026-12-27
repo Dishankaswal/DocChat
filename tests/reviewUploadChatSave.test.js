@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-vi.mock('../src/supabaseClient.js', () => ({ default: { auth: {}, from: vi.fn(), rpc: vi.fn() } }));
-const { createDocChatRepository } = await import('../src/data/docchatRepository.js');
+vi.mock('../src/supabaseClient.ts', () => ({ default: { auth: {}, from: vi.fn(), rpc: vi.fn() } }));
+const { createDocChatRepository } = await import('../src/data/docchatRepository.ts');
 
 describe('upload originals', () => {
   it('surfaces storage errors instead of returning null', async () => {

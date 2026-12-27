@@ -4,7 +4,7 @@ import {
   createSessionLimit,
   decodeOwnSessionId,
   startSessionHeartbeat,
-} from '../src/utils/sessionLimit.js';
+} from '../src/utils/sessionLimit.ts';
 
 function response(body, status = 200) {
   return { status, json: async () => body };

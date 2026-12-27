@@ -9,7 +9,7 @@ const authState = vi.hoisted(() => ({
 }));
 const gateState = vi.hoisted(() => ({ register: null, release: null }));
 
-vi.mock('../src/supabaseClient.js', () => ({
+vi.mock('../src/supabaseClient.ts', () => ({
   default: {
     auth: {
       getSession: async () => ({ data: { session: authState.session } }),
@@ -22,7 +22,7 @@ vi.mock('../src/supabaseClient.js', () => ({
   },
 }));
 
-vi.mock('../src/utils/sessionLimit.js', () => ({
+vi.mock('../src/utils/sessionLimit.ts', () => ({
   getCachedSessions: () => null,
   prefetchSessions: (client) => client.list(),
   invalidateSessionsCache: () => {},

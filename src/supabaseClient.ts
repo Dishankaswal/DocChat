@@ -1,4 +1,5 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from './types/database';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseKey = import.meta.env.VITE_SUPABASE_KEY;
@@ -12,6 +13,6 @@ if (!supabaseUrl || !supabaseKey) {
 // Only the publishable/anon key belongs in the browser. Row Level Security
 // (see setup-database.sql and setup-chats-table.sql) protects user data.
 // Never put a Supabase service-role/secret key in a VITE_ variable.
-const supabase = createClient(supabaseUrl, supabaseKey);
+const supabase: SupabaseClient<Database> = createClient<Database>(supabaseUrl, supabaseKey);
 
 export default supabase;

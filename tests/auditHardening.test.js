@@ -14,7 +14,7 @@ describe('audit hardening (25 Dec 2026)', () => {
   });
 
   it('has no pre-migration fallbacks in the repository layer', () => {
-    const repo = read('src/data/docchatRepository.js');
+    const repo = read('src/data/docchatRepository.ts');
     expect(repo).not.toMatch(/fallback|legacy/i);
     const gemini = read('netlify/functions/gemini.mjs');
     expect(gemini.match(/ingestion_status'/g)).toHaveLength(1);
