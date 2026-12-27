@@ -6,6 +6,7 @@ import { render } from '@testing-library/react';
 import { safeMarkdownComponents } from '../src/utils/safeMarkdown.tsx';
 import { messagesToSavePayload } from '../src/utils/citationPersistence.ts';
 import { errorClass, withRetry } from '../netlify/functions/_lib/reliability.mjs';
+import { must } from './helpers/dom.ts';
 
 const migration = readFileSync(
   'supabase/migrations/20261221000300_audit_phase_a.sql',
@@ -78,7 +79,7 @@ describe('safe markdown', () => {
     expect(container.querySelector('img')).toBeNull();
     expect(container.innerHTML).not.toContain('evil.test');
     expect(container.innerHTML).not.toContain('javascript:');
-    const ok = container.querySelector('a[href="https://example.com"]');
+    const ok = must(container.querySelector('a[href="https://example.com"]'));
     expect(ok.getAttribute('rel')).toContain('noopener');
   });
 });
@@ -86,9 +87,9 @@ describe('safe markdown', () => {
 describe('chat save payload', () => {
   it('keeps send order and drops empty/error bubbles', () => {
     const payload = messagesToSavePayload([
-      { role: 'user', content: 'hello' },
-      { role: 'assistant', content: '' },
-      { role: 'assistant', content: 'hi [1]', citations: [{ citation: 1, content: 'x' }] },
+      { role: 'user' as const, content: 'hello' },
+      { role: 'assistant' as const, content: '' },
+      { role: 'assistant' as const, content: 'hi [1]', citations: [{ documentId: 'doc-1', fileName: 'document.pdf', chunkIndex: 0, similarity: 0.9,  citation: 1, content: 'x' }] },
     ]);
     expect(payload.map((m) => m.content)).toEqual(['hello', 'hi [1]']);
   });

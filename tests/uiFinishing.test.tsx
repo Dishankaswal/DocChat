@@ -9,10 +9,10 @@ import { excerptHighlights } from '../src/utils/pdfHighlight.ts';
 
 const css = readFileSync('src/styles/workspace.css', 'utf8');
 const files = [
-  { id: '1', file_name: 'alpha.pdf', file_type: 'application/pdf', token_estimate: 10 },
-  { id: '2', file_name: 'beta.pdf', file_type: 'application/pdf', token_estimate: 20 },
+  { file_size: 1024, indexed_at: null, index_truncated: false, chunk_count: 1, storage_path: null, page_count: null, ingestion_status: 'ready' as const, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null,  id: '1', file_name: 'alpha.pdf', file_type: 'application/pdf', token_estimate: 10 },
+  { file_size: 1024, indexed_at: null, index_truncated: false, chunk_count: 1, storage_path: null, page_count: null, ingestion_status: 'ready' as const, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null,  id: '2', file_name: 'beta.pdf', file_type: 'application/pdf', token_estimate: 20 },
 ];
-function renderComposer(selected, onToggle = vi.fn()) {
+function renderComposer(selected: string[], onToggle = vi.fn()) {
   return render(<Composer input="" loading={false} onInput={() => {}} onSend={() => {}}
     files={files} selectedFiles={selected} indexedIds={['1']} onToggleFile={onToggle}
     onSelectFiles={() => {}} onUploadFile={() => {}} ref={createRef()} />);

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import Sidebar from '../src/components/chat/Sidebar.tsx';
 import MessageList from '../src/components/chat/MessageList.tsx';
+import { must } from './helpers/dom.ts';
 
 vi.mock('../src/supabaseClient.ts', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },
@@ -22,7 +23,7 @@ function sidebarProps(overrides = {}) {
     selectedTokens: 0,
     selectedCount: 0,
     userDisplayName: 'Dishank Aswal',
-    view: 'home',
+    view: 'home' as const,
     onNavigate: vi.fn(),
     onNewChat: vi.fn(),
     onLoadChat: vi.fn(),
@@ -61,7 +62,7 @@ describe('workspace and sidebar refinement', () => {
     expect(within(dialog).queryByText('Important dates')).toBeNull();
     // The sidebar history itself is never filtered by search.
     expect(container.querySelector('.sidebar-chat-search')).toBeNull();
-    expect(within(container.querySelector('[data-slot="sidebar"]')).getByText('Important dates')).toBeTruthy();
+    expect(within(must(container.querySelector<HTMLElement>('[data-slot="sidebar"]'))).getByText('Important dates')).toBeTruthy();
   });
 
   it('collapsed rail keeps tooltips, theme, account and expand control', () => {
@@ -82,7 +83,7 @@ describe('workspace and sidebar refinement', () => {
     const onSendPrompt = vi.fn();
     const { container } = render(
       <MessageList
-        messages={[]} loading={false} copiedIndex={null}
+        messages={[]} loading={false} copiedIndex={undefined}
         onSendPrompt={onSendPrompt} onCopy={vi.fn()} onRegenerate={vi.fn()}
         onOpenCitation={vi.fn()}
       />
@@ -152,13 +153,13 @@ describe('workspace and sidebar refinement', () => {
             <p className="composer-hint">DocChat can make mistakes.</p>
           </div>
           <MessageList
-            messages={[]} loading={false} copiedIndex={null}
+            messages={[]} loading={false} copiedIndex={undefined}
             onSendPrompt={vi.fn()} onCopy={vi.fn()} onRegenerate={vi.fn()}
             onOpenCitation={vi.fn()}
           />
         </div>
       );
-      const cs = (sel) => window.getComputedStyle(container.querySelector(sel));
+      const cs = (sel: string) => window.getComputedStyle(must(container.querySelector(sel)));
       expect(cs('.minimalist-sidebar').width).toBe('var(--sidebar-expanded-width, 236px)');
       expect(cs('.sidebar-nav-item').height).toBe('36px');
       // 13px at the 236px default, scaling to +10% at 360px.
@@ -245,9 +246,9 @@ describe('workspace and sidebar refinement', () => {
     expect(workspace).toContain('--foreground: #f4f4f5;');
     // Shell-qualified state rule outranks legacy .sample-prompt-btn
     // hover rules in index.css; readable foreground, never white.
-    const stateRule = workspace.match(
+    const stateRule = must(workspace.match(
       /\.fullscreen-chat\.proposed-layout \.suggestion-card:hover:not\(:disabled\),\s*\.fullscreen-chat\.proposed-layout \.suggestion-card:focus-visible:not\(:disabled\),\s*\.fullscreen-chat\.proposed-layout \.suggestion-card:active:not\(:disabled\) \{([^}]*)\}/
-    );
+    ));
     expect(stateRule).toBeTruthy();
     expect(stateRule[1]).toContain('background: var(--accent-tint);');
     expect(stateRule[1]).toContain(
@@ -289,19 +290,19 @@ describe('workspace and sidebar refinement', () => {
         const { container, unmount } = render(
           <div className="fullscreen-chat anything-layout proposed-layout">
             <MessageList
-              messages={[]} loading={false} copiedIndex={null}
+              messages={[]} loading={false} copiedIndex={undefined}
               onSendPrompt={onSendPrompt} onCopy={vi.fn()} onRegenerate={vi.fn()}
               onOpenCitation={vi.fn()}
             />
           </div>
         );
-        const cards = container.querySelectorAll('.suggestion-card');
+        const cards = container.querySelectorAll<HTMLElement>('.suggestion-card');
         expect(cards).toHaveLength(3);
         cards.forEach((card) => {
           const cs = window.getComputedStyle(card);
           expect(cs.transition).toContain('var(--motion-base)');
           expect(cs.borderRadius).toBe('10px');
-          const arrow = window.getComputedStyle(card.querySelector('.suggestion-arrow'));
+          const arrow = window.getComputedStyle(must(card.querySelector('.suggestion-arrow')));
           expect(arrow.opacity).toBe('1');
           expect(arrow.visibility).toBe('visible');
           card.focus();

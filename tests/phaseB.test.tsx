@@ -13,6 +13,8 @@ import { validateAnswerCitations } from '../shared/rag.mjs';
 import { evaluateCases, percentile } from '../shared/evalMetrics.mjs';
 import { retrieveLocally } from '../shared/rag.mjs';
 import PrivacyNotice from '../src/components/PrivacyNotice.tsx';
+import { fakeSupabaseClient } from './helpers/fakeClient.ts';
+import { must } from './helpers/dom.ts';
 
 vi.mock('../src/supabaseClient.ts', () => ({ default: { auth: {}, from: vi.fn(), rpc: vi.fn() } }));
 
@@ -27,10 +29,15 @@ const { documents, cases } = JSON.parse(
 
 afterEach(() => cleanup());
 
-function chain(result, calls, table) {
-  const builder = {};
+type ChainCall = { table: string; method: string; args: unknown[] };
+type ChainBuilder = Record<string, (...args: unknown[]) => unknown> & {
+  single: () => Promise<unknown>;
+  then: (resolve: (value: unknown) => unknown) => unknown;
+};
+function chain(result: unknown, calls: ChainCall[], table: string): ChainBuilder {
+  const builder = {} as ChainBuilder;
   for (const method of ['select', 'eq', 'order', 'limit', 'in', 'update', 'delete', 'insert']) {
-    builder[method] = (...args) => {
+    builder[method] = (...args: unknown[]) => {
       calls.push({ table, method, args });
       return builder;
     };
@@ -44,30 +51,30 @@ describe('document list query', () => {
   it('never selects extracted_info and uses the stored token estimate', async () => {
     expect(FILE_LIST_COLUMNS).not.toContain('extracted_info');
     expect(FILE_LIST_COLUMNS).toContain('token_estimate');
-    const calls = [];
+    const calls: ChainCall[] = [];
     const client = {
-      from: (table) =>
+      from: (table: string) =>
         chain(
-          { data: [{ id: 'f1', file_name: 'a.txt', token_estimate: 42 }], error: null },
+          { data: [{ file_type: 'application/pdf', file_size: 1024, indexed_at: null, index_truncated: false, chunk_count: 1, storage_path: null, page_count: null, ingestion_status: 'ready' as const, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null,  id: 'f1', file_name: 'a.txt', token_estimate: 42 }], error: null },
           calls,
           table
         ),
     };
-    const repo = createDocChatRepository(client);
+    const repo = createDocChatRepository(fakeSupabaseClient(client));
     const files = await repo.fetchFiles('user-1');
-    expect(files[0].token_estimate).toBe(42);
-    const select = calls.find((c) => c.method === 'select');
+    expect(must(files[0]).token_estimate).toBe(42);
+    const select = must(calls.find((c) => c.method === 'select'));
     expect(select.args[0]).not.toContain('extracted_info');
-    expect(fileTokenEstimate(files[0])).toBe(42);
-    expect(fileTokenEstimate({ file_size: 400 })).toBe(100);
+    expect(fileTokenEstimate(must(files[0]))).toBe(42);
+    expect(fileTokenEstimate({ file_size: 400, token_estimate: null })).toBe(100);
   });
 
   it('fails explicitly when a required column is missing', async () => {
-    const selects = [];
+    const selects: string[] = [];
     const client = {
       from: () => {
-        const builder = {};
-        builder.select = (cols) => {
+        const builder: Record<string, (...args: never[]) => unknown> = {};
+        builder.select = (cols: string) => {
           selects.push(cols);
           return builder;
         };
@@ -80,7 +87,7 @@ describe('document list query', () => {
         return builder;
       },
     };
-    const repo = createDocChatRepository(client);
+    const repo = createDocChatRepository(fakeSupabaseClient(client));
     await expect(repo.fetchFiles('user-1')).rejects.toThrow('token_estimate');
     expect(selects).toHaveLength(1);
     for (const cols of selects) expect(cols).not.toContain('extracted_info');
@@ -89,15 +96,15 @@ describe('document list query', () => {
 
 describe('document deletion citation cleanup', () => {
   it('blanks saved citations via RPC after deleting the document', async () => {
-    const calls = [];
+    const calls: ChainCall[] = [];
     const client = {
-      from: (table) => chain({ data: null, error: null }, calls, table),
-      rpc: vi.fn(async (name, args) => {
-        calls.push({ rpc: name, args });
+      from: (table: string) => chain({ data: null, error: null }, calls, table),
+      rpc: vi.fn(async (name: string, args: unknown) => {
+        calls.push({ table: name, method: 'rpc', args: [args] });
         return { data: 2, error: null };
       }),
     };
-    const repo = createDocChatRepository(client);
+    const repo = createDocChatRepository(fakeSupabaseClient(client));
     await repo.deleteDocument('user-1', 'file-9');
     expect(client.rpc).toHaveBeenCalledWith('blank_document_citations', {
       p_file_id: 'file-9',
@@ -109,17 +116,17 @@ describe('document deletion citation cleanup', () => {
       rpc: vi.fn(async () => ({ data: null, error: { message: 'function not found' } })),
       from: () => { throw new Error('must not walk chats'); },
     };
-    const repo = createDocChatRepository(client);
+    const repo = createDocChatRepository(fakeSupabaseClient(client));
     await expect(repo.blankSavedCitations('user-1', 'file-9')).rejects.toThrow('function not found');
   });
 
   it('blanks citations in local message state', () => {
     const messages = [
-      { role: 'assistant', content: 'x [1]', citations: [{ citation: 1, documentId: 'f1', content: 'excerpt', fileName: 'a.txt' }] },
+      { role: 'assistant' as const, content: 'x [1]', citations: [{ chunkIndex: 0, similarity: 0.9,  citation: 1, documentId: 'f1', content: 'excerpt', fileName: 'a.txt' }] },
     ];
     const blanked = blankCitationsForDocument(messages, 'f1');
-    expect(blanked[0].citations[0].content).toBe('');
-    expect(messages[0].citations[0].content).toBe('excerpt');
+    expect(must(must(blanked[0]).citations)[0]?.content).toBe('');
+    expect(must(messages[0]).citations[0]?.content).toBe('excerpt');
   });
 
   it('migration adds token_estimate and the blanking RPC', () => {
@@ -152,7 +159,7 @@ describe('auth recovery actions', () => {
         updateUser: vi.fn(async () => ({ error: null })),
       },
     };
-    const repo = createAuthRepository(client, 'https://example.test');
+    const repo = createAuthRepository(fakeSupabaseClient(client), 'https://example.test');
     await repo.requestPasswordReset('jane@example.com');
     expect(client.auth.resetPasswordForEmail).toHaveBeenCalledWith(
       'jane@example.com',
@@ -171,13 +178,13 @@ describe('auth recovery actions', () => {
 
 describe('stronger RAG eval', () => {
   it('covers 20+ answerable paraphrases and 10 unanswerable questions', () => {
-    const answerable = cases.filter((c) => c.expectDocument);
-    const unanswerable = cases.filter((c) => !c.expectDocument);
+    const answerable = cases.filter((c: { expectDocument?: unknown }) => c.expectDocument);
+    const unanswerable = cases.filter((c: { expectDocument?: unknown }) => !c.expectDocument);
     expect(answerable.length).toBeGreaterThanOrEqual(20);
     expect(unanswerable.length).toBeGreaterThanOrEqual(10);
     const report = evaluateCases(
       cases,
-      (q) => retrieveLocally(q, documents, 3, { maxChars: 220, overlap: 40 }),
+      (q: string) => retrieveLocally(q, documents, 3, { maxChars: 220, overlap: 40 }),
       3
     );
     expect(report.recallAtK).toBeGreaterThanOrEqual(0.9);

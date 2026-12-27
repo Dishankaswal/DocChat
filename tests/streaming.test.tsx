@@ -2,14 +2,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import MessageList from '../src/components/chat/MessageList.tsx';
+import { must } from './helpers/dom.ts';
 
 const streamChat = vi.fn();
 vi.mock('../src/utils/geminiClient.ts', () => ({
-  streamChat: (...args) => streamChat(...args),
+  streamChat: (...args: unknown[]) => streamChat(...args),
   analyzeDocument: vi.fn(async () => ''),
 }));
 vi.mock('../src/data/docchatRepository.ts', () => ({
-  blankCitationsForDocument: (messages) => messages,
+  blankCitationsForDocument: <T,>(messages: T) => messages,
   fileTokenEstimate: () => 0,
   docChatRepository: {
     fetchFiles: vi.fn(async () => []),
@@ -17,8 +18,8 @@ vi.mock('../src/data/docchatRepository.ts', () => ({
     saveChat: vi.fn(async () => 'chat-1'),
     loadChat: vi.fn(async () => ({
       messages: [
-        { role: 'user', content: 'Old question' },
-        { role: 'assistant', content: 'Old answer', citations: [] },
+        { role: 'user' as const, content: 'Old question' },
+        { role: 'assistant' as const, content: 'Old answer', citations: [] },
       ],
       selectedFiles: [],
     })),
@@ -40,8 +41,8 @@ afterEach(() => {
 describe('delta batching', () => {
   it('coalesces a burst of chunks into one publish per frame', () => {
     const publish = vi.fn();
-    const frames = [];
-    vi.stubGlobal('requestAnimationFrame', (cb) => frames.push(cb));
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
     vi.stubGlobal('cancelAnimationFrame', vi.fn());
     const batcher = createDeltaBatcher(publish);
     batcher.push('a');
@@ -49,7 +50,7 @@ describe('delta batching', () => {
     batcher.push('abc');
     expect(publish).not.toHaveBeenCalled();
     expect(frames).toHaveLength(1);
-    frames[0]();
+    must(frames[0])(0);
     expect(publish).toHaveBeenCalledTimes(1);
     expect(publish).toHaveBeenCalledWith('abc');
     vi.unstubAllGlobals();
@@ -71,10 +72,10 @@ describe('delta batching', () => {
   });
 });
 
-function deferredStream(events, delay = 5) {
+function deferredStream(events: Array<Error | { type: string; [key: string]: unknown }>, delay = 5) {
   // Yields events one macrotask apart, like a slow network stream,
   // and honours the abort signal between chunks.
-  return async function* (_payload, { signal } = {}) {
+  return async function* (_payload: unknown, { signal }: { signal?: AbortSignal } = {}) {
     for (const event of events) {
       await new Promise((resolve) => setTimeout(resolve, delay));
       if (signal?.aborted) {
@@ -92,7 +93,7 @@ describe('useDocChat streaming', () => {
   it('shows the question and pending placeholder immediately, then streams into the same message', async () => {
     streamChat.mockImplementation(
       deferredStream([
-        { type: 'citations', mode: 'semantic', citations: [{ citation: 1, documentId: 'f1', fileName: 'a.pdf', content: 'x' }] },
+        { type: 'citations', mode: 'semantic', citations: [{ chunkIndex: 0, similarity: 0.9,  citation: 1, documentId: 'f1', fileName: 'a.pdf', content: 'x' }] },
         { type: 'delta', text: 'Hello ' },
         { type: 'delta', text: 'world [1]' },
         { type: 'done' },
@@ -101,14 +102,14 @@ describe('useDocChat streaming', () => {
     const { result } = renderHook(() => useDocChat('user-1'));
     await waitFor(() => expect(result.current.initialLoading).toBe(false));
 
-    let sendPromise;
+    let sendPromise: Promise<void> | undefined;
     act(() => {
       sendPromise = result.current.sendMessage('What is this?');
     });
     // Same render: user message plus one pending assistant placeholder.
     expect(result.current.messages).toHaveLength(2);
-    expect(result.current.messages[0]).toMatchObject({ role: 'user', content: 'What is this?' });
-    expect(result.current.messages[1]).toMatchObject({ role: 'assistant', content: '', status: 'pending' });
+    expect(result.current.messages[0]).toMatchObject({ role: 'user' as const, content: 'What is this?' });
+    expect(result.current.messages[1]).toMatchObject({ role: 'assistant' as const, content: '', status: 'pending' as const });
     const assistantId = result.current.messages[1].id;
     expect(assistantId).toBeTruthy();
     expect(result.current.loading).toBe(true);
@@ -135,7 +136,7 @@ describe('useDocChat streaming', () => {
     );
     const { result } = renderHook(() => useDocChat('user-1'));
     await waitFor(() => expect(result.current.initialLoading).toBe(false));
-    let sendPromise;
+    let sendPromise: Promise<void> | undefined;
     act(() => { sendPromise = result.current.sendMessage('Hi'); });
     await waitFor(() =>
       expect(result.current.messages[1]?.content).toContain('Partial answer')
@@ -171,7 +172,7 @@ describe('useDocChat streaming', () => {
     );
     const { result } = renderHook(() => useDocChat('user-1'));
     await waitFor(() => expect(result.current.initialLoading).toBe(false));
-    let sendPromise;
+    let sendPromise: Promise<void> | undefined;
     act(() => { sendPromise = result.current.sendMessage('Hi'); });
     await waitFor(() =>
       expect(result.current.messages[1]?.content).toContain('Streaming')
@@ -200,8 +201,8 @@ const listProps = {
 describe('MessageList streaming states', () => {
   it('shows a subtle pending indicator, then reserves actions while streaming', () => {
     const messages = [
-      { id: 'u1', role: 'user', content: 'Question' },
-      { id: 'a1', role: 'assistant', content: '', citations: [], status: 'pending' },
+      { id: 'u1', role: 'user' as const, content: 'Question' },
+      { id: 'a1', role: 'assistant' as const, content: '', citations: [], status: 'pending' as const },
     ];
     const { rerender } = render(
       <MessageList {...listProps} loading messages={messages} />
@@ -215,7 +216,7 @@ describe('MessageList streaming states', () => {
         loading
         messages={[
           messages[0],
-          { ...messages[1], content: 'Streaming **answer**', status: 'streaming' },
+          { ...messages[1], content: 'Streaming **answer**', status: 'streaming' as const },
         ]}
       />
     );
@@ -230,7 +231,7 @@ describe('MessageList streaming states', () => {
         {...listProps}
         messages={[
           messages[0],
-          { ...messages[1], content: 'Streaming **answer**', status: 'complete' },
+          { ...messages[1], content: 'Streaming **answer**', status: 'complete' as const },
         ]}
       />
     );
@@ -241,15 +242,15 @@ describe('MessageList streaming states', () => {
   it('manual scroll up detaches, shows scroll-to-latest, and streaming does not force back down', () => {
     const scrollTo = vi.fn();
     const messages = [
-      { id: 'u1', role: 'user', content: 'Question' },
-      { id: 'a1', role: 'assistant', content: 'Answer', citations: [], status: 'streaming' },
+      { id: 'u1', role: 'user' as const, content: 'Question' },
+      { id: 'a1', role: 'assistant' as const, content: 'Answer', citations: [], status: 'streaming' as const },
     ];
     const { rerender, container } = render(
       <div className="chat-messages-area">
         <MessageList {...listProps} loading messages={messages} />
       </div>
     );
-    const scroller = container.querySelector('.chat-messages-area');
+    const scroller = must(container.querySelector('.chat-messages-area'));
     Object.defineProperties(scroller, {
       scrollHeight: { value: 2000, configurable: true },
       clientHeight: { value: 600, configurable: true },
@@ -266,7 +267,7 @@ describe('MessageList streaming states', () => {
         <MessageList
           {...listProps}
           loading
-          messages={[messages[0], { ...messages[1], content: 'Answer grows longer' }]}
+          messages={[must(messages[0]), { ...messages[1], content: 'Answer grows longer' }]}
         />
       </div>
     );

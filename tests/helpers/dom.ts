@@ -24,3 +24,12 @@ export function matchMediaMock(
     dispatchEvent: () => true,
   });
 }
+
+// Full DOMRect shape for getBoundingClientRect stubs.
+export function domRect(left: number, top: number, width: number, height: number): DOMRect {
+  return {
+    x: left, y: top, left, top, width, height,
+    right: left + width, bottom: top + height,
+    toJSON() { return { x: left, y: top, left, top, width, height, right: left + width, bottom: top + height }; },
+  };
+}

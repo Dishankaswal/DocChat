@@ -6,6 +6,7 @@ vi.mock('../src/data/docchatRepository.ts', () => ({
   docChatRepository: { createSignedDocumentUrl: async () => null },
 }));
 import DocumentViewer from '../src/components/chat/DocumentViewer.tsx';
+import { must } from './helpers/dom.ts';
 afterEach(() => cleanup());
 
 const sidebarCss = readFileSync('src/styles/sidebar.css', 'utf8');
@@ -54,16 +55,16 @@ describe('source dividers and cited page', () => {
   });
 
   it('cited page button returns to the cited page and is labelled distinctly', () => {
-    const file = { id: 'f1', file_name: 'lease.pdf', file_type: 'application/pdf', storage_path: 'u1/lease.pdf', page_count: 9 };
+    const file = { file_size: 1024, token_estimate: 100, indexed_at: null, index_truncated: false, chunk_count: 1, ingestion_status: 'ready' as const, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null,  id: 'f1', file_name: 'lease.pdf', file_type: 'application/pdf', storage_path: 'u1/lease.pdf', page_count: 9 };
     const citation = { documentId: 'f1', chunkIndex: 0, pageNumber: 3, content: 'Rent is due.' };
     render(<DocumentViewer file={file} citation={citation} onClose={vi.fn()} />);
-    expect(screen.getByLabelText('Page number').value).toBe('3');
+    expect(screen.getByLabelText<HTMLInputElement>('Page number').value).toBe('3');
     fireEvent.change(screen.getByLabelText('Page number'), { target: { value: '7' } });
-    expect(screen.getByLabelText('Page number').value).toBe('7');
+    expect(screen.getByLabelText<HTMLInputElement>('Page number').value).toBe('7');
     expect(screen.getByText(/viewing page 7/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Go to cited page 3' }));
-    expect(screen.getByLabelText('Page number').value).toBe('3');
+    expect(screen.getByLabelText<HTMLInputElement>('Page number').value).toBe('3');
     // Excerpt stays open: the button does not toggle the details.
-    expect(document.querySelector('.document-viewer-excerpt').open).toBe(true);
+    expect(must(document.querySelector<HTMLDetailsElement>('.document-viewer-excerpt')).open).toBe(true);
   });
 });

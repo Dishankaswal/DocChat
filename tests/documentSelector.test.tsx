@@ -4,20 +4,21 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import Composer from '../src/components/chat/Composer.tsx';
+import { domRect, must } from './helpers/dom.ts';
 afterEach(() => cleanup());
 const files = [
-  { id: 'f1', file_name: 'Resume.pdf', file_type: 'application/pdf', token_estimate: 1254, indexed_at: '2026-12-22' },
-  { id: 'f2', file_name: 'lion.png', file_type: 'image/png', token_estimate: 202, indexed_at: '2026-12-22' },
-  { id: 'f3', file_name: 'notes.md', file_type: 'text/markdown', token_estimate: 90 },
-  { id: 'f4', file_name: 'cover.pdf', file_type: 'application/pdf', token_estimate: 650 },
-  { id: 'f5', file_name: 'data.csv', file_type: 'text/csv', token_estimate: 40 },
+  { file_size: 1024, index_truncated: false, chunk_count: 1, storage_path: null, page_count: null, ingestion_status: 'ready' as const, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null,  id: 'f1', file_name: 'Resume.pdf', file_type: 'application/pdf', token_estimate: 1254, indexed_at: '2026-12-22' },
+  { file_size: 1024, index_truncated: false, chunk_count: 1, storage_path: null, page_count: null, ingestion_status: 'ready' as const, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null,  id: 'f2', file_name: 'lion.png', file_type: 'image/png', token_estimate: 202, indexed_at: '2026-12-22' },
+  { file_size: 1024, indexed_at: null, index_truncated: false, chunk_count: 1, storage_path: null, page_count: null, ingestion_status: 'ready' as const, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null,  id: 'f3', file_name: 'notes.md', file_type: 'text/markdown', token_estimate: 90 },
+  { file_size: 1024, indexed_at: null, index_truncated: false, chunk_count: 1, storage_path: null, page_count: null, ingestion_status: 'ready' as const, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null,  id: 'f4', file_name: 'cover.pdf', file_type: 'application/pdf', token_estimate: 650 },
+  { file_size: 1024, indexed_at: null, index_truncated: false, chunk_count: 1, storage_path: null, page_count: null, ingestion_status: 'ready' as const, ingestion_error: null, extraction_method: 'verbatim' as const, created_at: null,  id: 'f5', file_name: 'data.csv', file_type: 'text/csv', token_estimate: 40 },
 ];
 const renderComposer = (overrides = {}) => render(
   <Composer ref={createRef()} input="" loading={false} failedQuestion=""
     onInput={vi.fn()} onSend={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()}
     files={files} selectedFiles={[]} indexedIds={['f1', 'f2']}
     wouldExceedLimit={() => false} onToggleFile={vi.fn()} onSelectFiles={vi.fn()}
-    onUploadFile={vi.fn()} onOpenDocuments={vi.fn()} {...overrides} />
+    onUploadFile={vi.fn()} {...overrides} />
 );
 
 describe('unified document selector', () => {
@@ -26,7 +27,7 @@ describe('unified document selector', () => {
     renderComposer({ selectedFiles: ['f1', 'f2', 'f3', 'f4'], onToggleFile });
     const trigger = screen.getByRole('button', { name: 'Documents, 4 of 5 documents selected' });
     expect(trigger.textContent).toContain('4/5');
-    expect(trigger.querySelector('.sources-count').className).toContain('active');
+    expect(must(trigger.querySelector('.sources-count')).className).toContain('active');
     expect(screen.getByRole('button', { name: 'Show all 4 selected documents' }).textContent).toContain('+1 more');
     fireEvent.click(screen.getByRole('button', { name: 'Remove Resume.pdf from selection' }));
     expect(onToggleFile).toHaveBeenCalledWith('f1');
@@ -42,7 +43,7 @@ describe('unified document selector', () => {
     expect(screen.getAllByTitle(/Resume\.pdf · 1,254 tokens/)).toBeTruthy();
     expect(screen.getAllByText('Indexed').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Not indexed').length).toBeGreaterThan(0);
-    const selectAll = screen.getByLabelText('Select all visible documents');
+    const selectAll = screen.getByLabelText<HTMLInputElement>('Select all visible documents');
     expect(selectAll.indeterminate).toBe(true);
     fireEvent.change(screen.getByLabelText('Search documents'), { target: { value: 'lion' } });
     expect(screen.queryByLabelText('Select document Resume.pdf')).toBeNull();
@@ -50,7 +51,7 @@ describe('unified document selector', () => {
     expect(onSelectFiles).toHaveBeenCalledWith(['f1', 'f2']);
     fireEvent.change(screen.getByLabelText('Search documents'), { target: { value: 'zzz' } });
     expect(screen.getByText('No matching documents.')).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Clear search' }).at(-1));
+    fireEvent.click(must(screen.getAllByRole('button', { name: 'Clear search' }).at(-1)));
     fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
     expect(onSelectFiles).toHaveBeenCalledWith([]);
   });
@@ -58,7 +59,7 @@ describe('unified document selector', () => {
   it('no manage documents link in dropdown, Escape closes and refocuses trigger', () => {
     renderComposer();
     const trigger = screen.getByRole('button', { name: /Documents, 0 of 5/ });
-    expect(trigger.querySelector('.sources-count').className).not.toContain('active');
+    expect(must(trigger.querySelector('.sources-count')).className).not.toContain('active');
     fireEvent.click(trigger);
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'Select documents' })).toBeNull();
@@ -96,7 +97,7 @@ describe('unified document selector', () => {
 });
 
 describe('documents dropdown dismissal', () => {
-  const panel = (container) => container.querySelector('#composer-documents-panel');
+  const panel = (container: HTMLElement) => container.querySelector('#composer-documents-panel');
   const openPanel = () => fireEvent.click(screen.getByRole('button', { name: /Documents, \d+ of 5/ }));
 
   it('close icon plays exit animation before unmount and preserves selection', () => {
@@ -106,7 +107,7 @@ describe('documents dropdown dismissal', () => {
     openPanel();
     fireEvent.click(screen.getByRole('button', { name: 'Close document selector' }));
     expect(panel(container)).toBeTruthy();
-    expect(panel(container).className).toContain('closing');
+    expect(must(panel(container)).className).toContain('closing');
     expect(screen.queryByRole('dialog', { name: 'Select documents' })).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: /Documents, 2 of 5/ }));
     act(() => { vi.advanceTimersByTime(179); });
@@ -125,12 +126,12 @@ describe('documents dropdown dismissal', () => {
     const textarea = screen.getByLabelText('Ask a question about your documents');
     fireEvent.change(textarea, { target: { value: 'hello' } });
     expect(onInput).toHaveBeenCalledWith('hello');
-    expect(panel(container).className).toContain('closing');
+    expect(must(panel(container)).className).toContain('closing');
     act(() => { vi.advanceTimersByTime(180); });
     expect(panel(container)).toBeNull();
     openPanel();
     fireEvent.mouseDown(textarea);
-    expect(panel(container).className).toContain('closing');
+    expect(must(panel(container)).className).toContain('closing');
     act(() => { vi.advanceTimersByTime(180); });
     expect(panel(container)).toBeNull();
     vi.useRealTimers();
@@ -144,17 +145,17 @@ describe('documents dropdown dismissal', () => {
     fireEvent.change(screen.getByLabelText('Search documents'), { target: { value: 'lion' } });
     fireEvent.click(screen.getByLabelText('Select document lion.png'));
     expect(onToggleFile).toHaveBeenCalledWith('f2');
-    expect(panel(container).className).not.toContain('closing');
+    expect(must(panel(container)).className).not.toContain('closing');
     fireEvent.mouseDown(document.body);
-    expect(panel(container).className).toContain('closing');
+    expect(must(panel(container)).className).toContain('closing');
     act(() => { vi.advanceTimersByTime(180); });
     openPanel();
     fireEvent.click(screen.getByRole('button', { name: /Documents, 0 of 5/ }));
-    expect(panel(container).className).toContain('closing');
+    expect(must(panel(container)).className).toContain('closing');
     act(() => { vi.advanceTimersByTime(180); });
     openPanel();
     fireEvent.click(screen.getByLabelText('Attach document'));
-    expect(panel(container).className).toContain('closing');
+    expect(must(panel(container)).className).toContain('closing');
     act(() => { vi.advanceTimersByTime(180); });
     expect(panel(container)).toBeNull();
     vi.useRealTimers();
@@ -165,9 +166,9 @@ describe('documents dropdown dismissal', () => {
     const { container } = renderComposer();
     openPanel();
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(panel(container).className).toContain('closing');
+    expect(must(panel(container)).className).toContain('closing');
     openPanel();
-    expect(panel(container).className).not.toContain('closing');
+    expect(must(panel(container)).className).not.toContain('closing');
     act(() => { vi.advanceTimersByTime(500); });
     expect(panel(container)).toBeTruthy();
     vi.useRealTimers();
@@ -198,17 +199,17 @@ describe('documents dropdown visual refinement', () => {
   it('icon-free aligned rows, footer count and blue clear, heading single line', () => {
     const { container } = renderComposer({ selectedFiles: ['f1'] });
     fireEvent.click(screen.getByRole('button', { name: /Documents, 1 of 5/ }));
-    const panelEl = container.querySelector('#composer-documents-panel');
+    const panelEl = must(container.querySelector<HTMLElement>('#composer-documents-panel'));
     expect(panelEl.querySelector('.doc-file-icon')).toBeNull();
-    expect(panelEl.querySelector('.sources-popover-head strong').textContent).toBe('Select documents');
-    expect(panelEl.querySelector('.sources-popover-head small').textContent).toBe('Choose documents for this conversation.');
-    const row = panelEl.querySelector('.sources-item');
+    expect(must(panelEl.querySelector('.sources-popover-head strong')).textContent).toBe('Select documents');
+    expect(must(panelEl.querySelector('.sources-popover-head small')).textContent).toBe('Choose documents for this conversation.');
+    const row = must(panelEl.querySelector('.sources-item'));
     expect(row.querySelector('input[type="checkbox"]')).toBeTruthy();
-    expect(row.querySelector('.sources-item-name').textContent).toContain('Resume.pdf');
-    expect(row.querySelector('.doc-status').textContent).toContain('Indexed');
-    const footer = panelEl.querySelector('.sources-footer');
+    expect(must(row.querySelector('.sources-item-name')).textContent).toContain('Resume.pdf');
+    expect(must(row.querySelector('.doc-status')).textContent).toContain('Indexed');
+    const footer = must(panelEl.querySelector('.sources-footer'));
     expect(footer.textContent).toContain('1 of 5 selected');
-    expect(footer.querySelector('button').textContent).toBe('Clear selection');
+    expect(must(footer.querySelector('button')).textContent).toBe('Clear selection');
     const css = readFileSync('src/styles/workspace.css', 'utf8');
     const block = css.slice(css.indexOf('Documents dropdown visual refinement'));
     expect(block).toContain('width: min(356px, calc(100vw - 32px))');
@@ -227,10 +228,10 @@ describe('selector clearance above the chips row', () => {
   const mockRects = () => {
     HTMLElement.prototype.getBoundingClientRect = function rect() {
       if (this.classList?.contains('input-wrapper')) {
-        return { left: 280, top: wrapTop, width: 642, height: 768 - wrapTop - 40, right: 922, bottom: 728 };
+        return domRect(280, wrapTop, 642, 768 - wrapTop - 40);
       }
       if (this.classList?.contains('documents-btn')) {
-        return { left: 330, top: 686, width: 150, height: 32, right: 480, bottom: 718 };
+        return domRect(330, 686, 150, 32);
       }
       return originalRect.call(this);
     };
@@ -253,7 +254,7 @@ describe('selector clearance above the chips row', () => {
     mockRects();
     const { container } = render(<Harness />);
     fireEvent.click(screen.getByRole('button', { name: /Documents, 2 of 5/ }));
-    const panelEl = container.querySelector('#composer-documents-panel');
+    const panelEl = must(container.querySelector<HTMLElement>('#composer-documents-panel'));
     // The position comes from the wrapper, not a cached viewport offset.
     expect(panelEl.parentElement).toBe(container.querySelector('.input-wrapper'));
     expect(panelEl.style.bottom).toBe('');
@@ -266,9 +267,9 @@ describe('selector clearance above the chips row', () => {
     expect(panelEl.className).not.toContain('closing');
     expect(screen.queryByRole('button', { name: 'Remove Resume.pdf from selection' })).toBeNull();
     expect(screen.getByRole('button', { name: /Documents, 1 of 5/ }).textContent).toContain('1/5');
-    expect(panelEl.querySelector('.sources-footer').textContent).toContain('1 of 5 selected');
-    expect(screen.getByLabelText('Select document Resume.pdf').checked).toBe(false);
-    expect(screen.getByLabelText('Select document lion.png').checked).toBe(true);
+    expect(must(panelEl.querySelector('.sources-footer')).textContent).toContain('1 of 5 selected');
+    expect(screen.getByLabelText<HTMLInputElement>('Select document Resume.pdf').checked).toBe(false);
+    expect(screen.getByLabelText<HTMLInputElement>('Select document lion.png').checked).toBe(true);
     // The same relative anchor remains active as the composer collapses.
     expect(panelEl.parentElement).toBe(container.querySelector('.input-wrapper'));
   });
@@ -277,7 +278,7 @@ describe('selector clearance above the chips row', () => {
     mockRects();
     wrapTop = 634;
     const Stateful = () => {
-      const [selectedFiles, setSelectedFiles] = useState([]);
+      const [selectedFiles, setSelectedFiles] = useState<string[]>([]);
       return (
         <Composer ref={createRef()} input="" loading={false} failedQuestion=""
           onInput={vi.fn()} onSend={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()}
@@ -292,7 +293,7 @@ describe('selector clearance above the chips row', () => {
     };
     const { container } = render(<Stateful />);
     fireEvent.click(screen.getByRole('button', { name: /Documents, 0 of 5/ }));
-    const panelEl = container.querySelector('#composer-documents-panel');
+    const panelEl = must(container.querySelector<HTMLElement>('#composer-documents-panel'));
     expect(panelEl.parentElement).toBe(container.querySelector('.input-wrapper'));
     fireEvent.click(screen.getByLabelText('Select document Resume.pdf'));
     expect(screen.getByRole('button', { name: 'Remove Resume.pdf from selection' })).toBeTruthy();
@@ -305,14 +306,14 @@ describe('selector clearance above the chips row', () => {
     expect(panelEl.style.bottom).toBe('');
     expect(panelEl.className).not.toContain('closing');
     expect(screen.getByRole('button', { name: /Documents, 0 of 5/ }).textContent).toContain('0/5');
-    expect(panelEl.querySelector('.sources-footer').textContent).toContain('0 of 5 selected');
+    expect(must(panelEl.querySelector('.sources-footer')).textContent).toContain('0 of 5 selected');
   });
 });
 
 describe('composer stability while selecting', () => {
   it('collapses the mounted chips strip when empty and expands it only for selection', () => {
     const { container, rerender } = renderComposer({ selectedFiles: [] });
-    const strip = container.querySelector('.selected-doc-chips');
+    const strip = must(container.querySelector('.selected-doc-chips'));
     expect(strip).toBeTruthy();
     expect(strip.getAttribute('aria-hidden')).toBe('true');
     expect(strip.classList.contains('has-selection')).toBe(false);
@@ -337,7 +338,7 @@ describe('composer stability while selecting', () => {
 
   it('selecting and deselecting every document keeps the panel, search and scroll', () => {
     const Stateful = () => {
-      const [selectedFiles, setSelectedFiles] = useState([]);
+      const [selectedFiles, setSelectedFiles] = useState<string[]>([]);
       return (
         <Composer ref={createRef()} input="" loading={false} failedQuestion=""
           onInput={vi.fn()} onSend={vi.fn()} onStop={vi.fn()} onRetry={vi.fn()}
@@ -349,8 +350,8 @@ describe('composer stability while selecting', () => {
     };
     const { container } = render(<Stateful />);
     fireEvent.click(screen.getByRole('button', { name: /Documents, 0 of 5/ }));
-    const panel = container.querySelector('#composer-documents-panel');
-    const list = panel.querySelector('.sources-list');
+    const panel = must(container.querySelector('#composer-documents-panel'));
+    const list = must(panel.querySelector('.sources-list'));
     list.scrollTop = 40;
     fireEvent.change(screen.getByLabelText('Search documents'), { target: { value: 'p' } });
     for (const name of ['Resume.pdf', 'lion.png', 'cover.pdf']) {
@@ -358,20 +359,20 @@ describe('composer stability while selecting', () => {
       expect(container.querySelector('#composer-documents-panel')).toBe(panel);
       expect(panel.className).not.toContain('closing');
     }
-    expect(screen.getByLabelText('Search documents').value).toBe('p');
+    expect(screen.getByLabelText<HTMLInputElement>('Search documents').value).toBe('p');
     expect(panel.querySelector('.sources-list')).toBe(list);
     expect(list.scrollTop).toBe(40);
     // Only the footer counter remains; no redundant header counter.
-    expect(panel.querySelector('.sources-select-all').textContent).not.toMatch(/\d+ selected/);
-    expect(panel.querySelector('.sources-footer').textContent).toContain('3 of 5 selected');
+    expect(must(panel.querySelector('.sources-select-all')).textContent).not.toMatch(/\d+ selected/);
+    expect(must(panel.querySelector('.sources-footer')).textContent).toContain('3 of 5 selected');
     fireEvent.change(screen.getByLabelText('Search documents'), { target: { value: '' } });
     for (const name of ['Resume.pdf', 'lion.png', 'notes.md', 'cover.pdf', 'data.csv']) {
-      const box = screen.getByLabelText(`Select document ${name}`);
+      const box = screen.getByLabelText<HTMLInputElement>(`Select document ${name}`);
       if (!box.checked) fireEvent.click(box);
     }
-    expect(panel.querySelector('.sources-footer').textContent).toContain('5 of 5 selected');
+    expect(must(panel.querySelector('.sources-footer')).textContent).toContain('5 of 5 selected');
     fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
     expect(panel.className).not.toContain('closing');
-    expect(panel.querySelector('.sources-footer').textContent).toContain('0 of 5 selected');
+    expect(must(panel.querySelector('.sources-footer')).textContent).toContain('0 of 5 selected');
   });
 });
