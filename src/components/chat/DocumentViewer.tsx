@@ -46,6 +46,7 @@ function readView(key: string | undefined): StoredView {
 }
 
 export type ViewerCitation = Partial<Citation> & {
+  file_name?: string;
   page_number?: number;
   chunk_index?: number;
 };
