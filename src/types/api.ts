@@ -1,0 +1,41 @@
+// Netlify function contracts. The server builds every prompt; the
+// client sends only a question, selected document ids and short
+// history. Unknown stream events fall through today and must keep
+// doing so, so consumers narrow with a guard rather than assuming.
+import type { Citation, MessageRole } from './domain';
+
+export interface HistoryEntry {
+  role: MessageRole;
+  content: string;
+}
+
+export type GeminiRequest =
+  | { action: 'chat'; question: string; documentIds: string[]; history: HistoryEntry[] }
+  | { action: 'analyze-document'; [key: string]: unknown }
+  | { action: 'index-document'; documentId: string }
+  | { action: 'demo'; question: string; history: HistoryEntry[] };
+
+export type GeminiStreamEvent =
+  | { type: 'citations'; citations: Citation[]; mode?: string }
+  | { type: 'delta'; text: string }
+  | { type: 'done'; usage?: unknown }
+  | { type: 'error'; error: string };
+
+export interface IndexDocumentResult {
+  indexed: boolean;
+  reason?: string;
+  error?: string;
+  chunks?: number;
+  [key: string]: unknown;
+}
+
+export interface DeleteAccountRequest {
+  confirm: 'DELETE';
+  password: string;
+  captchaToken?: string;
+}
+
+export interface DeleteAccountResponse {
+  error?: string;
+  [key: string]: unknown;
+}

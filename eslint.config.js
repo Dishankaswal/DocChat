@@ -14,6 +14,15 @@ export default [
   },
   js.configs.recommended,
   {
+    // Type positions (interface parameters, type-only imports) are
+    // not runtime bindings; the TypeScript-aware rule handles them.
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'no-unused-vars': 'off',
+      '@typescript-eslint/no-unused-vars': 'error',
+    },
+  },
+  {
     files: ['src/**/*.{js,jsx,ts,tsx}'],
     ...react.configs.flat.recommended,
     languageOptions: {

@@ -4,6 +4,7 @@
 ## Unreleased
 
 ### Added
+- TypeScript migration phase 1: reusable domain, database, API, routing, session and browser-global type contracts, interim declarations for the shared JavaScript modules, and leaf utilities (username, theme, navigation, file validation, document context, citation persistence, display name, PDF highlight, help content, sample document) migrated to strict TypeScript with an errorMessage helper. No UI, animation, API contract or runtime behaviour changes.
 - TypeScript migration phase 0: strict compiler configuration with JavaScript still allowed and unchecked, Vite environment types, TypeScript linting for future .ts/.tsx files, and a CI typecheck gate. No application code, UI or behaviour changes.
 - Username can be edited in Settings > Account with validation and persistence to the signed-in user metadata; the saved name synchronises immediately across Settings, the sidebar profile row, account popover, avatar initials and tooltip. The sidebar profile row sits 7px lower with a centred hover background and balanced padding at every sidebar width in both themes.
 - Shared motion system across landing, auth, demo and workspace: directional route entrances (Back reads as reverse), coordinated public-page crossfades, shared dialog/menu entrances, document-preview exit, and press/focus feedback on shared tokens. Ordinary clicks stay local, the sidebar/header/composer never move during route changes, and reduced-motion preferences collapse every animation.

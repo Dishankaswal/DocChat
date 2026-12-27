@@ -12,7 +12,14 @@ export const MAX_STORED_TEXT_CHARS = 200_000;
 export const ACCEPTED_FILE_TYPES =
   '.pdf,.txt,.md,.csv,image/png,image/jpeg,image/webp,image/gif';
 
-const ALLOWED_TYPES = {
+export type FileKind = 'pdf' | 'image' | 'text';
+
+interface AllowedType {
+  kind: FileKind;
+  mimeTypes: string[];
+}
+
+const ALLOWED_TYPES: Record<string, AllowedType> = {
   pdf: { kind: 'pdf', mimeTypes: ['application/pdf'] },
   png: { kind: 'image', mimeTypes: ['image/png'] },
   jpg: { kind: 'image', mimeTypes: ['image/jpeg'] },
@@ -24,7 +31,7 @@ const ALLOWED_TYPES = {
   csv: { kind: 'text', mimeTypes: ['text/csv', 'text/plain', ''] },
 };
 
-export function formatBytes(bytes) {
+export function formatBytes(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return '0 B';
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -36,12 +43,22 @@ export function formatBytes(bytes) {
  * DOC/DOCX are rejected: DocChat has no Word parser, so accepting them
  * previously sent binary data to the model as if it were plain text.
  */
-export function validateFile(file) {
+export interface FileLike {
+  name?: string;
+  type?: string;
+  size?: number;
+}
+
+export type FileValidation =
+  | { ok: true; kind: FileKind }
+  | { ok: false; error: string };
+
+export function validateFile(file: FileLike | null | undefined): FileValidation {
   if (!file) return { ok: false, error: 'Please select a file.' };
   if (!file.size) return { ok: false, error: 'That file is empty.' };
 
   const extension = file.name?.split('.').pop()?.toLowerCase();
-  const allowed = ALLOWED_TYPES[extension];
+  const allowed = extension ? ALLOWED_TYPES[extension] : undefined;
 
   if (!allowed || !allowed.mimeTypes.includes(file.type || '')) {
     return {
@@ -63,7 +80,10 @@ export function validateFile(file) {
 }
 
 /** Cap text stored in Postgres so one document cannot bloat the free DB. */
-export function truncateStoredText(text, maxChars = MAX_STORED_TEXT_CHARS) {
+export function truncateStoredText(
+  text: string | null | undefined,
+  maxChars: number = MAX_STORED_TEXT_CHARS
+): string {
   if (!text || text.length <= maxChars) return text || '';
   return `${text.slice(0, maxChars)}\n\n[Truncated by DocChat to protect free-tier database storage.]`;
 }

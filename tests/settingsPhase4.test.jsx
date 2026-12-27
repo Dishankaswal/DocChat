@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import SettingsPage from '../src/components/chat/SettingsPage.jsx';
 import Sidebar from '../src/components/chat/Sidebar.jsx';
-import { setThemePreference } from '../src/utils/theme.js';
+import { setThemePreference } from '../src/utils/theme.ts';
 
 vi.mock('../src/supabaseClient.js', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },

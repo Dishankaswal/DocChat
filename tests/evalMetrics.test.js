@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { retrieveLocally } from '../shared/rag.mjs';
 import { evaluateCases } from '../shared/evalMetrics.mjs';
-import { buildDemoAnswer, SAMPLE_DOCUMENT } from '../src/data/sampleDocument.js';
+import { buildDemoAnswer, SAMPLE_DOCUMENT } from '../src/data/sampleDocument.ts';
 import { withCitations } from '../shared/rag.mjs';
 
 const { documents, cases } = JSON.parse(
