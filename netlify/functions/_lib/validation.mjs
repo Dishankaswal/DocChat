@@ -102,8 +102,35 @@ const UUID_PATTERN =
  * Ownership is still enforced by Row Level Security in Postgres; this
  * only rejects malformed or oversized input before any work is done.
  */
+const BENCHMARK_VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
+
+/**
+ * A benchmark marker opts a chat request into operator-only
+ * evaluation. Its shape is deliberately narrow: exactly a version
+ * string, nothing the client could use to steer generation.
+ */
+export function validateBenchmarkMarker(marker) {
+  if (!marker || typeof marker !== 'object' || Array.isArray(marker)) {
+    return 'Invalid benchmark marker';
+  }
+  const keys = Object.keys(marker);
+  if (keys.length !== 1 || keys[0] !== 'version' ||
+      typeof marker.version !== 'string' ||
+      !BENCHMARK_VERSION_PATTERN.test(marker.version)) {
+    return 'Invalid benchmark marker';
+  }
+  return null;
+}
+
 export function validateRagRequest(body) {
   if (!body || typeof body !== 'object') return 'Invalid request body';
+  if (body.action === 'benchmark-authorize') {
+    // Authorisation probe only: no question, documents or marker.
+    return Object.keys(body).length === 1 ? null : 'Unsupported benchmark request';
+  }
+  if (body.benchmark !== undefined && body.action !== 'chat') {
+    return 'Invalid benchmark marker';
+  }
   if (body.action === 'chat') return validateChatRequest(body);
   if (body.action === 'analyze-document') return validateAnalyzeRequest(body);
 
@@ -176,6 +203,10 @@ export function validateChatRequest(body) {
   if (body.contents !== undefined || body.systemInstruction !== undefined ||
       body.model !== undefined || body.config !== undefined) {
     return 'Unsupported chat request';
+  }
+  if (body.benchmark !== undefined) {
+    const markerError = validateBenchmarkMarker(body.benchmark);
+    if (markerError) return markerError;
   }
   if (typeof body.question !== 'string' || !body.question.trim()) {
     return 'Question is required';

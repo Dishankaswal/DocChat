@@ -4,6 +4,7 @@
 ## Unreleased
 
 ### Added
+- Authenticated benchmark runner at `/app/eval`: hidden lazy operator-only page sharing the frozen v1.0.0 case loop and scoring with the `eval:live` CLI, mandatory corpus hash verification, explicit Run/Stop with progress, and redacted JSON export. Access is enforced server-side through the `BENCHMARK_OPERATOR_EMAILS` / `BENCHMARK_OPERATOR_USER_IDS` allowlist and fails closed when unset; benchmark requests still use normal auth, session, quota and rate limits. Latency percentiles now cover successful responses only and report sample counts alongside a failed-request count. No live streaming metrics are claimed until an operator run is recorded.
 - Streaming evaluation attempt recorded: benchmark v1.0.0 preflight and dry-run passed, but the authenticated `eval:live` run was blocked before any request because secure environment variables were absent, so no TTFT, p50/p95 or per-metric streaming figures are claimed.
 - Security audit remediation: revoked-key secret-scanning alert resolved as revoked, stale Dependabot branches removed, major dependency upgrades deferred pending individual assessment, SECURITY.md and REVIEW_STATUS.md refreshed with verified 2026-12-27 evidence.
 - GitGuardian incident 44253977 investigated: the flagged password-like string from PR #162 was a synthetic fixture in mocked session tests, not a real credential. Affected tests now use locally generated synthetic password fixtures; no suppression or history rewrite. See `SECURITY.md`.

@@ -9,3 +9,7 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
+
+// Injected at build time from Netlify's COMMIT_REF (see
+// vite.config.js); 'unknown' outside a Netlify build.
+declare const __DOCCHAT_DEPLOYED_REVISION__: string;

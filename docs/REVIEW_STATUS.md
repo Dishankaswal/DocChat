@@ -118,3 +118,14 @@ Security audit remediation: Dependabot and code-scanning alerts 0,
 revoked-key secret-scanning alert resolved as revoked, GitGuardian
 44253977 verified false positive pending dashboard marking, stale
 Dependabot branches removed, major upgrades deferred. See SECURITY.md.
+
+Authenticated benchmark runner added 27 December 2026: hidden
+`/app/eval` page plus shared CLI/browser runner, server-enforced
+operator allowlist failing closed (`BENCHMARK_OPERATOR_EMAILS`
+and/or `BENCHMARK_OPERATOR_USER_IDS` in Netlify, values never
+recorded), mandatory corpus hash verification, successful-response
+latency percentiles with sample counts, redacted export only. No
+live streaming metrics are claimed yet: operator env setup,
+redeploy and a run from `/app/eval` remain the next step, after
+which TTFT/full-response p50/p95 and per-metric figures can be
+recorded from the redacted JSON.

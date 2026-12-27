@@ -1,6 +1,6 @@
 // Route contract produced by parseRoute in utils/navigation.
 export type AuthMode = 'login' | 'signup' | 'forgot';
-export type AppView = 'home' | 'documents' | 'help' | 'settings';
+export type AppView = 'home' | 'documents' | 'help' | 'settings' | 'eval';
 
 interface RouteBase {
   path: string;

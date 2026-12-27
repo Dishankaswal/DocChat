@@ -60,17 +60,23 @@ valid rerun section below.
 
 ## Re-running
 
-Set these environment variables securely (never commit or paste
-values): `DOCCHAT_URL`, `DOCCHAT_TOKEN`, `DOCCHAT_DOCUMENT_IDS`
-(at least 3 IDs), and `DOCCHAT_DOCUMENT_LABELS` as
-`id:lease,id:policy,id:handbook`.
+Preferred: the authenticated browser runner at `/app/eval` (see
+"Authenticated benchmark runner" below) needs no manually copied
+credentials. The CLI remains available: set these environment
+variables securely (never commit or paste values): `DOCCHAT_URL`,
+`DOCCHAT_TOKEN`, `DOCCHAT_DOCUMENT_IDS` (exactly the 3 indexed
+corpus IDs), and `DOCCHAT_DOCUMENT_LABELS` as
+`id:lease,id:policy,id:handbook`. CLI requests carry the same
+benchmark marker as the browser runner, so the account must also be
+on the server-side operator allowlist.
 
-Validate without credentials: `node scripts/eval-live.mjs --dry-run`
-Run: `npm run eval:live -- eval/production-cases.json`
+Validate without credentials: `npm run eval:verify` and
+`node scripts/eval-live.mjs --dry-run`.
+Run: `npm run eval:live` (optionally `-- --out=path.json`).
 
-The script output does not save the token or document IDs. For
-timing, use the script's streaming measurements rather than UI
-observation before quoting TTFT or p50/p95.
+Neither runner saves tokens or document IDs. For timing, use the
+streaming measurements rather than UI observation before quoting
+TTFT or p50/p95.
 
 ## Reported rerun on 25 December 2026: invalid, not comparable
 
@@ -196,3 +202,49 @@ complete this step, supply the four variables through a secure
 environment (exactly the three indexed corpus IDs labelled lease,
 policy, handbook), confirm the deployed revision, then run
 `npm run eval:live` unchanged against benchmark v1.0.0.
+
+## Authenticated benchmark runner (27 December 2026)
+
+`/app/eval` is a hidden, lazy-loaded, authenticated utility page
+that runs frozen benchmark v1.0.0 inside the signed-in session, so
+no access token or document IDs are copied by hand. It shares the
+case loop and frozen scoring with the CLI through
+`shared/evalRunner.mjs`; corpus, cases and scoring are unchanged.
+
+Access is operator-only and enforced server-side in the existing
+Gemini function, failing closed: set `BENCHMARK_OPERATOR_EMAILS`
+and/or `BENCHMARK_OPERATOR_USER_IDS` (comma-separated; email match
+is case-insensitive) in the Netlify environment and redeploy. With
+neither variable set, nobody is authorised. The page first calls
+the `benchmark-authorize` action; every benchmark chat request
+carries a `{ version }` marker and is checked again after
+authentication, email confirmation and the active-session registry,
+before quota reservation or generation. Normal chat without a
+marker is unchanged, and benchmark requests reserve the normal AI
+quota and rate limits. Allowlist values are never logged or
+returned.
+
+Before the first request the runner verifies the bundled benchmark
+hashes, then resolves exactly one ready, indexed, verbatim-extracted
+lease/policy/handbook document from the operator's own uploads and
+requires the SHA-256 of each document's extracted text to match the
+frozen manifest. Any mismatch aborts the run. Cases run
+sequentially with empty history on an explicit Run click; Stop
+aborts and labels the report partial.
+
+Report schema note: latency percentiles now cover successful
+responses only (2xx, stream completed, no stream error event) and
+each percentile carries its `sampleCount`; `failedRequests` counts
+the rest. Failed cases are still scored and recorded with status
+and a sanitised error. The export contains benchmark/version/date,
+runner, deployed revision (build-time Netlify commit reference, or
+`unknown`), frozen parameters, metrics, latency with sample counts,
+per-case scores/timings and limitations. It contains no answers,
+citation excerpts, tokens, document IDs, user IDs or emails.
+`retrievalLabelHit` is a citation-label hit, not Recall@k, and the
+recorded parameters are the frozen defaults: a server-side model
+environment override is not client-verifiable.
+
+No live streaming run is claimed from adding this runner. The next
+step is operator setup in Netlify, redeploy, then a run from
+`/app/eval` with the redacted JSON recorded as evidence.

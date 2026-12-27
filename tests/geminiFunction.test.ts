@@ -34,6 +34,8 @@ beforeEach(() => {
   process.env.GEMINI_API_KEY = 'test-key';
   process.env.VITE_SUPABASE_URL = 'https://example.supabase.co';
   process.env.VITE_SUPABASE_KEY = 'test-publishable-key';
+  delete process.env.BENCHMARK_OPERATOR_EMAILS;
+  delete process.env.BENCHMARK_OPERATOR_USER_IDS;
   getUser.mockResolvedValue({
     data: {
       user: { id: 'user-1', email_confirmed_at: '2026-01-01T00:00:00Z' },
@@ -454,4 +456,71 @@ describe('guided demo action', () => {
     expect(last?.status).toBe(429);
     expect(last?.headers.get('Retry-After')).toBeTruthy();
   });
+  it('denies benchmark access when the operator allowlist is unset', async () => {
+    getUser.mockResolvedValue({
+      data: { user: { id: 'bench-user-1', email: 'operator@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' } },
+      error: null,
+    });
+    const authorize = await handler(
+      request({ action: 'benchmark-authorize' }, { Authorization: 'Bearer test-token' })
+    );
+    expect(authorize.status).toBe(403);
+    expect((await authorize.json()).code).toBe('benchmark_operator_required');
+    const chat = await handler(
+      request({ ...validBody, benchmark: { version: '1.0.0' } }, { Authorization: 'Bearer test-token' })
+    );
+    expect(chat.status).toBe(403);
+    expect(generateContentStream).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalledWith('reserve_ai_request', expect.anything());
+  });
+
+  it('authorises allowlisted operators and benchmark chat', async () => {
+    process.env.BENCHMARK_OPERATOR_EMAILS = 'Operator@Example.com';
+    getUser.mockResolvedValue({
+      data: { user: { id: 'bench-user-2', email: 'operator@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' } },
+      error: null,
+    });
+    const authorize = await handler(
+      request({ action: 'benchmark-authorize' }, { Authorization: 'Bearer test-token' })
+    );
+    expect(authorize.status).toBe(200);
+    expect(await authorize.json()).toEqual({ authorized: true });
+    const chat = await handler(
+      request({ ...validBody, benchmark: { version: '1.0.0' } }, { Authorization: 'Bearer test-token' })
+    );
+    expect(chat.status).toBe(200);
+    await chat.text();
+    expect(rpc).toHaveBeenCalledWith('reserve_ai_request', expect.anything());
+  });
+
+  it('denies non-operators while normal chat stays unaffected', async () => {
+    process.env.BENCHMARK_OPERATOR_USER_IDS = 'someone-else';
+    getUser.mockResolvedValue({
+      data: { user: { id: 'bench-user-3', email: 'user@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' } },
+      error: null,
+    });
+    const benchmarkChat = await handler(
+      request({ ...validBody, benchmark: { version: '1.0.0' } }, { Authorization: 'Bearer test-token' })
+    );
+    expect(benchmarkChat.status).toBe(403);
+    const normalChat = await handler(
+      request(validBody, { Authorization: 'Bearer test-token' })
+    );
+    expect(normalChat.status).toBe(200);
+    await normalChat.text();
+  });
+
+  it('rejects a malformed benchmark marker before generation', async () => {
+    process.env.BENCHMARK_OPERATOR_EMAILS = 'operator@example.com';
+    getUser.mockResolvedValue({
+      data: { user: { id: 'bench-user-4', email: 'operator@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' } },
+      error: null,
+    });
+    const response = await handler(
+      request({ ...validBody, benchmark: { version: 'latest' } }, { Authorization: 'Bearer test-token' })
+    );
+    expect(response.status).toBe(400);
+    expect(generateContentStream).not.toHaveBeenCalled();
+  });
+
 });

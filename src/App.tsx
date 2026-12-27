@@ -47,6 +47,7 @@ import {
 // stays small on slow connections and free-tier bandwidth.
 const ChatInterface = lazy(() => import('./components/ChatInterface'));
 const DemoMode = lazy(() => import('./components/DemoMode'));
+const BenchmarkPage = lazy(() => import('./components/BenchmarkPage'));
 
 // Shared shell for the landing, sign-in, sign-up, demo and reset pages. One Fluid Blue
 // canvas lives here, above the theme background and behind both
@@ -646,6 +647,10 @@ function App() {
         </div>
       ) : gate.status !== 'active' ? (
         <AppShellSkeleton route={route} />
+      ) : route.name === 'app' && route.view === 'eval' ? (
+        <Suspense fallback={<div className="loading-screen" role="status" aria-label="Loading" />}>
+          <BenchmarkPage userId={session.user.id} onBack={() => navigate('/app')} />
+        </Suspense>
       ) : (
         <Suspense fallback={<AppShellSkeleton route={route} />}>
           <ChatInterface

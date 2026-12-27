@@ -13,6 +13,13 @@ const pdfjsAssets = {
 
 export default defineConfig({
   plugins: [react(), pdfjsAssets],
+  define: {
+    // Deployed revision for redacted benchmark evidence. Netlify
+    // provides COMMIT_REF at build time; never guess it locally.
+    __DOCCHAT_DEPLOYED_REVISION__: JSON.stringify(
+      process.env.COMMIT_REF || 'unknown'
+    ),
+  },
   build: {
     // Split stable vendor code so app updates do not bust the whole
     // cache on free-tier bandwidth.
