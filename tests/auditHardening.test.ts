@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const read = (path) => readFileSync(path, 'utf8');
+const read = (path: string) => readFileSync(path, 'utf8');
 
 describe('audit hardening (25 Dec 2026)', () => {
   it('pins CI actions and images to immutable versions', () => {

@@ -46,7 +46,7 @@ export function documentStatus(file: DocumentFile, indexedIds: string[] = [], in
   if (indexedIds.includes(file.id) || file.indexed_at) return 'indexed';
   return 'not-indexed';
 }
-export function extractionLabel(file: DocumentFile): string | null {
+export function extractionLabel(file: Pick<DocumentFile, 'extraction_method'>): string | null {
   return file.extraction_method === 'ai' ? 'AI-extracted' : null;
 }
 function Status({ status }: { status: DocumentStatusValue }) {

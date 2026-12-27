@@ -13,15 +13,13 @@ vi.mock('@supabase/supabase-js', () => ({
 
 vi.mock('@google/genai', () => ({
   GoogleGenAI: class {
-    constructor() {
-      this.models = { generateContentStream, generateContent, embedContent };
-    }
+    models = { generateContentStream, generateContent, embedContent };
   },
 }));
 
 const { default: handler } = await import('../netlify/functions/gemini.mjs');
 
-function request(body, headers = {}) {
+function request(body: unknown, headers: Record<string, string> = {}) {
   return new Request('https://example.netlify.app/.netlify/functions/gemini', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...headers },
@@ -62,7 +60,7 @@ beforeEach(() => {
       single: async () => ({ data: null, error: { message: 'not found' } }),
       update: () => chain, delete: () => chain,
       upsert: async () => ({ error: null }),
-      then: (resolve) => resolve({ data: [], error: null }),
+      then: (resolve: (value: { data: never[]; error: null }) => void) => resolve({ data: [], error: null }),
     };
     return chain;
   });
@@ -174,7 +172,7 @@ describe('Gemini Netlify function', () => {
             : [],
           error: null,
         }),
-        then: (resolve) => resolve({ data: [], error: null }),
+        then: (resolve: (value: { data: never[]; error: null }) => void) => resolve({ data: [], error: null }),
       };
       return chain;
     });
@@ -205,7 +203,7 @@ describe('Gemini Netlify function', () => {
   // question. That empty semantic result must not suppress lexical
   // retrieval over the indexed document (production eval, 25 Dec 2026:
   // policy/handbook questions abstained despite being indexed).
-  function mockIndexedPolicyWithNoSemanticHits(uuid) {
+  function mockIndexedPolicyWithNoSemanticHits(uuid: string) {
     rpc.mockImplementation(async (fn) => {
       if (fn === 'session_is_active') return { data: true, error: null };
       if (fn === 'reserve_ai_request') {
@@ -231,7 +229,7 @@ describe('Gemini Netlify function', () => {
             : [{ file_id: uuid }],
           error: null,
         }),
-        then: (resolve) => resolve({ data: [], error: null }),
+        then: (resolve: (value: { data: never[]; error: null }) => void) => resolve({ data: [], error: null }),
       };
       return chain;
     });
@@ -274,8 +272,8 @@ describe('Gemini Netlify function', () => {
   });
 
   it('flushes citations before the first model token arrives', async () => {
-    let releaseFirstChunk;
-    const gate = new Promise((resolve) => { releaseFirstChunk = resolve; });
+    let releaseFirstChunk: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => { releaseFirstChunk = resolve; });
     generateContentStream.mockResolvedValue(
       (async function* () {
         await gate;
@@ -287,13 +285,14 @@ describe('Gemini Netlify function', () => {
     );
     expect(response.status).toBe(200);
     expect(response.headers.get('x-accel-buffering')).toBe('no');
-    const reader = response.body.getReader();
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error('expected a response body');
     const decoder = new TextDecoder();
     // Citations must be readable while Gemini has produced nothing.
     const first = await reader.read();
     const firstEvent = JSON.parse(decoder.decode(first.value).trim().split('\n')[0]);
     expect(firstEvent.type).toBe('citations');
-    releaseFirstChunk();
+    releaseFirstChunk?.();
     let rest = '';
     for (;;) {
       const { done, value } = await reader.read();
@@ -320,13 +319,13 @@ describe('retrieval actions', () => {
 
   it('indexes a document into document_chunks via upsert', async () => {
     const upsert = vi.fn().mockResolvedValue({ error: null });
-    const chain = (result) => {
+    const chain = (result: { data: unknown; error: null }) => {
       const c = {
         select: () => c, eq: () => c, in: () => c,
         gte: () => Promise.resolve({ error: null }),
         update: () => c, delete: () => c, upsert,
         single: async () => result,
-        then: (resolve) => resolve({ data: [], error: null }),
+        then: (resolve: (value: { data: never[]; error: null }) => void) => resolve({ data: [], error: null }),
       };
       return c;
     };
@@ -378,8 +377,10 @@ describe('retrieval actions', () => {
           controller.close();
         },
       }),
+      // Node's fetch requires duplex for stream bodies; the DOM lib
+      // RequestInit does not declare it yet.
       duplex: 'half',
-    });
+    } as RequestInit & { duplex: 'half' });
     req.headers.delete('content-length');
     const response = await handler(req);
     expect(response.status).toBe(413);
@@ -388,7 +389,7 @@ describe('retrieval actions', () => {
 
 describe('guided demo action', () => {
   let ipCounter = 0;
-  const demoRequest = (body) =>
+  const demoRequest = (body: unknown) =>
     request(body, { 'x-nf-client-connection-ip': `203.0.113.${++ipCounter}` });
 
   it('answers a greeting via Gemini without any auth token', async () => {
@@ -446,11 +447,11 @@ describe('guided demo action', () => {
 
   it('rate limits repeated demo questions from one visitor', async () => {
     const headers = { 'x-nf-client-connection-ip': '198.51.100.99' };
-    let last;
+    let last: Response | undefined;
     for (let i = 0; i < 11; i += 1) {
       last = await handler(request({ action: 'demo', question: 'hello' }, headers));
     }
-    expect(last.status).toBe(429);
-    expect(last.headers.get('Retry-After')).toBeTruthy();
+    expect(last?.status).toBe(429);
+    expect(last?.headers.get('Retry-After')).toBeTruthy();
   });
 });

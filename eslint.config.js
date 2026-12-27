@@ -7,7 +7,7 @@ import tseslint from 'typescript-eslint';
 export default [
   ...tseslint.configs.recommended.map((config) => ({
     ...config,
-    files: ['src/**/*.{ts,tsx}'],
+    files: ['src/**/*.{ts,tsx}', 'tests/**/*.{ts,tsx}'],
   })),
   {
     ignores: ['dist/**', 'node_modules/**', 'public/**'],
@@ -16,10 +16,13 @@ export default [
   {
     // Type positions (interface parameters, type-only imports) are
     // not runtime bindings; the TypeScript-aware rule handles them.
-    files: ['src/**/*.{ts,tsx}'],
+    files: ['src/**/*.{ts,tsx}', 'tests/**/*.{ts,tsx}'],
     rules: {
       'no-unused-vars': 'off',
       '@typescript-eslint/no-unused-vars': 'error',
+      // Type-only names (DocumentVisibilityState, RequestInit) are
+      // checked by tsc, not runtime bindings.
+      'no-undef': 'off',
     },
   },
   {
@@ -44,7 +47,7 @@ export default [
     settings: { react: { version: 'detect' } },
   },
   {
-    files: ['netlify/**/*.mjs', 'shared/**/*.mjs', 'scripts/**/*.mjs', 'tests/**/*.js', '*.config.js'],
+    files: ['netlify/**/*.mjs', 'shared/**/*.mjs', 'scripts/**/*.mjs', 'tests/**/*.{js,ts}', '*.config.js'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
@@ -52,7 +55,7 @@ export default [
     },
   },
   {
-    files: ['tests/**/*.jsx'],
+    files: ['tests/**/*.{jsx,tsx}'],
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',

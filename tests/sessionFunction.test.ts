@@ -18,8 +18,8 @@ const USER_ID = '11111111-1111-4111-8111-111111111111';
 const SESSION_ID = 'a1111111-1111-4111-8111-111111111111';
 const HANDLE = 'b2222222-2222-4222-8222-222222222222';
 
-function makeToken(claims = {}) {
-  const encode = (value) =>
+function makeToken(claims: Record<string, unknown> = {}) {
+  const encode = (value: unknown) =>
     Buffer.from(JSON.stringify(value)).toString('base64url');
   return [
     encode({ alg: 'ES256', typ: 'JWT' }),
@@ -34,7 +34,14 @@ function makeToken(claims = {}) {
   ].join('.');
 }
 
-function request(body, { token = makeToken(), userAgent, headers = {} } = {}) {
+function request(
+  body: unknown,
+  { token = makeToken(), userAgent, headers = {} }: {
+    token?: string | null;
+    userAgent?: string;
+    headers?: Record<string, string>;
+  } = {}
+) {
   return new Request('https://example.netlify.app/.netlify/functions/session', {
     method: 'POST',
     headers: {

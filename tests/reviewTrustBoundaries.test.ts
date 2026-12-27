@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 
 const deleteUser = vi.fn(async () => ({ error: null }));
-let storageObjects = [];
-let removeError = null;
+let storageObjects: string[] = [];
+let removeError: Error | null = null;
 vi.mock('@supabase/supabase-js', () => ({
   createClient: () => ({
     auth: {

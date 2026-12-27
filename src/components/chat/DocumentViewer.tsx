@@ -114,10 +114,10 @@ function DocumentViewer({ file, citation, onClose, panelResizing = false, prefer
   const zoomRef = useRef(zoom);
   const stageWidthRef = useRef(0);
   const pendingFitRef = useRef(false);
-  const fitTimerRef = useRef<number | undefined>(undefined);
+  const fitTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [excerptCopy, setExcerptCopy] = useState<{ content: string | null | undefined; state: 'idle' | 'copied' | 'failed' }>({ content: null, state: 'idle' });
   const excerptCopyState = excerptCopy.content === citation?.content ? excerptCopy.state : 'idle';
-  const timerRef = useRef<number | undefined>(undefined);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => {
     clearTimeout(timerRef.current);
     clearTimeout(fitTimerRef.current);

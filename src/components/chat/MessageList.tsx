@@ -190,7 +190,7 @@ const MessageItem = memo(function MessageItem({
     [msg.citations]
   );
   const [localCopied, setLocalCopied] = useState(false);
-  const copyTimerRef = useRef<number | undefined>(undefined);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(copyTimerRef.current), []);
   const isCopied = copied || localCopied;
   const handleCopy = async () => {

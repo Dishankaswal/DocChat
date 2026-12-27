@@ -9,7 +9,7 @@ const { streamChat, analyzeDocument } = await import('../src/utils/geminiClient.
 
 afterEach(() => vi.restoreAllMocks());
 
-function ndjson(events) {
+function ndjson(events: unknown[]) {
   return new Response(events.map((e) => JSON.stringify(e)).join('\n') + '\n', {
     status: 200,
     headers: { 'Content-Type': 'application/x-ndjson' },
@@ -36,11 +36,11 @@ describe('streamChat', () => {
       { type: 'done', usage: null },
     ]));
     vi.stubGlobal('fetch', fetchMock);
-    const events = [];
+    const events: import('../src/types/api.ts').GeminiStreamEvent[] = [];
     for await (const event of streamChat({
       question: 'hi', documentIds: [], history: [],
     })) events.push(event);
-    expect(events.filter((e) => e.type === 'delta').map((e) => e.text).join(''))
+    expect(events.filter((e) => e.type === 'delta').map((e) => ('text' in e ? e.text : '')).join(''))
       .toBe('Hello world [1]');
     const body = JSON.parse(fetchMock.mock.calls[0][1].body);
     expect(body).toMatchObject({ action: 'chat', question: 'hi' });
@@ -96,7 +96,7 @@ describe('streamChat', () => {
       { type: 'done' },
     ])));
     await expect(analyzeDocument({
-      fileName: 'a.txt', mimeType: 'text/plain', text: 'hello',
+      fileName: 'a.txt', mimeType: 'text/plain', inlineData: 'aGVsbG8=',
     })).resolves.toBe('Summary');
   });
 });
@@ -109,7 +109,7 @@ describe('session refresh', () => {
       .mockResolvedValueOnce(Response.json({ error: 'expired', code: 'session_expired' }, { status: 401 }))
       .mockResolvedValueOnce(ndjson([{ type: 'citations', citations: [] }, { type: 'delta', text: 'ok' }, { type: 'done' }]));
     vi.stubGlobal('fetch', fetchMock);
-    const events = [];
+    const events: import('../src/types/api.ts').GeminiStreamEvent[] = [];
     for await (const e of streamChat({ question: 'hi', documentIds: [], history: [] })) events.push(e);
     expect(refreshSession).toHaveBeenCalledOnce();
     expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer fresh');

@@ -13,7 +13,7 @@ describe('RAG evaluation harness', () => {
   it('meets the recall bar on the bundled sample cases', () => {
     const report = evaluateCases(
       cases,
-      (q) => retrieveLocally(q, documents, 3),
+      (q: string) => retrieveLocally(q, documents, 3),
       3
     );
     expect(report.recallAtK).toBeGreaterThanOrEqual(0.8);
