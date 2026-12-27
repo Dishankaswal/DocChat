@@ -15,7 +15,7 @@ vi.mock('../src/supabaseClient.ts', () => ({
   },
 }));
 
-import { SignUpPage } from '../src/components/SignInPage.jsx';
+import { SignUpPage } from '../src/components/SignInPage.tsx';
 
 const css = readFileSync('src/styles/signin.css', 'utf8');
 const tokens = readFileSync('src/styles/design-system.css', 'utf8');

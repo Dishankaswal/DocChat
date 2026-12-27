@@ -16,8 +16,8 @@ vi.mock('../src/supabaseClient.ts', () => ({
   },
 }));
 
-import { ResetPasswordPage } from '../src/components/SignInPage.jsx';
-import { recoveryLinkState } from '../src/components/PasswordRecovery.jsx';
+import { ResetPasswordPage } from '../src/components/SignInPage.tsx';
+import { recoveryLinkState } from '../src/components/PasswordRecovery.tsx';
 
 const css = readFileSync('src/styles/signin.css', 'utf8');
 

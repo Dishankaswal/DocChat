@@ -198,7 +198,7 @@ describe('appearance preference', () => {
     // explicit preference, so the choice is consistent everywhere.
     for (const path of [
       'src/components/LandingPage.jsx',
-      'src/components/SignInPage.jsx',
+      'src/components/SignInPage.tsx',
       'src/components/DemoMode.jsx',
       'src/components/chat/Sidebar.jsx',
       'src/components/chat/SettingsPage.jsx',

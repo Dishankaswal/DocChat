@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type SVGProps } from 'react';
 import Auth from './Auth';
 import PasswordRecovery from './PasswordRecovery';
 import { useCursorRipple } from '../hooks/useCursorRipple';
@@ -6,7 +6,7 @@ import { THEME_CHANGE_EVENT, resolvedTheme, setThemePreference } from '../utils/
 import '../styles/signin.css';
 
 // Lucide outline icons (ISC), inlined like the rest of the app.
-const ip = {
+const ip: SVGProps<SVGSVGElement> = {
   viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75,
   strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
 };
@@ -75,13 +75,27 @@ function SamplePreview() {
 // same header, left product panel, sample citation, signature
 // cursor and fluid canvas (in the App public shell) on both, so
 // moving between them, or back to the landing page, is seamless.
-function AuthPage({ mode = 'login', onBackHome, onDemo, onModeChange, animateEnter = false, focusHeading = false, onDone, onSignIn, onRequestNewLink, hasSession, notice }) {
+export interface AuthPageProps {
+  mode?: 'login' | 'signup' | 'forgot' | 'reset';
+  onBackHome?: () => void;
+  onDemo?: () => void;
+  onModeChange?: (mode: 'login' | 'signup' | 'forgot') => void;
+  animateEnter?: boolean;
+  focusHeading?: boolean;
+  onDone?: () => void;
+  onSignIn?: () => void;
+  onRequestNewLink?: () => void;
+  hasSession?: boolean;
+  notice?: string;
+}
+
+function AuthPage({ mode = 'login', onBackHome, onDemo, onModeChange, animateEnter = false, focusHeading = false, onDone, onSignIn, onRequestNewLink, hasSession, notice }: AuthPageProps) {
   const isSignUp = mode === 'signup';
   const isForgot = mode === 'forgot';
   const isReset = mode === 'reset';
   const [theme, setTheme] = useState(() => resolvedTheme());
-  const rootRef = useRef(null);
-  const headingRef = useRef(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   useCursorRipple(rootRef, 'lp-ripple si-ripple');
 
   useEffect(() => {
@@ -165,19 +179,19 @@ function AuthPage({ mode = 'login', onBackHome, onDemo, onModeChange, animateEnt
   );
 }
 
-function SignInPage(props) {
+function SignInPage(props: Omit<AuthPageProps, 'mode'>) {
   return <AuthPage mode="login" {...props} />;
 }
 
-export function SignUpPage(props) {
+export function SignUpPage(props: Omit<AuthPageProps, 'mode'>) {
   return <AuthPage mode="signup" {...props} />;
 }
 
-export function ForgotPasswordPage(props) {
+export function ForgotPasswordPage(props: Omit<AuthPageProps, 'mode'>) {
   return <AuthPage mode="forgot" {...props} />;
 }
 
-export function ResetPasswordPage(props) {
+export function ResetPasswordPage(props: Omit<AuthPageProps, 'mode'>) {
   return <AuthPage mode="reset" {...props} />;
 }
 
