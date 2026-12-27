@@ -1,8 +1,10 @@
-function clean(value) {
+import type { DisplayUser } from '../types/domain';
+
+function clean(value: unknown): string {
   return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
 }
 
-function formatEmailPrefix(email) {
+function formatEmailPrefix(email: unknown): string {
   const prefix = clean(email).split('@')[0] || '';
   const words = prefix
     .replace(/([a-z])([A-Z])/g, '$1 $2')
@@ -15,7 +17,7 @@ function formatEmailPrefix(email) {
     .join(' ');
 }
 
-export function userDisplayName(user) {
+export function userDisplayName(user: DisplayUser | null | undefined): string {
   const metadata = user?.user_metadata || user?.metadata || {};
   // An explicitly saved username is the profile name the user
   // chose in Settings, so it wins over the sign-up name and is

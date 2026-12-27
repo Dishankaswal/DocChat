@@ -10,11 +10,16 @@ export const USERNAME_MAX_LENGTH = 40;
 
 const USERNAME_PATTERN = /^[\p{L}\p{N}]+(?:[ ._-][\p{L}\p{N}]+)*$/u;
 
-export function normalizeUsername(value) {
+export function normalizeUsername(value: unknown): string {
   return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
 }
 
-export function validateUsername(value) {
+export interface UsernameValidation {
+  username: string;
+  error: string;
+}
+
+export function validateUsername(value: unknown): UsernameValidation {
   const username = normalizeUsername(value);
   if (username.length < USERNAME_MIN_LENGTH) {
     return { username, error: `Username must be at least ${USERNAME_MIN_LENGTH} characters.` };

@@ -1,8 +1,31 @@
-const norm = (s) => (s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-export function excerptHighlights(items, excerpt, viewport) {
+export interface PdfTextItemLike {
+  str?: string;
+  transform: number[];
+  width?: number;
+  height?: number;
+}
+
+export interface PdfViewportLike {
+  width: number;
+  height: number;
+}
+
+export interface ExcerptHighlight {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+const norm = (s: string | null | undefined): string => (s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+export function excerptHighlights(
+  items: PdfTextItemLike[] | null | undefined,
+  excerpt: string | null | undefined,
+  viewport: PdfViewportLike | null | undefined
+): ExcerptHighlight[] {
   const target = norm(excerpt);
   if (!target || !viewport) return [];
-  const out = [];
+  const out: ExcerptHighlight[] = [];
   for (const item of items || []) {
     const text = norm(item.str);
     if (text.length < 12 || !target.includes(text)) continue;

@@ -4,7 +4,24 @@
 // The lease is split into headed sections so retrieval and citations
 // point at the specific section a fact came from, instead of treating
 // the whole document as one chunk.
-export const SAMPLE_SECTIONS = [
+export interface SampleSection {
+  heading: string;
+  text: string;
+}
+
+export interface DemoCitation {
+  citation: number;
+  chunkIndex: number;
+  fileName: string;
+  content: string;
+}
+
+export interface DemoAnswer {
+  content: string;
+  citations: DemoCitation[];
+}
+
+export const SAMPLE_SECTIONS: SampleSection[] = [
   {
     heading: 'Parties',
     text: 'The landlord is Harbour View Properties Pty Ltd. The tenant is Alex Morgan. The property is Unit 4, 18 Harbour Street, Sydney NSW 2000.',
@@ -49,7 +66,7 @@ const NOT_MENTIONED =
 // Everyday words visitors use, mapped to the words the lease uses, so
 // paraphrases ("how long is my lease", "can I have a dog") still land
 // on the right sentence.
-const SYNONYMS = {
+const SYNONYMS: Record<string, string[]> = {
   long: ['term', 'starts', 'ends'],
   duration: ['term', 'starts', 'ends'],
   length: ['term', 'starts', 'ends'],
@@ -89,7 +106,7 @@ const STOP_WORDS = new Set([
   'or', 'the', 'to', 'what', 'when', 'where', 'who', 'will', 'with',
 ]);
 
-function tokenize(text) {
+function tokenize(text: string | null | undefined): string[] {
   return (text || '')
     .toLowerCase()
     .replace(/[^a-z0-9\s-]/g, ' ')
@@ -97,17 +114,18 @@ function tokenize(text) {
     .filter((word) => word.length > 1 && !STOP_WORDS.has(word));
 }
 
-function splitSentences(text) {
+function splitSentences(text: string): string[] {
   return (text.match(/[^.!?]+[.!?]+/g) || [text]).map((s) => s.trim());
 }
 
-const MONTHS = {
+const MONTHS: Record<string, number> = {
   january: 0, february: 1, march: 2, april: 3, may: 4, june: 5,
   july: 6, august: 7, september: 8, october: 9, november: 10, december: 11,
 };
 
-function parseLeaseDates() {
+function parseLeaseDates(): Array<{ label: string; date: Date }> | null {
   const term = SAMPLE_SECTIONS.find((s) => s.heading === 'Term and rent');
+  if (!term) return null;
   const dates = [...term.text.matchAll(/(\d{1,2}) ([A-Za-z]+) (\d{4})/g)].map(
     ([, day, month, year]) => ({
       label: `${day} ${month} ${year}`,
@@ -117,10 +135,10 @@ function parseLeaseDates() {
   return dates.length === 2 ? dates : null;
 }
 
-function durationAnswer(citation) {
+function durationAnswer(citation: number): string | null {
   const dates = parseLeaseDates();
   if (!dates) return null;
-  const days = Math.round((dates[1].date - dates[0].date) / 86400000) + 1;
+  const days = Math.round((dates[1].date.getTime() - dates[0].date.getTime()) / 86400000) + 1;
   const months = Math.round(days / 30.44);
   return `The lease runs for ${months} months, from ${dates[0].label} to ${dates[1].label}. [${citation}]`;
 }
@@ -135,7 +153,7 @@ function durationAnswer(citation) {
  * Returns { content, citations } where citations are section chunks
  * shaped like the real chat's citation sources.
  */
-export function answerDemoQuestion(question) {
+export function answerDemoQuestion(question: string | null | undefined): DemoAnswer {
   const q = (question || '').trim();
   if (!q) return { content: NOT_MENTIONED, citations: [] };
 
@@ -162,7 +180,7 @@ export function answerDemoQuestion(question) {
   }
 
   const terms = [...new Set(tokenize(q))];
-  const expanded = new Map(); // term -> weight
+  const expanded = new Map<string, number>(); // term -> weight
   for (const term of terms) {
     expanded.set(term, 2);
     for (const synonym of SYNONYMS[term] || []) {
@@ -201,8 +219,8 @@ export function answerDemoQuestion(question) {
     if (second) picks.push(second);
   }
 
-  const citations = [];
-  const citationFor = (sectionIndex) => {
+  const citations: DemoCitation[] = [];
+  const citationFor = (sectionIndex: number): number => {
     const existing = citations.find((c) => c.chunkIndex === sectionIndex);
     if (existing) return existing.citation;
     const section = SAMPLE_SECTIONS[sectionIndex];
@@ -232,7 +250,10 @@ export function answerDemoQuestion(question) {
 
 // Backwards-compatible helper: concise cited answer for a question,
 // or the not-mentioned message when nothing was retrieved.
-export function buildDemoAnswer(cited, question) {
+export function buildDemoAnswer(
+  cited: Array<{ content: string; citation: number }> | null | undefined,
+  question?: string | null
+): string {
   if (question) return answerDemoQuestion(question).content;
   if (!cited?.length) return NOT_MENTIONED;
   const firstSentence = splitSentences(cited[0].content)[0];

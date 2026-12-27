@@ -1,6 +1,21 @@
 // Help Centre content. Every answer describes behaviour verified in
 // the current codebase; keep this in sync when features change.
-export const HELP_CATEGORIES = [
+export interface HelpCategory {
+  id: string;
+  title: string;
+  description: string;
+  icon: string;
+}
+
+export interface HelpArticle {
+  id: string;
+  category: string;
+  question: string;
+  answer: string;
+  keywords: string;
+}
+
+export const HELP_CATEGORIES: HelpCategory[] = [
   {
     id: 'documents',
     title: 'Upload documents',
@@ -27,7 +42,7 @@ export const HELP_CATEGORIES = [
   },
 ];
 
-export const HELP_ARTICLES = [
+export const HELP_ARTICLES: HelpArticle[] = [
   {
     id: 'supported-formats',
     category: 'documents',
@@ -126,7 +141,7 @@ export const HELP_ARTICLES = [
   },
 ];
 
-export function searchHelpArticles(query, category = null) {
+export function searchHelpArticles(query: string, category: string | null = null): HelpArticle[] {
   const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return HELP_ARTICLES.filter((article) => {
     if (category && article.category !== category) return false;
