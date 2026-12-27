@@ -74,5 +74,34 @@
       "total": 24
     },
     "caveat": "Overall only. The rerun report mixed up per-category labels (handbook described as insurance; policy categories mixed), while the repository corpus/cases are consistent: PR #174 intended lease, workplace policy and product handbook (plan/support), with no insurance document or question. No per-category, fact-recall, citation or latency breakdown is claimed from that report; streaming-timing script run still required for p50/p95."
+  },
+  "currentUiRun": {
+    "date": "2026-12-27",
+    "benchmarkVersion": "1.0.0",
+    "environment": "authenticated production UI (my-docchat.netlify.app)",
+    "implementation": "current deployed hybrid retrieval",
+    "overall": {
+      "passed": 24,
+      "total": 24
+    },
+    "failedCases": [],
+    "timing": {
+      "method": "approximate UI observation only",
+      "ttft": null,
+      "fullResponseP50Ms": null,
+      "fullResponseP95Ms": null,
+      "note": "No streaming latency percentiles were measured; a script run is required before quoting TTFT or p50/p95."
+    },
+    "perMetricBreakdownClaimed": false,
+    "baselineComparison": {
+      "equivalentBaselineReproducible": false,
+      "reason": "The pre-hybrid implementation is no longer deployed, and redeploying it against production data and the current model/configuration would not recreate identical conditions. The 25 December 2026 runs also predate frozen benchmark v1.0.0 and its stricter grounding rule, so no baseline-versus-current improvement figure is claimed."
+    },
+    "limitations": [
+      "UI run, not the streaming evaluation script; overall score only.",
+      "No per-metric breakdown is claimed from UI observation.",
+      "Local simulation was not substituted for authenticated production evaluation."
+    ],
+    "privacy": "No credentials, tokens, account identifiers or document IDs are recorded in this file."
   }
 }
