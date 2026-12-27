@@ -11,11 +11,11 @@ const updateUser = vi.fn();
 vi.mock('../src/supabaseClient.ts', () => ({
   default: {
     auth: {
-      signInWithPassword: (...args) => signInWithPassword(...args),
-      signUp: (...args) => signUp(...args),
-      resetPasswordForEmail: (...args) => resetPasswordForEmail(...args),
-      resend: (...args) => resend(...args),
-      updateUser: (...args) => updateUser(...args),
+      signInWithPassword: (...args: unknown[]) => signInWithPassword(...args),
+      signUp: (...args: unknown[]) => signUp(...args),
+      resetPasswordForEmail: (...args: unknown[]) => resetPasswordForEmail(...args),
+      resend: (...args: unknown[]) => resend(...args),
+      updateUser: (...args: unknown[]) => updateUser(...args),
     },
   },
 }));
@@ -50,7 +50,7 @@ function fillSignUp({ firstName = 'Jane', lastName = 'Smith', email = 'jane@exam
 describe('validateAuthForm', () => {
   it('requires names, valid email, 8+ password and matching confirm on sign up', () => {
     const errors = validateAuthForm({
-      isLogin: false,
+      isLogin: false, mode: 'signup',
       firstName: ' ',
       lastName: '',
       email: 'not-an-email',
@@ -68,7 +68,7 @@ describe('validateAuthForm', () => {
 
   it('accepts a complete sign up and a plain sign in', () => {
     expect(validateAuthForm({
-      isLogin: false,
+      isLogin: false, mode: 'signup',
       firstName: 'Jane',
       lastName: 'Smith',
       email: 'jane@example.com',
@@ -76,7 +76,7 @@ describe('validateAuthForm', () => {
       confirmPassword: 'password123',
     })).toEqual({});
     expect(validateAuthForm({
-      isLogin: true,
+      isLogin: true, mode: 'login',
       firstName: '',
       lastName: '',
       email: 'jane@example.com',
@@ -148,7 +148,7 @@ describe('auth screen', () => {
 
   it('show/hide toggles password visibility', () => {
     goToSignUp();
-    const password = screen.getByLabelText('Password');
+    const password = screen.getByLabelText<HTMLInputElement>('Password');
     expect(password.type).toBe('password');
     fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
     expect(password.type).toBe('text');

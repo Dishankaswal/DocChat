@@ -2,39 +2,43 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+type GateFn = ((...args: never[]) => Promise<unknown>) | null;
 const gateState = vi.hoisted(() => ({
-  register: null,
-  revoke: null,
-  revokeOthers: null,
-  release: null,
-  heartbeatStatus: null,
+  register: null as GateFn,
+  revoke: null as GateFn,
+  revokeOthers: null as GateFn,
+  release: null as GateFn,
+  heartbeatStatus: null as unknown,
 }));
-const authState = vi.hoisted(() => ({ session: null, signOut: null }));
+const authState = vi.hoisted(() => ({
+  session: null as { access_token: string; user: { id: string; email: string; user_metadata: { full_name: string } } } | null,
+  signOut: null as ((...args: never[]) => Promise<unknown>) | null,
+}));
 
 vi.mock('../src/supabaseClient.ts', () => ({
   default: {
     auth: {
       getSession: async () => ({ data: { session: authState.session } }),
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe: vi.fn() } } }),
-      signOut: (...args) => authState.signOut(...args),
+      signOut: (...args: never[]) => authState.signOut?.(...args),
     },
   },
 }));
 
 vi.mock('../src/utils/sessionLimit.ts', () => ({
   getCachedSessions: () => null,
-  prefetchSessions: (client) => client.list(),
+  prefetchSessions: (client: { list: () => unknown }) => client.list(),
   invalidateSessionsCache: () => {},
   createSessionLimit: () => ({
-    register: (...args) => gateState.register(...args),
+    register: (...args: never[]) => gateState.register?.(...args),
     heartbeat: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
     list: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
-    release: (...args) => gateState.release(...args),
-    revoke: (...args) => gateState.revoke(...args),
-    revokeOthers: (...args) => gateState.revokeOthers(...args),
+    release: (...args: never[]) => gateState.release?.(...args),
+    revoke: (...args: never[]) => gateState.revoke?.(...args),
+    revokeOthers: (...args: never[]) => gateState.revokeOthers?.(...args),
   }),
   decodeOwnSessionId: () => 'session-1',
-  startSessionHeartbeat: ({ onStatus }) => {
+  startSessionHeartbeat: ({ onStatus }: { onStatus: (result: unknown) => void }) => {
     if (gateState.heartbeatStatus) {
       const result = gateState.heartbeatStatus;
       gateState.heartbeatStatus = null;
@@ -50,6 +54,7 @@ vi.mock('../src/components/ChatInterface.tsx', () => ({
 
 import App from '../src/App.tsx';
 import SettingsPage from '../src/components/chat/SettingsPage.tsx';
+import { matchMediaMock } from './helpers/dom.ts';
 
 const session = {
   access_token: 'token',
@@ -75,12 +80,7 @@ beforeEach(() => {
   gateState.release = vi.fn(async () => ({ status: 'released', sessions: [], maxSessions: 2 }));
   gateState.heartbeatStatus = null;
   window.scrollTo = vi.fn();
-  window.matchMedia = vi.fn().mockImplementation((query) => ({
-    matches: false,
-    media: query,
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  }));
+  window.matchMedia = matchMediaMock(false);
   window.history.replaceState(null, '', '/app');
 });
 afterEach(() => cleanup());
@@ -115,8 +115,7 @@ describe('session gate', () => {
 
   it('fails closed with a retry screen when register throws', async () => {
     gateState.register = vi.fn(async () => {
-      const err = new Error('Session service unavailable.');
-      err.code = 'session_registry_unavailable';
+      const err = Object.assign(new Error('Session service unavailable.'), { code: 'session_registry_unavailable' });
       throw err;
     });
     render(<App />);
@@ -185,7 +184,7 @@ describe('Settings active sessions', () => {
     expect(within(dialog).getByRole('heading', { name: 'Sign out this device?' })).toBeTruthy();
     const password = within(dialog).getByLabelText(/Re-enter your password/);
     expect(document.activeElement).toBe(password);
-    const confirm = within(dialog).getByRole('button', { name: 'Sign out' });
+    const confirm = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Sign out' });
     expect(confirm.disabled).toBe(true);
     fireEvent.change(password, { target: { value: 'secret-password' } });
     expect(confirm.disabled).toBe(false);
@@ -207,7 +206,7 @@ describe('Settings active sessions', () => {
       revokeOthers: vi.fn(async () => { throw new Error('Password confirmation failed.'); }),
     };
     window.turnstile = {
-      render: (el, opts) => { opts.callback('tok-123'); return 'widget-1'; },
+      render: (_el, opts) => { opts.callback?.('tok-123'); return 'widget-1'; },
       remove: vi.fn(),
     };
     try {
@@ -217,7 +216,7 @@ describe('Settings active sessions', () => {
       const dialog = screen.getByRole('alertdialog');
       expect(within(dialog).getByRole('heading', { name: 'Sign out all other devices?' })).toBeTruthy();
       const password = within(dialog).getByLabelText(/Re-enter your password/);
-      const confirm = within(dialog).getByRole('button', { name: 'Sign out all other devices' });
+      const confirm = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Sign out all other devices' });
       expect(confirm.disabled).toBe(true);
       fireEvent.change(password, { target: { value: 'wrong-password' } });
       await waitFor(() => expect(confirm.disabled).toBe(false));

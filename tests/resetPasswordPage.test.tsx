@@ -11,7 +11,7 @@ vi.mock('../src/supabaseClient.ts', () => ({
       signUp: vi.fn().mockResolvedValue({ error: null }),
       resetPasswordForEmail: vi.fn().mockResolvedValue({ error: null }),
       resend: vi.fn().mockResolvedValue({ error: null }),
-      updateUser: (...args) => updateUser(...args),
+      updateUser: (...args: unknown[]) => updateUser(...args),
     },
   },
 }));
@@ -53,8 +53,8 @@ describe('reset password page', () => {
     expect(container.querySelector('.auth-state-icon svg')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Choose a new password' })).toBeTruthy();
     expect(screen.getByText('Create a new password to securely access your DocChat account.')).toBeTruthy();
-    const next = screen.getByLabelText('New password');
-    const confirm = screen.getByLabelText('Confirm new password');
+    const next = screen.getByLabelText<HTMLInputElement>('New password');
+    const confirm = screen.getByLabelText<HTMLInputElement>('Confirm new password');
     expect(next.placeholder).toBe('Create a new password');
     expect(confirm.placeholder).toBe('Re-enter your new password');
     expect(next.autocomplete).toBe('new-password');
@@ -68,8 +68,8 @@ describe('reset password page', () => {
 
   it('visibility toggles are independent', () => {
     renderPage();
-    const next = screen.getByLabelText('New password');
-    const confirm = screen.getByLabelText('Confirm new password');
+    const next = screen.getByLabelText<HTMLInputElement>('New password');
+    const confirm = screen.getByLabelText<HTMLInputElement>('Confirm new password');
     fireEvent.click(screen.getByRole('button', { name: 'Show new password' }));
     expect(next.type).toBe('text');
     expect(confirm.type).toBe('password');

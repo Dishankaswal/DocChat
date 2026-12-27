@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import LandingPage from '../src/components/LandingPage.tsx';
+import { matchMediaMock, must } from './helpers/dom.ts';
 
 const landingCss = readFileSync('src/components/LandingPage.css', 'utf8');
 const fluidSource = readFileSync('src/components/FluidBlue.tsx', 'utf8');
@@ -30,7 +31,7 @@ describe('landing page phase 7', () => {
     expect(screen.getByText('Your document intelligence workspace', { selector: '.lp-hero-label' })).toBeTruthy();
     expect(screen.getByText(/No account required for the demo\./)).toBeTruthy();
     // Workspace preview reflects the current app, no Knowledge, no personal data.
-    const preview = container.querySelector('.lp-preview');
+    const preview = must(container.querySelector('.lp-preview'));
     expect(preview.textContent).toContain('New Chat');
     expect(preview.textContent).toContain('Search Chats');
     expect(preview.textContent).toContain('My Documents');
@@ -38,7 +39,7 @@ describe('landing page phase 7', () => {
     expect(preview.textContent).not.toContain('Knowledge');
     expect(preview.textContent).not.toContain('@');
     for (const item of ['Multiple file formats', 'Source-grounded answers', 'Integrated source viewer']) {
-      expect(within(container.querySelector('.lp-capabilities')).getByText(item)).toBeTruthy();
+      expect(within(must(container.querySelector<HTMLElement>('.lp-capabilities'))).getByText(item)).toBeTruthy();
     }
     expect(screen.getByRole('heading', { name: 'Built for clarity. Designed for trust.' })).toBeTruthy();
     expect(container.querySelectorAll('.lp-feature-grid .lp-card')).toHaveLength(6);
@@ -58,8 +59,8 @@ describe('landing page phase 7', () => {
     for (const title of ['You choose the context', 'Manage your files', 'Account and privacy controls']) {
       const heading = screen.getByRole('heading', { name: title });
       expect(heading.tagName).toBe('H3');
-      expect(heading.nextElementSibling.tagName).toBe('P');
-      expect(heading.parentElement.className).toContain('lp-card-text');
+      expect(must(heading.nextElementSibling).tagName).toBe('P');
+      expect(must(heading.parentElement).className).toContain('lp-card-text');
     }
     expect(landingCss).toContain('.lp-card-text { display: flex; flex-direction: column; gap: 6px; }');
     expect(container.textContent).not.toContain('clarity.Designed');
@@ -105,8 +106,8 @@ describe('landing page phase 7', () => {
     document.documentElement.dataset.theme = 'light';
     const { container } = renderLanding();
     const toggle = screen.getByRole('button', { name: 'Switch to dark mode' });
-    expect(container.querySelector('.lp-nav').contains(toggle)).toBe(true);
-    expect(container.querySelector('.lp-footer').contains(toggle)).toBe(false);
+    expect(must(container.querySelector('.lp-nav')).contains(toggle)).toBe(true);
+    expect(must(container.querySelector('.lp-footer')).contains(toggle)).toBe(false);
     fireEvent.click(toggle);
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(localStorage.getItem('docchat-theme')).toBe('dark');
@@ -128,7 +129,7 @@ describe('landing page phase 7', () => {
 
   it('footer has columns, dynamic year, dashed wordmark and no legal placeholders', () => {
     const { container } = renderLanding();
-    const footer = container.querySelector('.lp-footer');
+    const footer = must(container.querySelector<HTMLElement>('.lp-footer'));
     expect(within(footer).getByRole('link', { name: 'GitHub' }).getAttribute('href'))
       .toBe('https://github.com/Dishankaswal/DocChat');
     expect(within(footer).getByRole('link', { name: 'Help Centre' }).getAttribute('href')).toBe('/app/help');
@@ -136,7 +137,7 @@ describe('landing page phase 7', () => {
     expect(footer.textContent).toContain('Built for understanding.');
     expect(footer.textContent).not.toMatch(/Privacy policy|Terms of use/);
     expect(footer.querySelector('.lp-theme-toggle')).toBeNull();
-    const wordmark = footer.querySelector('.lp-footer-wordmark text');
+    const wordmark = must(footer.querySelector('.lp-footer-wordmark text'));
     expect(wordmark.textContent).toBe('DocChat');
     expect(landingCss).toContain('stroke-dasharray: 7 6');
     expect(landingCss).toContain('fill: transparent');
@@ -146,12 +147,12 @@ describe('landing page phase 7', () => {
   it('anchor navigation smooth scrolls and respects reduced motion', () => {
     const scrollIntoView = vi.fn();
     Element.prototype.scrollIntoView = scrollIntoView;
-    window.matchMedia = vi.fn().mockReturnValue({ matches: false });
+    window.matchMedia = matchMediaMock(false);
     renderLanding();
     fireEvent.click(screen.getAllByRole('link', { name: 'Features' })[0]);
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
     cleanup();
-    window.matchMedia = vi.fn().mockReturnValue({ matches: true });
+    window.matchMedia = matchMediaMock(true);
     renderLanding();
     fireEvent.click(screen.getAllByRole('link', { name: 'FAQ' })[0]);
     expect(scrollIntoView).toHaveBeenLastCalledWith({ behavior: 'auto', block: 'start' });
@@ -202,7 +203,7 @@ describe('landing page phase 7', () => {
         const { container } = renderLanding();
         const primary = screen.getAllByRole('button', { name: 'Get started free' })[0];
         const secondary = screen.getAllByRole('button', { name: 'Try the demo' })[0];
-        const navCta = container.querySelector('.lp-nav-cta');
+        const navCta = must(container.querySelector('.lp-nav-cta'));
         for (const btn of [primary, navCta]) {
           const cs = getComputedStyle(btn);
           expect(cs.backgroundColor).not.toBe('transparent');
@@ -255,7 +256,7 @@ describe('landing page phase 7', () => {
     document.head.appendChild(style);
     try {
       const { container } = renderLanding();
-      const cs = (sel) => getComputedStyle(container.querySelector(sel));
+      const cs = (sel: string) => getComputedStyle(must(container.querySelector(sel)));
       expect(cs('.lp-hero-desc').marginTop).toBe('24px');
       expect(cs('.lp-cta-row').marginTop).toBe('32px');
       expect(cs('.lp-cta-row').gap).toBe('12px');
@@ -279,16 +280,16 @@ describe('landing page phase 7', () => {
   });
 
   it('landing text and controls meet WCAG AA contrast in both themes', () => {
-    const luminance = (hex) => {
+    const luminance = (hex: string) => {
       const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
         .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
       return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
     };
-    const ratio = (a, b) => {
+    const ratio = (a: string, b: string) => {
       const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
       return (hi + 0.05) / (lo + 0.05);
     };
-    const token = (name, occurrence) => [...tokens.matchAll(new RegExp(`${name}: (#[0-9A-Fa-f]{6})`, 'g'))][occurrence][1];
+    const token = (name: string, occurrence: number) => must([...tokens.matchAll(new RegExp(`${name}: (#[0-9A-Fa-f]{6})`, 'g'))][occurrence])[1] ?? '';
     // Light tokens are declared first, dark second.
     for (const [fg, bg] of [
       ['--landing-foreground', '--landing-background'],

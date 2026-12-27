@@ -10,7 +10,7 @@ vi.mock('../src/supabaseClient.ts', () => ({
 // Session gate: register resolves active so the workspace opens.
 vi.mock('../src/utils/sessionLimit.ts', () => ({
   getCachedSessions: () => null,
-  prefetchSessions: (client) => client.list(),
+  prefetchSessions: (client: { list: () => unknown }) => client.list(),
   invalidateSessionsCache: () => {},
   createSessionLimit: () => ({
     register: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
@@ -25,6 +25,7 @@ vi.mock('../src/utils/sessionLimit.ts', () => ({
 }));
 
 import SettingsPage from '../src/components/chat/SettingsPage.tsx';
+import { must } from './helpers/dom.ts';
 import {
   THEME_PREFERENCES,
   initTheme,
@@ -43,16 +44,11 @@ const runThemeInit = () => {
 // listener once, so tests flip `matches` and fire the listeners.
 const systemQuery = {
   matches: true,
-  media: '(prefers-color-scheme: dark)',
-  listeners: [],
-  addEventListener: vi.fn((event, fn) => {
-    if (event === 'change') systemQuery.listeners.push(fn);
-  }),
-  removeEventListener: vi.fn(),
+  listeners: [] as Array<() => void>,
 };
-const setOsDark = (dark) => {
+const setOsDark = (dark: boolean) => {
   systemQuery.matches = dark;
-  systemQuery.listeners.forEach((fn) => fn({ matches: dark }));
+  systemQuery.listeners.forEach((fn) => fn());
 };
 
 beforeEach(() => {
@@ -62,7 +58,20 @@ beforeEach(() => {
   document.documentElement.dataset.themePreference = 'light';
   // Dark operating system unless a test flips it.
   systemQuery.matches = true;
-  window.matchMedia = vi.fn().mockImplementation(() => systemQuery);
+  window.matchMedia = (query: string): MediaQueryList => ({
+    get matches() { return systemQuery.matches; },
+    media: query,
+    onchange: null,
+    addEventListener: (event: string, listener: EventListenerOrEventListenerObject) => {
+      if (event === 'change' && typeof listener === 'function') {
+        systemQuery.listeners.push(() => listener(new Event('change')));
+      }
+    },
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => true,
+  });
 });
 afterEach(() => cleanup());
 
@@ -88,7 +97,7 @@ describe('appearance preference', () => {
     runThemeInit();
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(document.documentElement.dataset.themePreference).toBe('system');
-    expect(document.querySelector('meta[name="theme-color"]').getAttribute('content'))
+    expect(must(document.querySelector('meta[name="theme-color"]')).getAttribute('content'))
       .toBe('#0F0F0F');
     // The stored preference itself is never rewritten.
     expect(localStorage.getItem('docchat-theme')).toBe('system');
@@ -128,7 +137,7 @@ describe('appearance preference', () => {
     runThemeInit();
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(document.documentElement.dataset.themePreference).toBe('dark');
-    expect(document.querySelector('meta[name="theme-color"]').getAttribute('content'))
+    expect(must(document.querySelector('meta[name="theme-color"]')).getAttribute('content'))
       .toBe('#0F0F0F');
     expect(initTheme()).toBe('dark');
     expect(localStorage.getItem('docchat-theme')).toBe('dark');
@@ -137,7 +146,7 @@ describe('appearance preference', () => {
     expect(localStorage.getItem('docchat-theme')).toBe('light');
     runThemeInit();
     expect(document.documentElement.dataset.theme).toBe('light');
-    expect(document.querySelector('meta[name="theme-color"]').getAttribute('content'))
+    expect(must(document.querySelector('meta[name="theme-color"]')).getAttribute('content'))
       .toBe('#FFFFFF');
 
     expect(setThemePreference('dark')).toBe('dark');

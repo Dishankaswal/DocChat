@@ -4,11 +4,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import DocumentsPage from '../src/components/chat/DocumentsPage.tsx';
 
-const read = (path) => readFileSync(path, 'utf8');
-const zIndexOf = (css, selector) => {
+const read = (path: string) => readFileSync(path, 'utf8');
+const zIndexOf = (css: string, selector: string): number => {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const match = css.match(new RegExp(`${escaped} \\{[^}]*z-index: (\\d+);`));
-  return match ? Number(match[1]) : null;
+  if (!match) throw new Error(`missing z-index for ${selector}`);
+  return Number(match[1]);
 };
 
 afterEach(() => cleanup());
@@ -49,7 +50,13 @@ describe('portal and overlay stacking audit', () => {
   });
 
   it('document actions menu opens in a body portal and closes on action', () => {
-    const files = [{ id: '1', file_name: 'Resume.pdf', file_type: 'application/pdf', file_size: 60313, token_estimate: 1254, indexed_at: '2026-12-22', storage_path: 'u/1' }];
+    const files: import('../src/types/domain.ts').DocumentFile[] = [{
+      id: '1', file_name: 'Resume.pdf', file_type: 'application/pdf',
+      file_size: 60313, token_estimate: 1254, indexed_at: '2026-12-22',
+      index_truncated: false, chunk_count: 3, storage_path: 'u/1',
+      page_count: 2, ingestion_status: 'ready', ingestion_error: null,
+      extraction_method: 'verbatim', created_at: '2026-12-22',
+    }];
     render(
       <DocumentsPage
         files={files}

@@ -14,6 +14,7 @@ vi.mock('../src/supabaseClient.ts', () => ({
 }));
 
 import App from '../src/App.tsx';
+import { matchMediaMock, must } from './helpers/dom.ts';
 
 beforeEach(() => {
   window.scrollTo = vi.fn();
@@ -39,7 +40,7 @@ describe('landing, sign-in, sign-up, demo and forgot-password crossfade', () => 
     // Incoming fades in while the outgoing landing snapshot fades
     // out above it: both present at once, not a blink between pages.
     expect(container.querySelector('.si-page.page-enter')).toBeTruthy();
-    const leaving = container.querySelector('.page-leaving-wrap .lp.page-leaving');
+    const leaving = must(container.querySelector('.page-leaving-wrap .lp.page-leaving'));
     expect(leaving).toBeTruthy();
     expect(leaving.getAttribute('aria-hidden')).toBe('true');
     // Snapshot carries no ids and nothing focusable.
@@ -127,12 +128,7 @@ describe('landing, sign-in, sign-up, demo and forgot-password crossfade', () => 
 
   it('reduced motion navigates instantly with no snapshot', async () => {
     const original = window.matchMedia;
-    window.matchMedia = (query) => ({
-      matches: query.includes('prefers-reduced-motion'),
-      media: query,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    });
+    window.matchMedia = matchMediaMock((query) => query.includes('prefers-reduced-motion'));
     try {
       window.history.replaceState(null, '', '/');
       const { container } = render(<App />);
@@ -220,15 +216,15 @@ describe('landing, sign-in, sign-up, demo and forgot-password crossfade', () => 
       // Snapshot must not paint an opaque page background over the
       // fluid canvas and incoming page.
       expect(['transparent', 'rgba(0, 0, 0, 0)']).toContain(
-        window.getComputedStyle(snapshot).backgroundColor,
+        window.getComputedStyle(must(snapshot)).backgroundColor,
       );
-      expect(window.getComputedStyle(wrap).position).toBe('fixed');
-      expect(window.getComputedStyle(wrap).zIndex).toBe('60');
-      expect(window.getComputedStyle(canvas).position).toBe('fixed');
-      expect(window.getComputedStyle(canvas).zIndex).toBe('0');
-      expect(window.getComputedStyle(headerInner).width).toContain('1200px');
-      expect(window.getComputedStyle(headerInner).height).toBe('68px');
-      expect(window.getComputedStyle(brand).fontSize).toBe('18px');
+      expect(window.getComputedStyle(must(wrap)).position).toBe('fixed');
+      expect(window.getComputedStyle(must(wrap)).zIndex).toBe('60');
+      expect(window.getComputedStyle(must(canvas)).position).toBe('fixed');
+      expect(window.getComputedStyle(must(canvas)).zIndex).toBe('0');
+      expect(window.getComputedStyle(must(headerInner)).width).toContain('1200px');
+      expect(window.getComputedStyle(must(headerInner)).height).toBe('68px');
+      expect(window.getComputedStyle(must(brand)).fontSize).toBe('18px');
     } finally {
       style.remove();
     }

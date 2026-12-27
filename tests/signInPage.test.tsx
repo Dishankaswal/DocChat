@@ -15,15 +15,16 @@ vi.mock('../src/supabaseClient.ts', () => ({
 }));
 
 import SignInPage from '../src/components/SignInPage.tsx';
+import { must } from './helpers/dom.ts';
 
 const css = readFileSync('src/styles/signin.css', 'utf8');
 const tokens = readFileSync('src/styles/design-system.css', 'utf8');
 
-function ruleBody(selector) {
+function ruleBody(selector: string): string {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const match = css.match(new RegExp(`(?:^|\\n)${escaped} \\{([^}]*)\\}`));
   expect(match, `missing CSS rule for ${selector}`).not.toBeNull();
-  return match[1];
+  return match?.[1] ?? '';
 }
 
 beforeEach(() => {
@@ -92,7 +93,7 @@ describe('sign-in page', () => {
 
   it('password visibility toggles with icon button', () => {
     render(<SignInPage onBackHome={vi.fn()} onDemo={vi.fn()} onModeChange={vi.fn()} />);
-    const password = screen.getByLabelText('Password');
+    const password = screen.getByLabelText<HTMLInputElement>('Password');
     expect(password.type).toBe('password');
     expect(password.placeholder).toBe('Enter your password');
     fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
@@ -123,12 +124,12 @@ describe('sign-in page', () => {
     const { container } = render(
       <SignInPage onBackHome={vi.fn()} onDemo={vi.fn()} onModeChange={vi.fn()} />,
     );
-    const toggle = screen.getByRole('button', {
+    const toggle = screen.getByRole<HTMLButtonElement>('button', {
       name: /Privacy & how your documents are handled/,
     });
     expect(toggle.type).toBe('button');
     expect(toggle.getAttribute('aria-expanded')).toBe('false');
-    const body = container.querySelector('.privacy-notice-animated');
+    const body = must(container.querySelector('.privacy-notice-animated'));
     expect(body).toBeTruthy();
     expect(toggle.getAttribute('aria-controls')).toBe(body.id);
     expect(body.getAttribute('aria-hidden')).toBe('true');
@@ -178,7 +179,7 @@ describe('sign-in input typography', () => {
     render(<SignInPage onBackHome={vi.fn()} onDemo={vi.fn()} onModeChange={vi.fn()} />);
     const email = getComputedStyle(screen.getByLabelText('Email address'));
     const password = getComputedStyle(screen.getByLabelText('Password'));
-    for (const prop of ['fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'height', 'borderRadius']) {
+    for (const prop of ['fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'height', 'borderRadius'] as const) {
       expect(password[prop], prop).toBe(email[prop]);
     }
     expect(email.fontSize).toBe('14px');

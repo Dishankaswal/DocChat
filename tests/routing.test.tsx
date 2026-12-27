@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const authState = vi.hoisted(() => ({ session: null }));
+const authState = vi.hoisted(() => ({ session: null as { user: { id: string; email: string; user_metadata: { full_name: string } } } | null }));
 
 vi.mock('../src/supabaseClient.ts', () => ({
   default: {
@@ -17,7 +17,7 @@ vi.mock('../src/supabaseClient.ts', () => ({
 // Session gate: register resolves active so the workspace opens.
 vi.mock('../src/utils/sessionLimit.ts', () => ({
   getCachedSessions: () => null,
-  prefetchSessions: (client) => client.list(),
+  prefetchSessions: (client: { list: () => unknown }) => client.list(),
   invalidateSessionsCache: () => {},
   createSessionLimit: () => ({
     register: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
@@ -40,7 +40,7 @@ vi.mock('../src/data/docchatRepository.ts', () => ({
     }),
     saveChat: async () => 'c1',
   },
-  blankCitationsForDocument: (messages) => messages,
+  blankCitationsForDocument: <T,>(messages: T) => messages,
   fileTokenEstimate: () => 0,
 }));
 

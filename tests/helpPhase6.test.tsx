@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const authState = vi.hoisted(() => ({ session: null }));
+const authState = vi.hoisted(() => ({ session: null as { user: { id: string; email: string; user_metadata: { full_name: string } } } | null }));
 
 vi.mock('../src/supabaseClient.ts', () => ({
   default: {
@@ -18,7 +18,7 @@ vi.mock('../src/supabaseClient.ts', () => ({
 // Session gate: register resolves active so the workspace opens.
 vi.mock('../src/utils/sessionLimit.ts', () => ({
   getCachedSessions: () => null,
-  prefetchSessions: (client) => client.list(),
+  prefetchSessions: (client: { list: () => unknown }) => client.list(),
   invalidateSessionsCache: () => {},
   createSessionLimit: () => ({
     register: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
@@ -48,7 +48,7 @@ vi.mock('../src/data/docchatRepository.ts', () => ({
     }),
     saveChat: async () => 'c1',
   },
-  blankCitationsForDocument: (messages) => messages,
+  blankCitationsForDocument: <T,>(messages: T) => messages,
   fileTokenEstimate: () => 120,
 }));
 
@@ -68,7 +68,7 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
-const shortcut = (key, opts = {}) =>
+const shortcut = (key: string, opts: Record<string, unknown> = {}) =>
   fireEvent.keyDown(window, { key, metaKey: true, ...opts });
 
 describe('help centre content and search', () => {
@@ -89,7 +89,7 @@ describe('help centre content and search', () => {
 
   it('search is case-insensitive, trims, clears and shows empty state', () => {
     render(<HelpCentre />);
-    const input = screen.getByLabelText('Search help articles');
+    const input = screen.getByLabelText<HTMLInputElement>('Search help articles');
     fireEvent.change(input, { target: { value: '  INDEXING  ' } });
     expect(screen.getByRole('button', { name: /What does document indexing mean/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /How do I delete my account/ })).toBeNull();
@@ -191,7 +191,7 @@ describe('functional keyboard shortcuts', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/app/documents'));
     shortcut('/');
     await waitFor(() => expect(window.location.pathname).toBe('/app/chat/c1'));
-    const box2 = await screen.findByPlaceholderText('How can DocChat help you?');
+    const box2 = await screen.findByPlaceholderText<HTMLInputElement>('How can DocChat help you?');
     await waitFor(() => expect(document.activeElement).toBe(box2));
     expect(box2.value).toBe('my draft');
     await waitFor(() =>

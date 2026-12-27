@@ -7,13 +7,15 @@ import Sidebar from '../src/components/chat/Sidebar.tsx';
 import { createAuthRepository } from '../src/data/authRepository.ts';
 import { userDisplayName } from '../src/utils/userDisplayName.ts';
 import { validateUsername } from '../src/utils/username.ts';
+import { fakeSupabaseClient } from './helpers/fakeClient.ts';
+import { matchMediaMock, must } from './helpers/dom.ts';
 
 vi.mock('../src/supabaseClient.ts', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },
 }));
 vi.mock('../src/utils/sessionLimit.ts', () => ({
   getCachedSessions: () => null,
-  prefetchSessions: (client) => client.list(),
+  prefetchSessions: (client: { list: () => unknown }) => client.list(),
   invalidateSessionsCache: () => {},
   createSessionLimit: () => ({
     register: async () => ({ status: 'active', sessions: [], maxSessions: 2 }),
@@ -29,10 +31,7 @@ vi.mock('../src/utils/sessionLimit.ts', () => ({
 
 beforeEach(() => {
   localStorage.clear();
-  window.matchMedia = vi.fn().mockImplementation((query) => ({
-    matches: false, media: query,
-    addEventListener: vi.fn(), removeEventListener: vi.fn(),
-  }));
+  window.matchMedia = matchMediaMock(false);
 });
 afterEach(() => cleanup());
 
@@ -51,7 +50,7 @@ describe('username validation and persistence', () => {
 
   it('validates again in the repository before updating metadata', async () => {
     const updateUser = vi.fn().mockResolvedValue({ data: { user: {} }, error: null });
-    const repo = createAuthRepository({ auth: { updateUser } }, 'https://example.test');
+    const repo = createAuthRepository(fakeSupabaseClient({ auth: { updateUser } }), 'https://example.test');
     await expect(repo.updateUsername('  Dishank   Aswal ')).resolves.toBe('Dishank Aswal');
     expect(updateUser).toHaveBeenCalledWith({ data: { username: 'Dishank Aswal' } });
     await expect(repo.updateUsername('<bad>')).rejects.toThrow('letters, numbers');
@@ -83,7 +82,7 @@ describe('Settings username editing', () => {
     const onUsernameChange = vi.fn();
     render(<SettingsPage {...props({ updateUsername, onUsernameChange })} />);
     const input = screen.getByLabelText('Username');
-    expect(screen.getByRole('button', { name: 'Save username' }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Save username' }).disabled).toBe(true);
     fireEvent.change(input, { target: { value: 'Dishank Aswal' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save username' }));
     await waitFor(() => expect(screen.getByText('Username updated.')).toBeTruthy());
@@ -117,12 +116,12 @@ describe('Settings username editing', () => {
       userDisplayName="Dishank Aswal" view="settings"
       onNavigate={vi.fn()} onNewChat={vi.fn()} onLoadChat={vi.fn()}
       onRenameChat={vi.fn()} onDeleteChat={vi.fn()}
-      onCollapse={vi.fn()} onExpand={vi.fn()}
+      onCollapse={vi.fn()}
     />);
-    expect(document.querySelector('.user-name-sidebar').textContent).toBe('Dishank Aswal');
-    expect(document.querySelector('.sidebar-avatar').textContent).toBe('DA');
+    expect(must(document.querySelector('.user-name-sidebar')).textContent).toBe('Dishank Aswal');
+    expect(must(document.querySelector('.sidebar-avatar')).textContent).toBe('DA');
     fireEvent.click(screen.getByRole('button', { name: 'Account menu' }));
-    expect(document.querySelector('.account-popover-name').textContent).toBe('Dishank Aswal');
+    expect(must(document.querySelector('.account-popover-name')).textContent).toBe('Dishank Aswal');
   });
 });
 

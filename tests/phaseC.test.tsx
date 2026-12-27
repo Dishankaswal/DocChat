@@ -4,6 +4,7 @@ import { chunkText, formatCitationSource, retrieveLocally } from '../shared/rag.
 import { sanitizeCitations } from '../src/utils/citationPersistence';
 import { createAuthRepository } from '../src/data/authRepository';
 import handler, { deletionConfigured } from '../netlify/functions/delete-account.mjs';
+import { fakeSupabaseClient } from './helpers/fakeClient.ts';
 
 vi.mock('../src/supabaseClient.ts', () => ({ default: { auth: {}, from: vi.fn(), rpc: vi.fn() } }));
 const migration = readFileSync('supabase/migrations/20261221000500_audit_phase_c.sql', 'utf8');
@@ -37,18 +38,20 @@ describe('phase C migration', () => {
 describe('captcha token plumbing', () => {
   it('passes captchaToken to signUp/signIn/reset/resend', async () => {
     const auth = {
-      signUp: vi.fn(async () => ({})), signInWithPassword: vi.fn(async () => ({})),
-      resetPasswordForEmail: vi.fn(async () => ({})), resend: vi.fn(async () => ({})),
+      signUp: vi.fn(async (_arg: { options?: { captchaToken?: string } }) => ({})),
+      signInWithPassword: vi.fn(async (_arg: { options?: { captchaToken?: string } }) => ({})),
+      resetPasswordForEmail: vi.fn(async (_email: string, _opts?: { captchaToken?: string }) => ({})),
+      resend: vi.fn(async (_arg: { options?: { captchaToken?: string } }) => ({})),
     };
-    const repo = createAuthRepository({ auth }, 'https://example.test');
+    const repo = createAuthRepository(fakeSupabaseClient({ auth }), 'https://example.test');
     await repo.signUp({ email: 'a@b.co', password: 'password1', firstName: 'A', lastName: 'B', captchaToken: 'tok' });
-    expect(auth.signUp.mock.calls[0][0].options.captchaToken).toBe('tok');
+    expect(auth.signUp.mock.calls[0]?.[0].options?.captchaToken).toBe('tok');
     await repo.signIn({ email: 'a@b.co', password: 'x', captchaToken: 'tok' });
-    expect(auth.signInWithPassword.mock.calls[0][0].options.captchaToken).toBe('tok');
+    expect(auth.signInWithPassword.mock.calls[0]?.[0].options?.captchaToken).toBe('tok');
     await repo.requestPasswordReset('a@b.co', 'tok');
-    expect(auth.resetPasswordForEmail.mock.calls[0][1].captchaToken).toBe('tok');
+    expect(auth.resetPasswordForEmail.mock.calls[0]?.[1]?.captchaToken).toBe('tok');
     await repo.resendVerification('a@b.co', 'tok');
-    expect(auth.resend.mock.calls[0][0].options.captchaToken).toBe('tok');
+    expect(auth.resend.mock.calls[0]?.[0].options?.captchaToken).toBe('tok');
   });
 });
 
