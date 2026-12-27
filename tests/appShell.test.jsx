@@ -9,9 +9,9 @@ import {
   DocumentsPanel,
   FilesColumn,
   NewChatPanel,
-} from '../src/components/chat/AppPanels.jsx';
+} from '../src/components/chat/AppPanels.tsx';
 import SettingsPage from '../src/components/chat/SettingsPage.jsx';
-import HelpCentre from '../src/components/chat/HelpCentre.jsx';
+import HelpCentre from '../src/components/chat/HelpCentre.tsx';
 
 vi.mock('../src/supabaseClient.ts', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },

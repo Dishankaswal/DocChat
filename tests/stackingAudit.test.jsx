@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import DocumentsPage from '../src/components/chat/DocumentsPage.jsx';
+import DocumentsPage from '../src/components/chat/DocumentsPage.tsx';
 
 const read = (path) => readFileSync(path, 'utf8');
 const zIndexOf = (css, selector) => {
@@ -20,7 +20,7 @@ describe('portal and overlay stacking audit', () => {
     expect(shell).toBe(9999);
     // The only createPortal call sites in the app.
     const sources = readdirSync('src/components/chat')
-      .filter((name) => name.endsWith('.jsx'))
+      .filter((name) => name.endsWith('.jsx') || name.endsWith('.tsx'))
       .map((name) => read(`src/components/chat/${name}`))
       .join('\n');
     expect(sources.match(/createPortal\(/g)).toHaveLength(3);

@@ -4,6 +4,7 @@
 ## Unreleased
 
 ### Added
+- TypeScript migration phase 5 (workspace panels): documents page, help centre and document panels migrated to strict TypeScript with typed props, events and refs. Document selection, layouts, animations and runtime behaviour are unchanged.
 - TypeScript migration phase 4 (public components): reusable UI primitives, error boundary, Turnstile, privacy notice, ocean splash, Fluid Blue, safe markdown, authentication, landing and demo components migrated to strict TypeScript with typed props, events, refs and callbacks. Approved designs, animations, cursor effects, authentication flows, lazy loading and runtime behaviour are unchanged.
 - TypeScript migration phase 3 (hooks): keyboard-shortcut, cursor-ripple and useDocChat hooks migrated to strict TypeScript with typed options, state, refs, callbacks and hook return types. Streaming/cancellation, document selection, persistence, shortcut modal guard, ripple timing, animations and runtime behaviour are unchanged.
 - TypeScript migration phase 2: Supabase client, auth headers, Gemini streaming client, RAG indexing client, session-limit client, PDF text extraction and the auth/document data repositories migrated to strict TypeScript with typed database queries, API/streaming contracts and session responses. Request payloads, RLS, two-device enforcement, UI and runtime behaviour are unchanged.
