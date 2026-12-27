@@ -3,7 +3,17 @@
 // existing boundaries (sanitizeCitations, validateUsername, ...).
 
 export type MessageRole = 'user' | 'assistant';
-export type MessageStatus = 'pending' | 'streaming' | 'complete';
+export type MessageStatus =
+  | 'pending'
+  | 'streaming'
+  | 'complete'
+  | 'stopped'
+  | 'interrupted';
+
+export interface RetrievalInfo {
+  mode: string | null;
+  count: number;
+}
 
 export interface Citation {
   citation: number;
@@ -22,6 +32,7 @@ export interface ChatMessage {
   content: string;
   citations?: Citation[];
   status?: MessageStatus;
+  retrieval?: RetrievalInfo;
 }
 
 export type IngestionStatus = 'uploading' | 'processing' | 'ready' | 'failed';

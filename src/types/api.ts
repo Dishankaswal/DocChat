@@ -6,7 +6,8 @@ import type { Citation, MessageRole } from './domain';
 
 export interface HistoryEntry {
   role: MessageRole;
-  content: string;
+  // Wire shape the server validation expects (turn.text).
+  text: string;
 }
 
 export type GeminiRequest =
@@ -29,6 +30,8 @@ export interface IndexDocumentResult {
   reason?: string;
   error?: string;
   chunks?: number;
+  truncated?: boolean;
+  indexedAt?: string;
   [key: string]: unknown;
 }
 
