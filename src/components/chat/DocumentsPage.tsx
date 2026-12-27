@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
+import type { DocumentFile } from '../../types/domain';
 import { createPortal } from 'react-dom';
 import { ACCEPTED_FILE_TYPES, formatBytes } from '../../utils/fileValidation';
 
@@ -23,51 +24,76 @@ const paths = {
   download: <><path d="M12 4v11m0 0 4-4m-4 4-4-4" /><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2" /></>,
   trash: <><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V4h6v3" /></>,
 };
-const Icon = ({ name, className = '' }) => (
+type IconName = keyof typeof paths;
+const Icon = ({ name, className = '' }: { name: IconName; className?: string }) => (
   <svg className={className} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>
 );
 
-export function documentKind(file) {
+export type DocumentKind = 'pdf' | 'image' | 'sheet' | 'code' | 'other';
+export function documentKind(file: DocumentFile): DocumentKind {
   const type = file.file_type || '';
-  const ext = (file.file_name || '').split('.').pop()?.toLowerCase();
+  const ext = (file.file_name || '').split('.').pop()?.toLowerCase() ?? '';
   if (type === 'application/pdf' || ext === 'pdf') return 'pdf';
   if (type.startsWith('image/') || ['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext)) return 'image';
   if (ext === 'csv') return 'sheet';
   if (['md', 'txt'].includes(ext)) return 'code';
   return 'other';
 }
-export function documentStatus(file, indexedIds = [], indexingId = null) {
+export type DocumentStatusValue = 'indexed' | 'not-indexed' | 'processing' | 'failed';
+export function documentStatus(file: DocumentFile, indexedIds: string[] = [], indexingId: string | null = null): DocumentStatusValue {
   if (indexingId === file.id || file.ingestion_status === 'processing') return 'processing';
   if (file.ingestion_status === 'failed') return 'failed';
   if (indexedIds.includes(file.id) || file.indexed_at) return 'indexed';
   return 'not-indexed';
 }
-export function extractionLabel(file) {
+export function extractionLabel(file: DocumentFile): string | null {
   return file.extraction_method === 'ai' ? 'AI-extracted' : null;
 }
-function Status({ status }) {
-  const map = { indexed: ['check', 'Indexed'], 'not-indexed': ['clock', 'Not indexed'], processing: ['loader', 'Processing'], failed: ['alert', 'Failed'] };
+function Status({ status }: { status: DocumentStatusValue }) {
+  const map: Record<DocumentStatusValue, [IconName, string]> = { indexed: ['check', 'Indexed'], 'not-indexed': ['clock', 'Not indexed'], processing: ['loader', 'Processing'], failed: ['alert', 'Failed'] };
   const [icon, label] = map[status];
   return <span className={`doc-status ${status}`}><Icon name={icon} className={status === 'processing' ? 'spin' : ''} />{label}</span>;
 }
 
+export interface DocumentsPageProps {
+  files?: DocumentFile[];
+  selectedFiles?: string[];
+  indexedIds?: string[];
+  indexingId?: string | null;
+  uploadProgress?: string;
+  loading?: boolean;
+  error?: string;
+  wouldExceedLimit?: (fileId: string) => boolean;
+  onToggleFile: (fileId: string) => void;
+  onSelectFiles: (ids: string[]) => void;
+  onIndexFile: (fileId: string) => void;
+  onDeleteFile: (fileId: string) => Promise<boolean> | boolean;
+  onUploadFile: (file: File) => Promise<void> | void;
+  onRetryFile: (file: DocumentFile) => void;
+  onRetryLoad?: () => void;
+  onChatWithSelected: (ids: string[]) => void;
+  onPreviewFile?: (file: DocumentFile) => void;
+  onDownloadFile?: (file: DocumentFile) => void;
+  onSelectForChat?: (fileId: string) => void;
+}
+
 export default function DocumentsPage({
-  files = [], selectedFiles = [], indexedIds = [], indexingId, uploadProgress,
+  files = [], selectedFiles = [], indexedIds = [], indexingId = null, uploadProgress,
   loading = false, error = '', wouldExceedLimit = () => false,
   onToggleFile, onSelectFiles, onIndexFile, onDeleteFile, onUploadFile,
   onRetryFile, onRetryLoad, onChatWithSelected, onPreviewFile, onDownloadFile, onSelectForChat,
-}) {
+}: DocumentsPageProps) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [dragging, setDragging] = useState(false);
-  const [menuId, setMenuId] = useState(null);
-  const [menuPos, setMenuPos] = useState(null);
-  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [menuPos, setMenuPos] = useState<CSSProperties | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DocumentFile | null>(null);
   const [deleting, setDeleting] = useState(false);
   const dragDepth = useRef(0);
-  const selectAllRef = useRef(null);
-  const menuRef = useRef(null);
-  const menuPanelRef = useRef(null);
+  const selectAllRef = useRef<HTMLInputElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuPanelRef = useRef<HTMLDivElement>(null);
   const statuses = useMemo(() => new Map(files.map((f) => [f.id, documentStatus(f, indexedIds, indexingId)])), [files, indexedIds, indexingId]);
   const indexedCount = files.filter((f) => statuses.get(f.id) === 'indexed').length;
   const visible = files.filter((file) => {
@@ -83,10 +109,11 @@ export default function DocumentsPage({
   useEffect(() => { if (selectAllRef.current) selectAllRef.current.indeterminate = visibleSelected > 0 && !allVisibleSelected; }, [visibleSelected, allVisibleSelected]);
   useEffect(() => {
     if (!menuId) return undefined;
-    const close = (e) => {
-      if (!menuRef.current?.contains(e.target) && !menuPanelRef.current?.contains(e.target)) setMenuId(null);
+    const close = (e: PointerEvent) => {
+      const target = e.target instanceof Node ? e.target : null;
+      if (!menuRef.current?.contains(target) && !menuPanelRef.current?.contains(target)) setMenuId(null);
     };
-    const key = (e) => { if (e.key === 'Escape') setMenuId(null); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuId(null); };
     const dismiss = () => setMenuId(null);
     document.addEventListener('pointerdown', close);
     document.addEventListener('keydown', key);
@@ -101,7 +128,7 @@ export default function DocumentsPage({
       window.removeEventListener('resize', dismiss);
     };
   }, [menuId]);
-  const toggleMenu = (file, event) => {
+  const toggleMenu = (file: DocumentFile, event: MouseEvent<HTMLButtonElement>) => {
     if (menuId === file.id) { setMenuId(null); return; }
     const rect = event.currentTarget.getBoundingClientRect();
     const menuHeight = 248;
@@ -112,12 +139,13 @@ export default function DocumentsPage({
     });
     setMenuId(file.id);
   };
-  const uploadMany = async (list) => { for (const file of Array.from(list || [])) await onUploadFile(file); };
+  const uploadMany = async (list: FileList | null | undefined) => { for (const file of Array.from(list || [])) await onUploadFile(file); };
   const toggleAll = () => {
     if (allVisibleSelected) onSelectFiles(selectedFiles.filter((id) => !visible.some((f) => f.id === id)));
     else onSelectFiles([...new Set([...selectedFiles, ...visible.map((f) => f.id)])]);
   };
   const confirmDelete = async () => {
+    if (!deleteTarget) return;
     setDeleting(true);
     const ok = await onDeleteFile(deleteTarget.id);
     setDeleting(false);
@@ -136,7 +164,7 @@ export default function DocumentsPage({
           <label className="documents-primary-btn" htmlFor="documents-upload-input"><Icon name="upload" />Upload files</label>
         </header>
         <div className="documents-stats" aria-label="Document statistics">
-          {[['files', files.length, 'Total files'], ['check', indexedCount, 'Indexed'], ['clock', files.length - indexedCount, 'Not indexed']].map(([icon, value, label]) => (
+          {([['files', files.length, 'Total files'], ['check', indexedCount, 'Indexed'], ['clock', files.length - indexedCount, 'Not indexed']] as [IconName, number, string][]).map(([icon, value, label]) => (
             <article className="documents-stat" key={label}><Icon name={icon} /><strong>{loading ? '…' : value}</strong><span>{label}</span></article>
           ))}
         </div>
@@ -166,7 +194,7 @@ export default function DocumentsPage({
               )) : visible.map((file) => {
                 const selected = selectedFiles.includes(file.id);
                 const kind = documentKind(file);
-                const status = statuses.get(file.id);
+                const status = statuses.get(file.id) ?? 'not-indexed';
                 const icon = kind === 'image' ? 'image' : kind === 'sheet' ? 'sheet' : kind === 'code' ? 'code' : 'files';
                 return (
                   <tr key={file.id} className={selected ? 'selected' : ''}>
@@ -174,7 +202,7 @@ export default function DocumentsPage({
                     <td><div className="doc-file-cell">
                       <span className={`doc-file-icon ${kind}`}><Icon name={icon} /></span>
                       <span className="doc-file-text"><strong title={file.file_name}>{file.file_name}</strong>
-                        <small>{formatBytes(file.file_size || 0)}{Number.isFinite(file.token_estimate) ? ` · ${file.token_estimate.toLocaleString()} tokens` : ''}{file.page_count ? ` · ${file.page_count} pages` : ''}{extractionLabel(file) ? ` · ${extractionLabel(file)}` : ''}</small>
+                        <small>{formatBytes(file.file_size || 0)}{file.token_estimate != null && Number.isFinite(file.token_estimate) ? ` · ${file.token_estimate.toLocaleString()} tokens` : ''}{file.page_count ? ` · ${file.page_count} pages` : ''}{extractionLabel(file) ? ` · ${extractionLabel(file)}` : ''}</small>
                       </span></div></td>
                     <td><Status status={status} /></td>
                     <td className="doc-actions-cell">

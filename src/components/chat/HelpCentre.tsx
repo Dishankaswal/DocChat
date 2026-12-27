@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState, type ReactElement } from 'react';
 import { HELP_ARTICLES, HELP_CATEGORIES, searchHelpArticles } from './helpContent';
 import { isMacPlatform, shortcutModifierLabel } from '../../hooks/useKeyboardShortcuts';
 
@@ -6,8 +6,8 @@ import { isMacPlatform, shortcutModifierLabel } from '../../hooks/useKeyboardSho
 const iconProps = {
   viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75,
   strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
-};
-const ICONS = {
+} as const;
+const ICONS: Record<string, ReactElement> = {
   lifebuoy: (
     <svg {...iconProps} data-icon="life-buoy">
       <circle cx="12" cy="12" r="10" /><circle cx="12" cy="12" r="4" />
@@ -50,7 +50,7 @@ const ICONS = {
   ),
 };
 
-function ShortcutKeys({ keys, label }) {
+function ShortcutKeys({ keys, label }: { keys: string[]; label: string }) {
   return (
     <span className="help-shortcut-keys" role="img" aria-label={label}>
       {keys.map((key) => (
@@ -62,10 +62,10 @@ function ShortcutKeys({ keys, label }) {
 
 export default function HelpCentre() {
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState(null);
-  const [openIds, setOpenIds] = useState(() => new Set());
-  const searchRef = useRef(null);
-  const resultsRef = useRef(null);
+  const [category, setCategory] = useState<string | null>(null);
+  const [openIds, setOpenIds] = useState<Set<string>>(() => new Set());
+  const searchRef = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<HTMLHeadingElement>(null);
 
   const searching = query.trim().length > 0;
   const results = useMemo(
@@ -80,14 +80,14 @@ export default function HelpCentre() {
     setCategory(null);
   };
 
-  const chooseCategory = (id) => {
+  const chooseCategory = (id: string) => {
     setCategory(id);
     // Reveal the filtered articles; focus moves to the results
     // heading so keyboard users land on the new content.
     requestAnimationFrame(() => resultsRef.current?.focus());
   };
 
-  const toggleArticle = (id) => {
+  const toggleArticle = (id: string) => {
     setOpenIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);

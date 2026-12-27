@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type DragEvent, type FormEvent } from 'react';
+import type { DocumentFile } from '../../types/domain';
 import { ACCEPTED_FILE_TYPES } from '../../utils/fileValidation';
 import { fileTokenEstimate } from '../../data/docchatRepository';
 
@@ -20,10 +21,29 @@ function DocumentIllustration() {
 }
 
 
+export interface DocumentPanelProps {
+  files: DocumentFile[];
+  selectedFiles: string[];
+  indexedIds: string[];
+  indexingId: string | null;
+  uploadProgress: string;
+  wouldExceedLimit: (fileId: string) => boolean;
+  onToggleFile: (fileId: string) => void;
+  onIndexFile: (fileId: string) => void;
+  onDeleteFile: (fileId: string) => void;
+  onUploadFile: (file: File) => void;
+  onRetryFile: (file: DocumentFile) => void;
+}
+
+export interface FilesColumnProps extends DocumentPanelProps {
+  selectedTokens: number;
+  onOpenFile?: (file: DocumentFile) => void;
+}
+
 export function FilesColumn({
   files, selectedFiles, selectedTokens, indexedIds, indexingId, uploadProgress,
   wouldExceedLimit, onToggleFile, onIndexFile, onDeleteFile, onUploadFile, onRetryFile, onOpenFile,
-}) {
+}: FilesColumnProps) {
   const [query, setQuery] = useState('');
   const [dragging, setDragging] = useState(false);
   const visible = files.filter((f) => f.file_name.toLowerCase().includes(query.trim().toLowerCase()));
@@ -44,7 +64,7 @@ export function FilesColumn({
         <h2 id="files-heading">Files</h2>
         <input
           type="file" id="files-upload-input" accept={ACCEPTED_FILE_TYPES} style={{ display: 'none' }}
-          onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) onUploadFile(f); }}
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) onUploadFile(f); }}
         />
         <label htmlFor="files-upload-input" className="files-upload-pill">
           <UploadIcon /> Upload
@@ -130,11 +150,11 @@ export function DocumentsPanel({
   onUploadFile,
   onRetryFile,
   onOpenChat,
-}) {
+}: DocumentPanelProps & { onOpenChat: () => void }) {
   const [dragging, setDragging] = useState(false);
   const dragDepth = useRef(0);
 
-  const handleDrop = (e) => {
+  const handleDrop = (e: DragEvent<HTMLElement>) => {
     e.preventDefault();
     dragDepth.current = 0;
     setDragging(false);
@@ -142,8 +162,8 @@ export function DocumentsPanel({
     if (file) onUploadFile(file);
   };
   const dragProps = {
-    onDragEnter: (e) => { e.preventDefault(); dragDepth.current += 1; setDragging(true); },
-    onDragOver: (e) => e.preventDefault(),
+    onDragEnter: (e: DragEvent<HTMLElement>) => { e.preventDefault(); dragDepth.current += 1; setDragging(true); },
+    onDragOver: (e: DragEvent<HTMLElement>) => e.preventDefault(),
     onDragLeave: () => { dragDepth.current -= 1; if (dragDepth.current <= 0) setDragging(false); },
     onDrop: handleDrop,
   };
@@ -154,7 +174,7 @@ export function DocumentsPanel({
       accept={ACCEPTED_FILE_TYPES}
       style={{ display: 'none' }}
       onChange={(e) => {
-        const file = e.target.files[0];
+        const file = e.target.files?.[0];
         e.target.value = '';
         if (file) onUploadFile(file);
       }}
@@ -270,13 +290,20 @@ export function DocumentsPanel({
   );
 }
 
-export function NewChatPanel({ hasDocuments, loading, onSendPrompt, onOpenChat }) {
+export interface NewChatPanelProps {
+  hasDocuments: boolean;
+  loading: boolean;
+  onSendPrompt: (prompt: string) => void;
+  onOpenChat: () => void;
+}
+
+export function NewChatPanel({ hasDocuments, loading, onSendPrompt, onOpenChat }: NewChatPanelProps) {
   const [question, setQuestion] = useState('');
   const prompts = [
     'What is this document about?',
     'Summarise the key points.',
   ];
-  const submit = (e) => {
+  const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const text = question.trim();
     if (!text) { onOpenChat(); return; }

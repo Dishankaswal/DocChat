@@ -20,7 +20,7 @@ describe('portal and overlay stacking audit', () => {
     expect(shell).toBe(9999);
     // The only createPortal call sites in the app.
     const sources = readdirSync('src/components/chat')
-      .filter((name) => name.endsWith('.jsx'))
+      .filter((name) => name.endsWith('.jsx') || name.endsWith('.tsx'))
       .map((name) => read(`src/components/chat/${name}`))
       .join('\n');
     expect(sources.match(/createPortal\(/g)).toHaveLength(3);
