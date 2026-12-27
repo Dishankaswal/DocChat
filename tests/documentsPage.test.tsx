@@ -50,6 +50,33 @@ describe('My Documents page', () => {
     expect(css).toMatch(/\.doc-status \{[^}]*max-width: 100%;[^}]*overflow: hidden;/);
   });
 
+
+  it('keeps loaded documents visible while revalidating instead of skeleton rows', () => {
+    const { container } = render(<DocumentsPage {...props({ loading: true })} />);
+    expect(screen.getByText('Resume.pdf')).toBeTruthy();
+    expect(container.querySelectorAll('.doc-skeleton-row')).toHaveLength(0);
+    expect(must(screen.getByText('Total files').previousSibling).textContent).toBe('4');
+  });
+
+  it('shows skeletons only during genuine initial loading with no documents', () => {
+    const { container } = render(<DocumentsPage {...props({ loading: true, files: [], selectedFiles: [], indexedIds: [] })} />);
+    expect(container.querySelectorAll('.doc-skeleton-row')).toHaveLength(4);
+  });
+
+  it('has a single route entrance animation with no competing mount animation', () => {
+    const workspace = readFileSync('src/styles/workspace.css', 'utf8');
+    const motion = readFileSync('src/styles/motion.css', 'utf8');
+    const chat = readFileSync('src/components/ChatInterface.tsx', 'utf8');
+    // Regression: documents-workspace also carried ui-page-in, so when
+    // the route-enter class was removed after 300ms the animation-name
+    // changed and a second fade restarted from opacity 0 (the blink).
+    expect(workspace).not.toMatch(/\.documents-workspace[^}]*animation:/);
+    expect(motion).toContain('.route-enter-forward');
+    expect(chat).toContain("documents-workspace ${routeMotion.className}");
+    // Document skeletons track the files request, not chat history.
+    expect(chat).toContain("loading={chat.filesStatus === 'loading'}");
+  });
+
   it('searches, filters, clears and shows no-results reset', () => {
     render(<DocumentsPage {...props()} />);
     fireEvent.change(screen.getByLabelText('Search documents'), { target: { value: 'LION' } });

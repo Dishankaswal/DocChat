@@ -2817,7 +2817,10 @@
 @keyframes ui-page-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes ui-chip-in { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
 @keyframes ui-menu-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-.fullscreen-chat.proposed-layout .documents-workspace, .fullscreen-chat.proposed-layout .app-panel-scroll { animation: ui-page-in var(--motion-base) var(--ease-out); }
+/* The documents region entrance is owned by the shared route motion
+   (route-enter-* in motion.css). A second mount animation here would
+   restart from opacity 0 when the route class is removed, blinking. */
+.fullscreen-chat.proposed-layout .app-panel-scroll { animation: ui-page-in var(--motion-base) var(--ease-out); }
 .fullscreen-chat.proposed-layout .chat-empty-state { animation: ui-page-in var(--motion-slow) var(--ease-out); }
 .fullscreen-chat.proposed-layout .selected-doc-chip { animation: ui-chip-in var(--motion-fast) var(--ease-out); }
 .fullscreen-chat.proposed-layout .account-popover, .fullscreen-chat.proposed-layout .documents-row-menu { animation: ui-menu-in var(--motion-fast) var(--ease-out); }
@@ -2833,7 +2836,7 @@
   .fullscreen-chat.proposed-layout .viewer-divider, .fullscreen-chat.proposed-layout .sidebar-resize-handle { cursor: ew-resize; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .fullscreen-chat.proposed-layout .documents-workspace, .fullscreen-chat.proposed-layout .app-panel-scroll, .fullscreen-chat.proposed-layout .chat-empty-state, .fullscreen-chat.proposed-layout .selected-doc-chip, .fullscreen-chat.proposed-layout .account-popover, .fullscreen-chat.proposed-layout .documents-row-menu, .fullscreen-chat.proposed-layout .pdf-skeleton span { animation: none; }
+  .fullscreen-chat.proposed-layout .app-panel-scroll, .fullscreen-chat.proposed-layout .chat-empty-state, .fullscreen-chat.proposed-layout .selected-doc-chip, .fullscreen-chat.proposed-layout .account-popover, .fullscreen-chat.proposed-layout .documents-row-menu, .fullscreen-chat.proposed-layout .pdf-skeleton span { animation: none; }
   .fullscreen-chat.proposed-layout, .fullscreen-chat.proposed-layout .chat-workspace.viewer-open .document-viewer { transition: none; }
 }
 

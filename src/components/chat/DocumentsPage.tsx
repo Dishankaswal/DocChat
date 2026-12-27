@@ -151,6 +151,9 @@ export default function DocumentsPage({
     setDeleting(false);
     if (ok !== false) setDeleteTarget(null);
   };
+  // Skeletons are for genuine initial loading only: once documents
+  // are loaded they stay visible during background revalidation.
+  const showSkeleton = loading && files.length === 0;
   const hasProcessing = [...statuses.values()].includes('processing');
   const hasFailed = [...statuses.values()].includes('failed');
   const selectedNotIndexed = selectedFiles.some((id) => statuses.get(id) !== 'indexed');
@@ -165,7 +168,7 @@ export default function DocumentsPage({
         </header>
         <div className="documents-stats" aria-label="Document statistics">
           {([['files', files.length, 'Total files'], ['check', indexedCount, 'Indexed'], ['clock', files.length - indexedCount, 'Not indexed']] as [IconName, number, string][]).map(([icon, value, label]) => (
-            <article className="documents-stat" key={label}><Icon name={icon} /><strong>{loading ? '…' : value}</strong><span>{label}</span></article>
+            <article className="documents-stat" key={label}><Icon name={icon} /><strong>{showSkeleton ? '…' : value}</strong><span>{label}</span></article>
           ))}
         </div>
         <div className="documents-toolbar">
@@ -189,7 +192,7 @@ export default function DocumentsPage({
               <th>File name</th><th className="doc-status-col">Status</th><th className="doc-actions-col"><span className="sr-only">Actions</span></th>
             </tr></thead>
             <tbody>
-              {loading ? Array.from({ length: 4 }, (_, i) => (
+              {showSkeleton ? Array.from({ length: 4 }, (_, i) => (
                 <tr key={i} className="doc-skeleton-row" aria-hidden="true"><td><span /></td><td><span className="wide" /></td><td><span /></td><td /></tr>
               )) : visible.map((file) => {
                 const selected = selectedFiles.includes(file.id);
@@ -230,7 +233,7 @@ export default function DocumentsPage({
               })}
             </tbody>
           </table>
-          {!loading && !error && visible.length === 0 && (
+          {!showSkeleton && !error && visible.length === 0 && (
             <div className="documents-empty-state">
               <h2>{files.length === 0 ? 'No documents yet' : 'No matching documents'}</h2>
               <p>{files.length === 0 ? 'Upload your first document to start asking questions.' : 'Try adjusting your search or filters.'}</p>

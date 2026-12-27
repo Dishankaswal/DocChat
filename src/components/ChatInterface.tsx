@@ -696,7 +696,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
               indexedIds={chat.indexedIds}
               indexingId={chat.indexingId}
               uploadProgress={chat.uploadProgress}
-              loading={chat.initialLoading}
+              loading={chat.filesStatus === 'loading'}
               error={chat.filesError}
               wouldExceedLimit={chat.wouldExceedLimit}
               onToggleFile={chat.toggleFileSelection}
