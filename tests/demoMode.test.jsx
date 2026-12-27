@@ -6,7 +6,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
-import DemoMode from '../src/components/DemoMode.jsx';
+import DemoMode from '../src/components/DemoMode.tsx';
 import ErrorBoundary from '../src/components/ErrorBoundary.tsx';
 
 describe('guided demo', () => {

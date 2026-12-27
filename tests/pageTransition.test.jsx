@@ -241,7 +241,7 @@ describe('guided demo crossfade', () => {
     const { container } = render(<App />);
     await screen.findByRole('button', { name: 'Sign in' });
     const canvas = container.querySelector('.lp-fluid');
-    await import('../src/components/DemoMode.jsx');
+    await import('../src/components/DemoMode.tsx');
     fireEvent.click(screen.getAllByRole('button', { name: /Try the demo/ })[0]);
     expect(await screen.findByText('Explore a document.')).toBeTruthy();
     expect(container.querySelector('.gd-page.page-enter')).toBeTruthy();

@@ -197,9 +197,9 @@ describe('appearance preference', () => {
     // Landing, auth, demo, sidebar and settings all write the same
     // explicit preference, so the choice is consistent everywhere.
     for (const path of [
-      'src/components/LandingPage.jsx',
+      'src/components/LandingPage.tsx',
       'src/components/SignInPage.tsx',
-      'src/components/DemoMode.jsx',
+      'src/components/DemoMode.tsx',
       'src/components/chat/Sidebar.jsx',
       'src/components/chat/SettingsPage.jsx',
     ]) {
