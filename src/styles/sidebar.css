@@ -2022,3 +2022,30 @@
 @media (prefers-reduced-motion: reduce) {
   .chat-search-body, .chat-search-overlay.closing, .chat-search-dialog.closing { transition: none; }
 }
+
+/* Profile row refinement: sit 7px lower without changing the
+   footer height, and centre the hover surface in the sidebar.
+   The 1px width correction offsets the sidebar border so the
+   grey background has equal margins on both sides at every
+   expanded or resized width; balanced inline padding keeps the
+   avatar and chevron the same distance from its edges. */
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account-wrap {
+  margin-top: 7px;
+  margin-bottom: -7px;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar .sidebar-account,
+.fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-account {
+  width: calc(100% - 1px);
+  margin-left: auto;
+  margin-right: 0;
+  padding: 6px 8px;
+  box-sizing: border-box;
+}
+.fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-account {
+  justify-content: center;
+}
+@media (max-width: 768px) {
+  .fullscreen-chat.proposed-layout .minimalist-sidebar.collapsed .sidebar-account {
+    justify-content: flex-start;
+  }
+}

@@ -795,3 +795,62 @@
   .proposed-layout .settings-panel-enter,
   .proposed-layout .settings-sessions-reveal { animation: none; }
 }
+
+/* Editable username: controls keep the account card geometry.
+   The message line reserves its height so validation and success
+   text never shift the email row or the sections below. */
+.proposed-layout .settings-username-field {
+  align-items: center;
+}
+.proposed-layout .settings-username-field > label {
+  color: var(--text-secondary);
+}
+.proposed-layout .settings-username-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.proposed-layout .settings-username-input {
+  width: min(260px, 42vw);
+  height: 37px;
+  text-align: right;
+  box-sizing: border-box;
+  transition: border-color var(--motion-fast) var(--ease-standard), background-color var(--motion-fast) var(--ease-standard);
+}
+.proposed-layout .settings-username-input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+.proposed-layout .settings-username-input[aria-invalid="true"] {
+  border-color: var(--destructive-border);
+}
+.proposed-layout .settings-username-message {
+  min-height: 18px;
+  margin: 6px 0 10px;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: right;
+  color: var(--text-secondary);
+}
+.proposed-layout .settings-username-message.error {
+  color: var(--destructive);
+}
+@media (max-width: 640px) {
+  .proposed-layout .settings-username-field {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .proposed-layout .settings-username-controls,
+  .proposed-layout .settings-username-input {
+    width: 100%;
+  }
+  .proposed-layout .settings-username-input {
+    flex: 1 1 auto;
+    text-align: left;
+  }
+  .proposed-layout .settings-username-message {
+    text-align: left;
+  }
+}

@@ -13,6 +13,7 @@ import {
   storedThemePreference,
 } from '../../utils/theme';
 import { fetchFunction } from '../../utils/authHeaders';
+import { USERNAME_MAX_LENGTH, normalizeUsername, validateUsername } from '../../utils/username';
 import { createSessionLimit, getCachedSessions, prefetchSessions, invalidateSessionsCache } from '../../utils/sessionLimit';
 import { formatSessionWhen } from '../DeviceLimit';
 import Turnstile, { TURNSTILE_SITE_KEY } from '../Turnstile';
@@ -589,9 +590,44 @@ function ActiveSessions({ sessionClient = defaultSessionClient, onSignOut, captc
   );
 }
 
-function AccountSection({ userDisplayName, username, userEmail, avatarUrl, onSignOut, sessionClient, captchaSiteKey }) {
+function AccountSection({ userDisplayName, username, userEmail, avatarUrl, onSignOut, onUsernameChange, updateUsername, sessionClient, captchaSiteKey }) {
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState('');
+  const savedUsername = username || userDisplayName || '';
+  const [usernameDraft, setUsernameDraft] = useState(savedUsername);
+  const [usernameSaving, setUsernameSaving] = useState(false);
+  const [usernameError, setUsernameError] = useState('');
+  const [usernameStatus, setUsernameStatus] = useState('');
+  const [previousSavedUsername, setPreviousSavedUsername] = useState(savedUsername);
+  if (savedUsername !== previousSavedUsername) {
+    setPreviousSavedUsername(savedUsername);
+    setUsernameDraft(savedUsername);
+  }
+  const usernameChanged = normalizeUsername(usernameDraft) !== normalizeUsername(savedUsername);
+
+  const saveUsername = async (event) => {
+    event.preventDefault();
+    if (usernameSaving || !usernameChanged) return;
+    const { username: nextUsername, error: validationError } = validateUsername(usernameDraft);
+    if (validationError) {
+      setUsernameStatus('');
+      setUsernameError(validationError);
+      return;
+    }
+    setUsernameSaving(true);
+    setUsernameError('');
+    setUsernameStatus('');
+    try {
+      const saved = await updateUsername(nextUsername);
+      setUsernameDraft(saved);
+      onUsernameChange?.(saved);
+      setUsernameStatus('Username updated.');
+    } catch (err) {
+      setUsernameError(err?.message || 'Username could not be updated. Please try again.');
+    } finally {
+      setUsernameSaving(false);
+    }
+  };
   const initials = (userDisplayName || 'DocChat')
     .split(/\s+/).filter(Boolean).slice(0, 2)
     .map((part) => part[0]).join('').toUpperCase();
@@ -625,18 +661,54 @@ function AccountSection({ userDisplayName, username, userEmail, avatarUrl, onSig
           </span>
         </div>
         <div className="settings-separator" role="separator" />
-        <dl className="settings-fields">
-          <div className="settings-field">
-            <dt>Username</dt>
-            <dd>{username || userDisplayName}</dd>
+        <form className="settings-username-form" onSubmit={saveUsername} noValidate>
+          <div className="settings-field settings-username-field">
+            <label htmlFor="settings-username">Username</label>
+            <span className="settings-username-controls">
+              <input
+                id="settings-username"
+                className="settings-input settings-username-input"
+                type="text"
+                value={usernameDraft}
+                maxLength={USERNAME_MAX_LENGTH}
+                autoComplete="username"
+                aria-invalid={usernameError ? true : undefined}
+                aria-describedby="settings-username-message"
+                disabled={usernameSaving}
+                onChange={(event) => {
+                  setUsernameDraft(event.target.value);
+                  setUsernameError('');
+                  setUsernameStatus('');
+                }}
+              />
+              <button
+                type="submit"
+                className="settings-btn settings-btn-outline settings-btn-nowrap"
+                aria-label="Save username"
+                disabled={usernameSaving || !usernameChanged}
+                aria-busy={usernameSaving || undefined}
+              >
+                {usernameSaving ? 'Saving' : 'Save'}
+              </button>
+            </span>
           </div>
-          {userEmail && (
+          <p
+            id="settings-username-message"
+            className={`settings-username-message${usernameError ? ' error' : ''}`}
+            role={usernameError ? 'alert' : 'status'}
+            aria-live="polite"
+          >
+            {usernameError || usernameStatus}
+          </p>
+        </form>
+        {userEmail && (
+          <dl className="settings-fields">
             <div className="settings-field">
               <dt>Email address</dt>
               <dd>{userEmail}</dd>
             </div>
-          )}
-        </dl>
+          </dl>
+        )}
       </div>
 
       <ActiveSessions sessionClient={sessionClient} onSignOut={onSignOut} captchaSiteKey={captchaSiteKey} />
@@ -864,6 +936,8 @@ export default function SettingsPage({
   onSignOut,
   onAccountDeleted,
   deleteAccount = (password, captchaToken) => authRepository.deleteAccount(password, captchaToken),
+  updateUsername = (value) => authRepository.updateUsername(value),
+  onUsernameChange,
   sessionClient,
   captchaSiteKey,
   settingsTab = 'general',
@@ -945,6 +1019,8 @@ export default function SettingsPage({
             userEmail={userEmail}
             avatarUrl={avatarUrl}
             onSignOut={onSignOut}
+            onUsernameChange={onUsernameChange}
+            updateUsername={updateUsername}
             sessionClient={sessionClient}
             captchaSiteKey={captchaSiteKey}
           />

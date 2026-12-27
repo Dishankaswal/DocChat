@@ -164,10 +164,10 @@ describe('account tab and sign out', () => {
     expect(screen.getByText('Your account')).toBeTruthy();
     expect(screen.getByText('Dishank Aswal')).toBeTruthy();
     expect(screen.getByText('Personal account')).toBeTruthy();
-    expect(screen.getByText('dishankaswal')).toBeTruthy();
+    expect(screen.getByLabelText('Username').value).toBe('dishankaswal');
     expect(screen.getByText('dishank@example.com')).toBeTruthy();
     expect(document.querySelector('.settings-avatar').textContent).toBe('DA');
-    expect(screen.queryByRole('button', { name: /edit/i })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Save username' }).disabled).toBe(true);
   });
 
   it('signs out once with loading state and surfaces errors', async () => {

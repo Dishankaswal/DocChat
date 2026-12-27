@@ -3,6 +3,7 @@
 // Supabase still requires the URL on its dashboard allow-list, and
 // CAPTCHA (if enabled there) is a dashboard setting — see README.
 import supabase from '../supabaseClient';
+import { validateUsername } from '../utils/username';
 
 export function createAuthRepository(client = supabase, origin) {
   const redirectTo =
@@ -39,6 +40,18 @@ export function createAuthRepository(client = supabase, origin) {
       }),
 
     updatePassword: (password) => client.auth.updateUser({ password }),
+
+    // Persist the profile username in the signed-in user's own
+    // metadata. Validation runs again here so no caller can write
+    // an unchecked value, and the server only ever updates the
+    // account that owns the current session.
+    updateUsername: async (value) => {
+      const { username, error } = validateUsername(value);
+      if (error) throw new Error(error);
+      const result = await client.auth.updateUser({ data: { username } });
+      if (result?.error) throw result.error;
+      return username;
+    },
 
     // Server function verifies session + password and uses the
     // secret key from Netlify env only; 501 when not enabled.

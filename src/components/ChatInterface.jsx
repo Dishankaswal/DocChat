@@ -54,7 +54,7 @@ export function clampSidebarWidth(width, viewportWidth = window.innerWidth) {
   return Math.round(Math.max(SIDEBAR_MIN_WIDTH, Math.min(sidebarMaxWidth(viewportWidth), value)));
 }
 
-function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail, avatarUrl, onReady, route, onNavigate }) {
+function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail, avatarUrl, onUsernameChange, onReady, route, onNavigate }) {
   const chat = useDocChat(userId, route?.view === 'home' && !route?.chatId);
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     if (window.innerWidth <= 768) return false;
@@ -687,6 +687,7 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
               userEmail={userEmail}
               avatarUrl={avatarUrl}
               onSignOut={onLogout}
+              onUsernameChange={onUsernameChange}
               onAccountDeleted={onLogout}
               settingsTab={settingsTab}
               onTabChange={(tab) => onNavigate?.(

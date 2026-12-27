@@ -17,6 +17,11 @@ function formatEmailPrefix(email) {
 
 export function userDisplayName(user) {
   const metadata = user?.user_metadata || user?.metadata || {};
+  // An explicitly saved username is the profile name the user
+  // chose in Settings, so it wins over the sign-up name and is
+  // what the sidebar, popover and Settings all display.
+  const username = clean(metadata.username);
+  if (username) return username;
   const fullName = clean(metadata.full_name) || clean(metadata.name);
   if (fullName) return fullName;
   const firstLast = [clean(metadata.first_name), clean(metadata.last_name)]
