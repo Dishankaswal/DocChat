@@ -62,8 +62,8 @@ vi.mock('../src/data/docchatRepository.ts', () => ({
 }));
 
 import App from '../src/App.jsx';
-import MessageList from '../src/components/chat/MessageList.jsx';
-import DocumentViewer from '../src/components/chat/DocumentViewer.jsx';
+import MessageList from '../src/components/chat/MessageList.tsx';
+import DocumentViewer from '../src/components/chat/DocumentViewer.tsx';
 import { chunkText } from '../shared/rag.mjs';
 import { restoreFlattenedMarkdown } from '../src/utils/safeMarkdown.tsx';
 import { sanitizeCitations } from '../src/utils/citationPersistence.ts';

@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import MessageList from '../src/components/chat/MessageList.jsx';
+import MessageList from '../src/components/chat/MessageList.tsx';
 
 afterEach(() => {
   cleanup();

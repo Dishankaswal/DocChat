@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 vi.mock('../src/data/docchatRepository.ts', () => ({
   docChatRepository: { createSignedDocumentUrl: async () => null },
 }));
-import DocumentViewer from '../src/components/chat/DocumentViewer.jsx';
+import DocumentViewer from '../src/components/chat/DocumentViewer.tsx';
 afterEach(() => cleanup());
 
 const sidebarCss = readFileSync('src/styles/sidebar.css', 'utf8');

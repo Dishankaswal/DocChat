@@ -65,8 +65,8 @@ vi.mock('../src/data/docchatRepository.ts', () => ({
 }));
 
 import App from '../src/App.jsx';
-import Composer from '../src/components/chat/Composer.jsx';
-import DocumentViewer from '../src/components/chat/DocumentViewer.jsx';
+import Composer from '../src/components/chat/Composer.tsx';
+import DocumentViewer from '../src/components/chat/DocumentViewer.tsx';
 
 const workspaceCss = readFileSync('src/styles/workspace.css', 'utf8');
 const sidebarCss = readFileSync('src/styles/sidebar.css', 'utf8');
@@ -243,7 +243,7 @@ describe('source viewer width', () => {
   });
 
   it('pdf fit re-render is debounced and skipped while dragging', () => {
-    const src = readFileSync('src/components/chat/DocumentViewer.jsx', 'utf8');
+    const src = readFileSync('src/components/chat/DocumentViewer.tsx', 'utf8');
     expect(src).toContain('panelResizing');
     expect(src).toContain('ResizeObserver');
     expect(src).toContain('}, 120);');

@@ -3,7 +3,7 @@ import { createRef, useState } from 'react';
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import Composer from '../src/components/chat/Composer.jsx';
+import Composer from '../src/components/chat/Composer.tsx';
 
 afterEach(() => cleanup());
 

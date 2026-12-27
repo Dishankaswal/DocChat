@@ -4,9 +4,9 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import Sidebar from '../src/components/chat/Sidebar.jsx';
-import Composer from '../src/components/chat/Composer.jsx';
-import MessageList from '../src/components/chat/MessageList.jsx';
-import DocumentViewer from '../src/components/chat/DocumentViewer.jsx';
+import Composer from '../src/components/chat/Composer.tsx';
+import MessageList from '../src/components/chat/MessageList.tsx';
+import DocumentViewer from '../src/components/chat/DocumentViewer.tsx';
 
 vi.mock('../src/supabaseClient.ts', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },

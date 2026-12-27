@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import type { PDFDocumentLoadingTask, PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
+import type { Citation, DocumentFile } from '../../types/domain';
+import type { ExcerptHighlight } from '../../utils/pdfHighlight.ts';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { docChatRepository } from '../../data/docchatRepository';
@@ -6,7 +9,7 @@ import { restoreFlattenedMarkdown, safeMarkdownComponents } from '../../utils/sa
 import { excerptHighlights } from '../../utils/pdfHighlight.ts';
 
 const ZOOMS = [75, 100, 125, 150, 200];
-const iconProps = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
+const iconProps = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true } as const;
 const I = {
   file: <svg {...iconProps}><path d="M15 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M15 3v5h5" /></svg>,
   copy: <svg {...iconProps} data-icon="copy"><rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>,
@@ -21,45 +24,76 @@ const I = {
 const EXCERPT_MIN_HEIGHT = 72;
 const EXCERPT_DEFAULT_HEIGHT = 168;
 const PDF_MIN_HEIGHT = 180;
-function formatBytes(n) {
-  if (!Number.isFinite(n)) return null;
+function formatBytes(n: number | null | undefined): string | null {
+  if (n == null || !Number.isFinite(n)) return null;
   if (n < 1024) return `${n} B`;
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
-function readView(key) {
-  try { return key ? JSON.parse(sessionStorage.getItem(key)) || {} : {}; } catch { return {}; }
+interface StoredView {
+  citationKey?: unknown;
+  page?: unknown;
+  zoom?: unknown;
 }
-function DocumentViewer({ file, citation, onClose, panelResizing = false, preferenceKey }) {
+
+function readView(key: string | undefined): StoredView {
+  try {
+    if (!key) return {};
+    const parsed: unknown = JSON.parse(sessionStorage.getItem(key) || 'null');
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch { return {}; }
+}
+
+export type ViewerCitation = Partial<Citation> & {
+  page_number?: number;
+  chunk_index?: number;
+};
+
+export interface DocumentViewerProps {
+  file: DocumentFile | null;
+  citation?: ViewerCitation | null;
+  onClose: () => void;
+  panelResizing?: boolean;
+  preferenceKey?: string;
+}
+
+type PdfStatus = 'idle' | 'ready' | 'error';
+interface PdfState {
+  fileId: string | null;
+  status: PdfStatus;
+  total: number | null;
+  highlights: ExcerptHighlight[];
+}
+function DocumentViewer({ file, citation, onClose, panelResizing = false, preferenceKey }: DocumentViewerProps) {
   const citedPage = citation?.pageNumber ?? citation?.page_number ?? 1;
   const citationKey = `${citation?.documentId ?? ''}:${citation?.chunkIndex ?? citation?.chunk_index ?? ''}:${citedPage}`;
   const [pageState, setPageState] = useState(() => {
     const stored = readView(preferenceKey);
     const saved = stored.citationKey === citationKey ? stored.page : null;
-    return { key: citationKey, page: Number.isInteger(saved) && saved > 0 && (!file?.page_count || saved <= file.page_count) ? saved : citedPage };
+    return { key: citationKey, page: typeof saved === 'number' && Number.isInteger(saved) && saved > 0 && (!file?.page_count || saved <= file.page_count) ? saved : citedPage };
   });
   const page = pageState.key === citationKey ? pageState.page : citedPage;
-  const setPage = (next) => setPageState({ key: citationKey, page: next });
-  const [zoom, setZoom] = useState(() => {
+  const setPage = (next: number) => setPageState({ key: citationKey, page: next });
+  const [zoom, setZoom] = useState<number | 'fit'>(() => {
     const saved = readView(preferenceKey).zoom;
-    return ZOOMS.includes(saved) ? saved : 'fit';
+    return typeof saved === 'number' && ZOOMS.includes(saved) ? saved : 'fit';
   });
   useEffect(() => {
     if (!preferenceKey) return;
     try { sessionStorage.setItem(preferenceKey, JSON.stringify({ page, zoom, citationKey })); } catch { /* optional preference */ }
   }, [preferenceKey, page, zoom, citationKey]);
   const [attempt, setAttempt] = useState(0);
-  const [signed, setSigned] = useState({ fileId: null, url: null, error: false });
-  const [pdfState, setPdfState] = useState({ fileId: null, status: 'idle', total: null, highlights: [] });
-  const [imageUrl, setImageUrl] = useState(null);
-  const canvasRef = useRef(null);
-  const stageRef = useRef(null);
-  const pdfRef = useRef(null);
-  const viewerRef = useRef(null);
-  const headerRef = useRef(null);
-  const toolbarRef = useRef(null);
-  const excerptScrollRef = useRef(null);
+  const [signed, setSigned] = useState<{ fileId: string | null; url: string | null; error: boolean }>({ fileId: null, url: null, error: false });
+  const [pdfState, setPdfState] = useState<PdfState>({ fileId: null, status: 'idle', total: null, highlights: [] });
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const pdfRef = useRef<PDFDocumentProxy | null>(null);
+  const viewerRef = useRef<HTMLElement>(null);
+  const headerRef = useRef<HTMLDivElement>(null);
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const excerptScrollRef = useRef<HTMLDivElement>(null);
   // Excerpt/PDF split: the excerpt scroll height is the user's
   // preferred split, restored on refresh and kept while collapsed.
   const [excerptOpen, setExcerptOpen] = useState(true);
@@ -79,10 +113,10 @@ function DocumentViewer({ file, citation, onClose, panelResizing = false, prefer
   const zoomRef = useRef(zoom);
   const stageWidthRef = useRef(0);
   const pendingFitRef = useRef(false);
-  const fitTimerRef = useRef(null);
-  const [excerptCopy, setExcerptCopy] = useState({ content: null, state: 'idle' });
+  const fitTimerRef = useRef<number | undefined>(undefined);
+  const [excerptCopy, setExcerptCopy] = useState<{ content: string | null | undefined; state: 'idle' | 'copied' | 'failed' }>({ content: null, state: 'idle' });
   const excerptCopyState = excerptCopy.content === citation?.content ? excerptCopy.state : 'idle';
-  const timerRef = useRef(null);
+  const timerRef = useRef<number | undefined>(undefined);
   useEffect(() => () => {
     clearTimeout(timerRef.current);
     clearTimeout(fitTimerRef.current);
@@ -101,7 +135,7 @@ function DocumentViewer({ file, citation, onClose, panelResizing = false, prefer
     if (!viewer) return undefined;
     const update = () => {
       if (!viewer.clientHeight) return;
-      const summary = viewer.querySelector('.document-viewer-excerpt summary');
+      const summary = viewer.querySelector<HTMLElement>('.document-viewer-excerpt summary');
       const reserved = (headerRef.current?.offsetHeight || 0)
         + (summary?.offsetHeight || 0)
         + (toolbarRef.current?.offsetHeight || 0)
@@ -114,7 +148,7 @@ function DocumentViewer({ file, citation, onClose, panelResizing = false, prefer
     };
     update();
     window.addEventListener('resize', update);
-    let observer;
+    let observer: ResizeObserver | undefined;
     if (typeof ResizeObserver !== 'undefined') {
       observer = new ResizeObserver(update);
       observer.observe(viewer);
@@ -143,8 +177,8 @@ function DocumentViewer({ file, citation, onClose, panelResizing = false, prefer
   useEffect(() => {
     if (!signedUrl || !isPdf) return undefined;
     let cancelled = false;
-    let task;
-    const fileId = file.id;
+    let task: PDFDocumentLoadingTask | undefined;
+    const fileId = file?.id ?? '';
     (async () => {
       try {
         const [pdfjs, worker] = await Promise.all([
@@ -170,10 +204,10 @@ function DocumentViewer({ file, citation, onClose, panelResizing = false, prefer
 
   useEffect(() => {
     if (!signedUrl || !isImage) return undefined;
-    let cancelled = false; let objectUrl;
+    let cancelled = false; let objectUrl: string | undefined;
     fetch(signedUrl).then((r) => { if (!r.ok) throw new Error(); return r.blob(); })
       .then((blob) => { if (!cancelled) { objectUrl = URL.createObjectURL(blob); setImageUrl(objectUrl); } })
-      .catch(() => { if (!cancelled) setPdfState({ fileId: file.id, status: 'error', total: null, highlights: [] }); });
+      .catch(() => { if (!cancelled) setPdfState({ fileId: file?.id ?? null, status: 'error', total: null, highlights: [] }); });
     return () => { cancelled = true; if (objectUrl) URL.revokeObjectURL(objectUrl); setImageUrl(null); };
   }, [signedUrl, isImage, file?.id]);
 
@@ -221,7 +255,7 @@ function DocumentViewer({ file, citation, onClose, panelResizing = false, prefer
   useEffect(() => {
     const pdf = pdfRef.current;
     if (!pdf || pdfState.status !== 'ready' || !canvasRef.current) return undefined;
-    let cancelled = false; let renderTask;
+    let cancelled = false; let renderTask: RenderTask | undefined;
     (async () => {
       try {
         const pdfPage = await pdf.getPage(Math.min(page, pdf.numPages));
@@ -237,6 +271,7 @@ function DocumentViewer({ file, citation, onClose, panelResizing = false, prefer
         canvas.style.width = `${viewport.width}px`;
         canvas.style.height = `${viewport.height}px`;
         const ctx = canvas.getContext('2d');
+        if (!ctx) return;
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
         renderTask = pdfPage.render({ canvasContext: ctx, viewport });
         await renderTask.promise;
@@ -246,13 +281,16 @@ function DocumentViewer({ file, citation, onClose, panelResizing = false, prefer
           const unit = pdfPage.getViewport({ scale: 1 });
           // Item transforms are in unscaled page space; y grows upward
           // there, so convert against the unscaled viewport height.
-          const items = text.items.map((it) => ({ ...it, transform: [...it.transform.slice(0, 4), it.transform[4], unit.height - it.transform[5]] }));
+          const items = text.items.map((it) => ('str' in it
+            ? { ...it, transform: [...it.transform.slice(0, 4), it.transform[4] ?? 0, unit.height - (it.transform[5] ?? 0)] }
+            : { str: '', transform: [0, 0, 0, 0, 0, 0] }));
           if (!cancelled) setPdfState((s) => ({ ...s, highlights: excerptHighlights(items, citation.content, unit) }));
         } else if (!cancelled) {
           setPdfState((s) => (s.highlights.length ? { ...s, highlights: [] } : s));
         }
       } catch (err) {
-        if (!cancelled && err?.name !== 'RenderingCancelledException') {
+        const name = err && typeof err === 'object' && 'name' in err ? err.name : null;
+        if (!cancelled && name !== 'RenderingCancelledException') {
           setPdfState((s) => ({ ...s, status: 'error' }));
         }
       }
@@ -261,7 +299,7 @@ function DocumentViewer({ file, citation, onClose, panelResizing = false, prefer
   }, [pdfState.status, page, zoom, citedPage, citation?.content, renderTick]);
 
   if (!file) return null;
-  const clampPage = (next) => {
+  const clampPage = (next: number) => {
     const v = Number.isFinite(next) ? Math.round(next) : 1;
     setPage(Math.max(1, totalPages ? Math.min(v, totalPages) : v));
     // Manual navigation starts the new page at the top. Opening a
@@ -277,28 +315,28 @@ function DocumentViewer({ file, citation, onClose, panelResizing = false, prefer
   const excerptMaxHeight = () => {
     const viewer = viewerRef.current;
     if (!viewer?.clientHeight) return 480;
-    const summary = viewer.querySelector('.document-viewer-excerpt summary');
+    const summary = viewer.querySelector<HTMLElement>('.document-viewer-excerpt summary');
     const reserved = (headerRef.current?.offsetHeight || 0)
       + (summary?.offsetHeight || 0)
       + (toolbarRef.current?.offsetHeight || 0)
       + PDF_MIN_HEIGHT + 34;
     return Math.max(EXCERPT_MIN_HEIGHT, Math.min(560, viewer.clientHeight - reserved));
   };
-  const clampExcerptHeight = (height) => (Number.isFinite(height)
+  const clampExcerptHeight = (height: number) => (Number.isFinite(height)
     ? Math.round(Math.max(EXCERPT_MIN_HEIGHT, Math.min(excerptMaxHeight(), height)))
     : excerptHeight);
-  const persistExcerptHeight = (height) => {
+  const persistExcerptHeight = (height: number) => {
     try {
       window.localStorage.setItem('docchat-excerpt-height', String(height));
     } catch { /* storage unavailable: state still works for the session */ }
   };
-  const commitExcerptHeight = (height) => {
+  const commitExcerptHeight = (height: number) => {
     const next = clampExcerptHeight(height);
     setExcerptHeight(next);
     persistExcerptHeight(next);
     return next;
   };
-  const onExcerptDividerPointerDown = (event) => {
+  const onExcerptDividerPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     event.preventDefault();
     const divider = event.currentTarget;
     const startY = event.clientY;
@@ -309,7 +347,7 @@ function DocumentViewer({ file, citation, onClose, panelResizing = false, prefer
     // re-renders mid-drag and the PDF is never reloaded.
     let latest = startHeight;
     setExcerptDragging(true);
-    const move = (e) => {
+    const move = (e: globalThis.PointerEvent) => {
       latest = clampExcerptHeight(startHeight + e.clientY - startY);
       if (excerptScrollRef.current) {
         excerptScrollRef.current.style.height = `${latest}px`;
@@ -327,9 +365,9 @@ function DocumentViewer({ file, citation, onClose, panelResizing = false, prefer
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
   };
-  const onExcerptDividerKeyDown = (event) => {
+  const onExcerptDividerKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = event.shiftKey ? 40 : 16;
-    let next = null;
+    let next: number | null = null;
     if (event.key === 'ArrowDown') next = excerptHeight + step;
     else if (event.key === 'ArrowUp') next = excerptHeight - step;
     else if (event.key === 'Home') next = EXCERPT_MIN_HEIGHT;
@@ -338,7 +376,7 @@ function DocumentViewer({ file, citation, onClose, panelResizing = false, prefer
     event.preventDefault();
     commitExcerptHeight(next);
   };
-  const stepZoom = (dir) => {
+  const stepZoom = (dir: number) => {
     const current = zoom === 'fit' ? 100 : zoom;
     const idx = ZOOMS.reduce((best, z, i) => (Math.abs(z - current) < Math.abs(ZOOMS[best] - current) ? i : best), 0);
     setZoom(ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, idx + dir))]);

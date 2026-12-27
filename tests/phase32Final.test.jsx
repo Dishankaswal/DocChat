@@ -6,8 +6,8 @@ vi.mock('../src/data/docchatRepository.ts', () => ({
   docChatRepository: { createSignedDocumentUrl: vi.fn(async () => null) },
 }));
 
-import DocumentViewer from '../src/components/chat/DocumentViewer.jsx';
-import MessageList from '../src/components/chat/MessageList.jsx';
+import DocumentViewer from '../src/components/chat/DocumentViewer.tsx';
+import MessageList from '../src/components/chat/MessageList.tsx';
 import { restoreFlattenedMarkdown } from '../src/utils/safeMarkdown.tsx';
 
 afterEach(() => {

@@ -4,7 +4,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 afterEach(() => cleanup());
 import { readFileSync } from 'node:fs';
-import Composer from '../src/components/chat/Composer.jsx';
+import Composer from '../src/components/chat/Composer.tsx';
 import { excerptHighlights } from '../src/utils/pdfHighlight.ts';
 
 const css = readFileSync('src/styles/workspace.css', 'utf8');
@@ -70,7 +70,7 @@ describe('pdf viewer finishing', () => {
     expect(css).toContain('prefers-reduced-motion: reduce');
   });
   it('no iframe embed remains in the viewer', () => {
-    const src = readFileSync('src/components/chat/DocumentViewer.jsx', 'utf8');
+    const src = readFileSync('src/components/chat/DocumentViewer.tsx', 'utf8');
     expect(src).not.toContain('<iframe');
     expect(src).toContain("import('pdfjs-dist')");
     expect(src).toContain('Unable to load document preview');
