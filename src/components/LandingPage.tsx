@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type SVGProps } from 'react';
 import './LandingPage.css';
 import { useCursorRipple } from '../hooks/useCursorRipple';
 import { THEME_CHANGE_EVENT, resolvedTheme, setThemePreference } from '../utils/theme';
 
 // Lucide outline icons (ISC), inlined like the rest of the app.
-const ip = {
+const ip: SVGProps<SVGSVGElement> = {
   viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75,
   strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
 };
@@ -34,7 +34,9 @@ const I = {
   arrowUp: (<svg {...ip} data-icon="arrow-up"><path d="M12 19V5M5 12l7-7 7 7" /></svg>),
 };
 
-const FEATURES = [
+type IconName = keyof typeof I;
+
+const FEATURES: [IconName, string, string][] = [
   ['fileSearch', 'Intelligent retrieval', 'Retrieve relevant document sections using semantic search.'],
   ['book', 'Verifiable answers', 'Follow inline citations to supporting document content.'],
   ['files', 'Document management', 'Upload, search, manage and index your files.'],
@@ -43,7 +45,7 @@ const FEATURES = [
   ['panelRight', 'Integrated source viewer', 'Inspect supporting content alongside your conversation.'],
 ];
 
-const STEPS = [
+const STEPS: [string, IconName, string, string][] = [
   ['01', 'upload', 'Upload your documents', 'Add PDFs, images or supported text files.'],
   ['02', 'listChecks', 'Choose your context', 'Select the documents for your conversation.'],
   ['03', 'message', 'Ask questions', 'Get answers using relevant retrieved content.'],
@@ -78,14 +80,14 @@ const DEMO = [
   },
 ];
 
-const DATA_CARDS = [
+const DATA_CARDS: [IconName, string, string][] = [
   ['listChecks', 'You choose the context', 'Select the documents used for each conversation.'],
   ['folder', 'Manage your files', 'View and remove uploaded documents.'],
   ['shield', 'Account and privacy controls', 'Manage your account and available data controls.'],
 ];
 
 // Answers reuse the verified Help Centre facts.
-const FAQS = [
+const FAQS: [string, string][] = [
   ['What is DocChat?', 'DocChat is a document intelligence workspace. Upload your documents, select the ones a conversation should use, ask questions in natural language, and check every answer against its cited sources.'],
   ['Which file formats are supported?', 'PDF, PNG, JPG, JPEG, WebP and GIF files up to 4 MB each, plus TXT, Markdown and CSV files up to 1 MB each. Word documents are not supported, so export them to PDF first.'],
   ['How does DocChat generate answers?', 'DocChat uses retrieval-augmented generation. It searches your selected documents for the most relevant sections, then gives those sections to the language model as context so the answer is grounded in your files. Relevant document text is sent to Google Gemini to answer questions, so please do not upload sensitive documents.'],
@@ -96,13 +98,13 @@ const FAQS = [
   ['Can I try DocChat without signing in?', 'Yes. The guided demo uses a fictional sample tenancy agreement and needs no account and no uploads.'],
 ];
 
-function Logo({ size = 28 }) {
+function Logo({ size = 28 }: { size?: number }) {
   return (
     <span className="lp-logo" style={{ width: size, height: size }} aria-hidden="true">{I.logo}</span>
   );
 }
 
-function SectionHead({ label, title, description }) {
+function SectionHead({ label, title, description }: { label: string; title: string; description: string }) {
   return (
     <div className="lp-section-head" data-reveal>
       <p className="lp-label">{label}</p>
@@ -180,7 +182,7 @@ function InteractiveDemo() {
   const [copied, setCopied] = useState(false);
   const item = DEMO.find((entry) => entry.id === selectedId) || DEMO[0];
 
-  const choose = (id) => {
+  const choose = (id: string) => {
     setSelectedId(id);
     setSourcesOpen(true);
     setSourceOpen(true);
@@ -315,11 +317,19 @@ function Faq() {
   );
 }
 
-function LandingPage({ onSignIn, onGetStarted, onDemo, animateEnter = false, focusHeading = false }) {
+interface LandingPageProps {
+  onSignIn?: () => void;
+  onGetStarted?: () => void;
+  onDemo?: () => void;
+  animateEnter?: boolean;
+  focusHeading?: boolean;
+}
+
+function LandingPage({ onSignIn, onGetStarted, onDemo, animateEnter = false, focusHeading = false }: LandingPageProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [theme, setTheme] = useState(() => resolvedTheme());
-  const rootRef = useRef(null);
-  const headingRef = useRef(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     if (focusHeading) headingRef.current?.focus({ preventScroll: true });
@@ -350,7 +360,7 @@ function LandingPage({ onSignIn, onGetStarted, onDemo, animateEnter = false, foc
         if (entry.isIntersecting) {
           entry.target.classList.add('is-revealed');
           observer.unobserve(entry.target);
-          window.setTimeout(() => entry.target.style.removeProperty('--reveal-delay'), 700);
+          window.setTimeout(() => { if (entry.target instanceof HTMLElement) entry.target.style.removeProperty('--reveal-delay'); }, 700);
         }
       });
     }, { threshold: 0.12, rootMargin: '0px 0px -8% 0px' });
@@ -366,8 +376,8 @@ function LandingPage({ onSignIn, onGetStarted, onDemo, animateEnter = false, foc
     setTheme(next);
   };
 
-  const handleAnchorClick = (event) => {
-    const link = event.target.closest?.('a[href^="#"]');
+  const handleAnchorClick = (event: MouseEvent<HTMLDivElement>) => {
+    const link = event.target instanceof Element ? event.target.closest('a[href^="#"]') : null;
     if (!link) return;
     const id = link.getAttribute('href')?.slice(1);
     const target = id && document.getElementById(id);

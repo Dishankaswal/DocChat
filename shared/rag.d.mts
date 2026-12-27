@@ -66,7 +66,15 @@ export function retrieveLocally(
 export function cosineSimilarity(a: unknown, b: unknown): number;
 export function isValidEmbedding(values: unknown, dimensions?: number): boolean;
 export function withCitations<T extends RetrievedChunk>(chunks: T[]): Array<T & { citation: number }>;
-export function formatCitationSource(chunk: RetrievedChunk & { citation: number }): string;
+export function formatCitationSource(chunk: {
+  citation: number;
+  fileName?: string;
+  file_name?: string;
+  chunkIndex?: number;
+  chunk_index?: number;
+  pageNumber?: number | null;
+  page_number?: number | null;
+}): string;
 export function buildCitedContext<T extends RetrievedChunk>(
   chunks: T[]
 ): { cited: Array<T & { citation: number }>; context: string };
