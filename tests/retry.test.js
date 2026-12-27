@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 describe('retry last question', () => {
   it('reuses the existing user turn instead of duplicating it', () => {
-    const hook = readFileSync('src/hooks/useDocChat.js', 'utf8');
+    const hook = readFileSync('src/hooks/useDocChat.ts', 'utf8');
     const shell = readFileSync('src/components/ChatInterface.jsx', 'utf8');
     expect(shell).toContain('{ retry: true }');
     expect(hook).toContain('reuseTurn');

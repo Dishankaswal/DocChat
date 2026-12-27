@@ -51,7 +51,7 @@ describe('conversational intent', () => {
     expect(fn).toContain('isConversationalMessage(question)');
     expect(fn).toContain('const rawDocumentIds = conversational ? [] : body.documentIds || [];');
     expect(fn).toContain("mode = conversational ? 'conversation'");
-    const hook = readFileSync('src/hooks/useDocChat.js', 'utf8');
+    const hook = readFileSync('src/hooks/useDocChat.ts', 'utf8');
     expect(hook).toContain("retrieval: { mode: 'conversation', count: 0 }");
   });
 });

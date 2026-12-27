@@ -18,7 +18,7 @@ describe('verbatim extraction', () => {
     expect(extractionLabel({ extraction_method: 'verbatim' })).toBeNull();
   });
   it('text files no longer get a citable AI summary', () => {
-    const hook = readFileSync('src/hooks/useDocChat.js', 'utf8');
+    const hook = readFileSync('src/hooks/useDocChat.ts', 'utf8');
     expect(hook).not.toContain('SUMMARY:');
     expect(hook).toContain("method: 'verbatim'");
   });

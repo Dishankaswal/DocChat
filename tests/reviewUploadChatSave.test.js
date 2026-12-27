@@ -34,7 +34,7 @@ describe('chat save rollback', () => {
 });
 
 describe('selection and save guards', () => {
-  const hook = readFileSync('src/hooks/useDocChat.js', 'utf8');
+  const hook = readFileSync('src/hooks/useDocChat.ts', 'utf8');
   it('blocks failed/processing documents and queues pending saves', () => {
     expect(hook).toContain("['failed', 'processing'].includes(target.ingestion_status)");
     expect(hook).toContain('pendingSaveRef');
