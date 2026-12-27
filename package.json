@@ -43,7 +43,8 @@
     "audit:prod": "npm audit --omit=dev --audit-level=high",
     "eval:live": "node scripts/eval-live.mjs",
     "eval:semantic-local": "node scripts/eval-semantic-local.mjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "eval:verify": "node scripts/eval-verify.mjs"
   },
   "dependencies": {
     "@google/genai": "^1.28.0",

@@ -112,3 +112,48 @@ insurance, policy categories mixed), so only the overall 16/24 is
 recorded here. No per-category, fact-recall, citation or latency
 breakdown is claimed from that report; those need a script run with
 streaming timing (`npm run eval:live`) before quoting p50/p95.
+
+## Frozen benchmark v1.0.0 (27 December 2026)
+
+Retrieval optimisation is paused until evaluation consistency is
+proven. The benchmark is now frozen and versioned in
+`eval/production-benchmark.json`: corpus files and labels
+(lease, policy, handbook), the 24-case file, SHA-256 hashes of every
+corpus and case file, controlled parameters (generation model
+default `gemini-3.5-flash-lite`, embedding model default
+`gemini-embedding-001`, `MIN_SIMILARITY` 0.35, maximum 8 retrieved
+chunks, all three documents selected in lease/policy/handbook order
+for every case, empty history), and the scoring definitions for pass
+rate, fact recall, citation accuracy, abstention, security and
+streaming latency, reported separately. Any change to corpus, cases
+or scoring requires a new benchmark version; results across versions
+are not comparable, and scoring is never edited to improve a result.
+
+Automated mismatch detection (`shared/evalBenchmark.mjs`, run by
+`npm run eval:verify`, the test suite, and the live script's
+preflight before any request) fails the run when hashes drift, case
+counts or kinds drift, labels drift, or any answerable case's
+expected fact is absent from its labelled corpus document. The
+historical insurance-excess mismatch is covered by a regression test.
+
+Identical-conditions protocol: baseline (pre-hybrid) and current
+implementations are compared only under the same benchmark version,
+same indexed corpus documents, same selection and order, same model
+and retrieval parameters, and the same scoring, with the deployed
+build verified first. The 25 December UI runs (11/24 baseline,
+16/24 overall rerun) predate the frozen benchmark and its stricter
+grounding rule (cited excerpt must contain the expected fact), so
+they are recorded history, not v1.0.0 results, and no per-metric
+breakdown is claimed from them.
+
+Status on 27 December 2026: benchmark frozen and verified offline
+(`npm run eval:verify` passes; mismatch tests pass). The
+authenticated production re-evaluation under v1.0.0 has not been run
+yet because it needs the production session token and indexed corpus
+document IDs supplied securely through the environment; local
+simulation is not a substitute and no new production score is
+claimed. Run it with `npm run eval:live` after confirming all three
+corpus documents show Indexed; the script refuses to run on any
+mismatch or label drift and writes a versioned results file without
+tokens or document IDs. Retrieval failures are investigated only
+after that validated run.
