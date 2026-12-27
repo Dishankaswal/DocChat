@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { docChatRepository } from '../../data/docchatRepository';
-import { restoreFlattenedMarkdown, safeMarkdownComponents } from '../../utils/safeMarkdown.jsx';
+import { restoreFlattenedMarkdown, safeMarkdownComponents } from '../../utils/safeMarkdown.tsx';
 import { excerptHighlights } from '../../utils/pdfHighlight.ts';
 
 const ZOOMS = [75, 100, 125, 150, 200];

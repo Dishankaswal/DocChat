@@ -9,10 +9,14 @@
  * behaviour (type, disabled state, focus ring via design-system.css).
  */
 
-export function Button({ className = '', type = 'button', ...props }) {
+import type { ButtonHTMLAttributes } from 'react';
+
+export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement>;
+
+export function Button({ className = '', type = 'button', ...props }: ButtonProps) {
   return <button type={type} className={`ds-btn ${className}`.trim()} {...props} />;
 }
 
-export function Chip({ className = '', type = 'button', ...props }) {
+export function Chip({ className = '', type = 'button', ...props }: ButtonProps) {
   return <button type={type} className={`ds-chip ${className}`.trim()} {...props} />;
 }

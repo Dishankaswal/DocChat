@@ -8,8 +8,11 @@
 const TOKEN_PATTERN =
   /(\/\/[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)|\b(const|let|var|function|return|if|else|for|while|class|import|from|export|async|await|new|def|print|True|False|None|true|false|null)\b|\b(\d+(?:\.\d+)?)\b/g;
 
-function highlightCode(code) {
-  const parts = [];
+import type { Components } from 'react-markdown';
+import type { ReactNode } from 'react';
+
+function highlightCode(code: string): ReactNode[] {
+  const parts: ReactNode[] = [];
   let lastIndex = 0;
   let match;
   TOKEN_PATTERN.lastIndex = 0;
@@ -27,7 +30,7 @@ function highlightCode(code) {
   return parts;
 }
 
-export const safeMarkdownComponents = {
+export const safeMarkdownComponents: Components = {
   img: ({ alt }) => <span>{alt ? `[image: ${alt}]` : '[image]'}</span>,
   a: ({ href, children }) => {
     const safe = /^(https?:|mailto:)/i.test(href || '');
@@ -57,7 +60,7 @@ export const safeMarkdownComponents = {
   ),
 };
 
-function isReliableHeadingTitle(title) {
+function isReliableHeadingTitle(title: string): boolean {
   const words = title.trim().split(/\s+/).filter(Boolean);
   if (!words.length || words.length > 7 || title.trim().length > 60) return false;
   if (/[.,;:!?]/.test(title)) return false;
@@ -68,11 +71,11 @@ function isReliableHeadingTitle(title) {
   // line. Only split when the boundary is unambiguous.
   const connectors = new Set(['and', 'or', 'of', 'the', 'a', 'an', 'in', 'on', 'for', 'to', 'with']);
   return words.every(
-    (word) => connectors.has(word.toLowerCase()) || /^[A-Z0-9]/.test(word)
+    (word: string) => connectors.has(word.toLowerCase()) || /^[A-Z0-9]/.test(word)
   );
 }
 
-function restoreHeadingSegment(segment) {
+function restoreHeadingSegment(segment: string): string {
   const match = /^(#{1,6})\s+([\s\S]+)$/.exec(segment.trim());
   if (!match) return segment;
   const [, marker, rest] = match;
@@ -93,8 +96,8 @@ function restoreHeadingSegment(segment) {
   return rest.trim();
 }
 
-function restoreNumberedList(segment) {
-  const items = [];
+function restoreNumberedList(segment: string): string {
+  const items: { number: number; index: number }[] = [];
   const pattern = /(^|\s)(\d{1,2})\.\s+(?=[A-Z0-9])/g;
   let match;
   while ((match = pattern.exec(segment)) !== null) {
@@ -113,8 +116,8 @@ function restoreNumberedList(segment) {
   return result + segment.slice(last);
 }
 
-function restoreBulletList(segment) {
-  const items = [];
+function restoreBulletList(segment: string): string {
+  const items: number[] = [];
   const pattern = /(^|\s+)-\s+(?=\*\*|[A-Z])/g;
   let match;
   while ((match = pattern.exec(segment)) !== null) {
@@ -131,10 +134,10 @@ function restoreBulletList(segment) {
   return result + segment.slice(last);
 }
 
-function removeUnpairedBoldMarkers(segment) {
+function removeUnpairedBoldMarkers(segment: string): string {
   // A chunk can start or end mid-emphasis, leaving one literal **.
   // Remove only the unclosed marker; paired emphasis is untouched.
-  const markers = [];
+  const markers: number[] = [];
   let index = segment.indexOf('**');
   while (index !== -1) {
     markers.push(index);
@@ -155,7 +158,7 @@ function removeUnpairedBoldMarkers(segment) {
  * Text that already has line structure is trusted, apart from
  * rejoining punctuation that extraction stranded on its own line.
  */
-export function restoreFlattenedMarkdown(text) {
+export function restoreFlattenedMarkdown(text: unknown): string {
   const value = String(text || '');
   if ((value.match(/\n/g) || []).length >= 2) {
     return value.replace(/\n[ \t]*([.,;:!?%)\]])/g, '$1');
@@ -172,7 +175,7 @@ export function restoreFlattenedMarkdown(text) {
         : segment.trim();
       return restored
         .split(/\n{2,}/)
-        .map((part) =>
+        .map((part: string) =>
           part.trim().startsWith('#')
             ? part
             : removeUnpairedBoldMarkers(restoreBulletList(restoreNumberedList(part)))

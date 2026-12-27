@@ -7,7 +7,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 import DemoMode from '../src/components/DemoMode.jsx';
-import ErrorBoundary from '../src/components/ErrorBoundary.jsx';
+import ErrorBoundary from '../src/components/ErrorBoundary.tsx';
 
 describe('guided demo', () => {
   it('answers a sample question via the demo endpoint with citations', async () => {

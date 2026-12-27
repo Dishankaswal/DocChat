@@ -7,7 +7,7 @@ import OceanSplash, {
   OCEAN_SPLASH_MAX_MS,
   OCEAN_SPLASH_MIN_MS,
   OCEAN_SPLASH_REDUCED_MIN_MS,
-} from '../src/components/OceanSplash.jsx';
+} from '../src/components/OceanSplash.tsx';
 
 function setReducedMotion(matches) {
   window.matchMedia = vi.fn().mockImplementation((query) => ({

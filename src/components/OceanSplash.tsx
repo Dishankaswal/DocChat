@@ -13,11 +13,16 @@ function prefersReducedMotion() {
   );
 }
 
-function OceanSplash({ ready = false, onDone }) {
+interface OceanSplashProps {
+  ready?: boolean;
+  onDone: () => void;
+}
+
+function OceanSplash({ ready = false, onDone }: OceanSplashProps) {
   const [leaving, setLeaving] = useState(false);
   const [minimumElapsed, setMinimumElapsed] = useState(false);
   const doneRef = useRef(false);
-  const timersRef = useRef([]);
+  const timersRef = useRef<number[]>([]);
   const reducedRef = useRef(prefersReducedMotion());
 
   const finish = () => {

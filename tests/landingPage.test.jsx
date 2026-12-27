@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import LandingPage from '../src/components/LandingPage.jsx';
 
 const landingCss = readFileSync('src/components/LandingPage.css', 'utf8');
-const fluidSource = readFileSync('src/components/FluidBlue.jsx', 'utf8');
+const fluidSource = readFileSync('src/components/FluidBlue.tsx', 'utf8');
 const landingSource = readFileSync('src/components/LandingPage.jsx', 'utf8');
 const tokens = readFileSync('src/styles/design-system.css', 'utf8');
 const indexHtml = readFileSync('index.html', 'utf8');
