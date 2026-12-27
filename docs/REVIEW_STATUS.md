@@ -50,7 +50,7 @@ non-sensitive documents.
 | 3 | Server prompts, durable quotas | Done | Server-built prompts, forged assistant history dropped, quota fails closed with 503, no in-memory fallback (#151). |
 | 4 | Retrieval correctness | Partial | Production eval measured weak fact recall (8/22): short multi-topic documents index as one chunk and can fall below the 0.35 similarity threshold, and an empty semantic result previously suppressed lexical retrieval for indexed documents. Hybrid semantic+lexical retrieval now always runs; a reported post-fix rerun was invalid (its q07 described an insurance excess question that exists in no case file; q07 is annual leave), so a valid post-fix rerun with the exact case file scored 16/24 overall (baseline 11/24), recorded with a caveat in docs/EVAL_PRODUCTION.md: the rerun report mixed up per-category labels, so no breakdown or latency claim is made. |
 | 5 | Document ingestion | Mostly done | Private originals, status, aligned limits, storage errors surfaced, orphan cleanup, failed/processing documents unselectable, verbatim text/PDF text layer, AI-extracted labelling (#152, #153). |
-| 6 | Grounding and evals | Partial | Local lexical + semantic-simulation evals, demo live results, and the authenticated production eval above (11/24 overall, fact recall 8/22, abstention 5/5, citations 16/16 single-document and 4/6 multi-document; timing UI-approximate only). The reported unchanged 11/24 rerun used mismatched questions and is recorded as invalid; a later valid rerun scored 16/24 overall with the label caveat above. Streaming-timing script run still required for p50/p95; a 27 December 2026 attempt was blocked before any request because the secure eval environment variables were absent (preflight and dry-run passed), so no streaming metrics are claimed. |
+| 6 | Grounding and evals | Partial | Local lexical + semantic-simulation evals, demo live results, and the authenticated production eval above (11/24 overall, fact recall 8/22, abstention 5/5, citations 16/16 single-document and 4/6 multi-document; timing UI-approximate only). The reported unchanged 11/24 rerun used mismatched questions and is recorded as invalid; a later valid rerun scored 16/24 overall with the label caveat above. A 27 December 2026 CLI attempt was blocked before any request (secure env vars absent); the operator-restricted authenticated runner then completed frozen v1.0.0 streaming evaluation the same day: 24/24 pass, fact recall 22/22, citation accuracy 24/24, abstention 1/1, security 1/1, 0 failed requests, TTFT n=24 p50 4878 ms p95 7960 ms, full response n=24 p50 5575 ms p95 8234 ms (single run, small synthetic corpus; see update below). |
 | 7 | Prompt injection, markdown, CSP | Done | Markdown/link neutralisation; viewer uses in-panel PDF.js instead of framing Supabase, live-verified; CSP tests in suite. |
 | 8 | Error handling, observability | Mostly done | Retry, request IDs, stop/retry UI; deletion and upload paths now check errors (#151, #152). |
 | 9 | CI hardening | Done | Audit gate, coverage, eval, full-history secret scan, real-Postgres job, branch protection with required checks (#155). |
@@ -124,8 +124,18 @@ Authenticated benchmark runner added 27 December 2026: hidden
 operator allowlist failing closed (`BENCHMARK_OPERATOR_EMAILS`
 and/or `BENCHMARK_OPERATOR_USER_IDS` in Netlify, values never
 recorded), mandatory corpus hash verification, successful-response
-latency percentiles with sample counts, redacted export only. No
-live streaming metrics are claimed yet: operator env setup,
-redeploy and a run from `/app/eval` remain the next step, after
-which TTFT/full-response p50/p95 and per-metric figures can be
-recorded from the redacted JSON.
+latency percentiles with sample counts, redacted export only.
+
+First authenticated streaming run recorded 27 December 2026
+(deployed revision `77f2766`, evidence
+`docs/eval-production-results-v1.0.0-2026-12-27.json`): 24/24
+cases completed, 0 failed requests, pass rate 24/24, fact recall
+22/22, citation accuracy 24/24, abstention 1/1, security 1/1.
+TTFT sample count 24, p50 4878 ms, p95 7960 ms; full response
+sample count 24, p50 5575 ms, p95 8234 ms. Limitations: single
+run, small synthetic corpus, percentiles from 24 samples are
+indicative only, recorded model parameters are frozen defaults
+(server-side override not client-verifiable), `retrievalLabelHit`
+is not Recall@k, equivalent baseline remains irreproducible, and
+the free-tier demo caveat for confidential documents is unchanged.
+See `docs/EVAL_PRODUCTION.md`.
