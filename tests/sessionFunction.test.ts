@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { syntheticPassword } from './helpers/credentials';
 
 const getUser = vi.fn();
 const signInWithPassword = vi.fn();
@@ -285,11 +286,11 @@ describe('session function revoke', () => {
 
   it('forwards the captcha token to re-auth and distinguishes captcha failure', async () => {
     rpc.mockResolvedValue({ data: [{ ...activeRow, revoked_count: 1 }], error: null });
-    const ok = await handler(request({ action: 'revoke', handle: HANDLE, password: 'correct', captchaToken: 'tok-1' }));
+    const ok = await handler(request({ action: 'revoke', handle: HANDLE, password: syntheticPassword('a'), captchaToken: 'tok-1' }));
     expect(ok.status).toBe(200);
     expect(signInWithPassword).toHaveBeenCalledWith(expect.objectContaining({ options: { captchaToken: 'tok-1' } }));
     signInWithPassword.mockResolvedValue({ data: { user: null, session: null }, error: { message: 'captcha_failed' } });
-    const bad = await handler(request({ action: 'revoke', handle: HANDLE, password: 'correct' }));
+    const bad = await handler(request({ action: 'revoke', handle: HANDLE, password: syntheticPassword('a') }));
     expect(bad.status).toBe(401);
     expect((await bad.json()).code).toBe('captcha_failed');
   });
@@ -300,7 +301,7 @@ describe('session function revoke', () => {
       error: null,
     });
     const response = await handler(
-      request({ action: 'revoke', handle: HANDLE, password: 'correct' })
+      request({ action: 'revoke', handle: HANDLE, password: syntheticPassword('a') })
     );
     expect(response.status).toBe(200);
     const body = await response.json();
@@ -329,7 +330,7 @@ describe('session function revoke', () => {
     });
     const token = makeToken();
     const response = await handler(
-      request({ action: 'revoke-others', password: 'correct' }, { token })
+      request({ action: 'revoke-others', password: syntheticPassword('a') }, { token })
     );
     expect(response.status).toBe(200);
     const body = await response.json();
@@ -348,7 +349,7 @@ describe('session function revoke', () => {
       return { error: null };
     });
     const response = await handler(
-      request({ action: 'revoke-others', password: 'correct' })
+      request({ action: 'revoke-others', password: syntheticPassword('a') })
     );
     expect(response.status).toBe(200);
     expect((await response.json()).authSessionsRevoked).toBe(false);
@@ -360,7 +361,7 @@ describe('session function revoke', () => {
       error: null,
     });
     const response = await handler(
-      request({ action: 'revoke', handle: HANDLE, password: 'correct' })
+      request({ action: 'revoke', handle: HANDLE, password: syntheticPassword('a') })
     );
     expect(response.status).toBe(404);
   });

@@ -26,6 +26,17 @@ key; the default secret key was deleted. `.gitleaks.toml` allowlists
 only those two commits so full-history scans stay meaningful. The
 current secret key exists only in Netlify environment variables.
 
+## GitGuardian incident 44253977 (2026-12-27)
+
+The password-like string flagged in PR #162 (commit `f8eee88`) was
+investigated and classified as a synthetic test fixture: it appeared
+only in mocked session tests, was never sent to a real service, and
+is not a credential for any account, so there was nothing to revoke
+or rotate. Hardcoded password fixtures in the affected tests were
+replaced with locally generated synthetic values
+(`tests/helpers/credentials.ts`). No secret-detection suppression was
+added and Git history was not rewritten.
+
 ## Known limitations
 
 - The public deployment is a demo for non-sensitive documents. It
