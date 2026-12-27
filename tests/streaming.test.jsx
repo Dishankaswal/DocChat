@@ -30,7 +30,7 @@ vi.mock('../src/utils/ragClient.ts', () => ({
   indexDocument: vi.fn(async () => ({ indexed: false })),
 }));
 
-const { createDeltaBatcher, useDocChat } = await import('../src/hooks/useDocChat.js');
+const { createDeltaBatcher, useDocChat } = await import('../src/hooks/useDocChat.ts');
 
 afterEach(() => {
   cleanup();

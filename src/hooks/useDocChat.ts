@@ -1,7 +1,22 @@
 // Chat orchestration hook: documents, history, streaming answers,
 // uploads and indexing. Components receive plain state + callbacks
 // and never touch Supabase or the AI client directly.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react';
+import type {
+  ChatMessage,
+  ChatSummary,
+  Citation,
+  DocumentFile,
+  ExtractionMethod,
+} from '../types/domain';
+import { errorMessage } from '../utils/errorMessage';
 import { analyzeDocument, streamChat } from '../utils/geminiClient';
 import { truncateStoredText, validateFile } from '../utils/fileValidation';
 import { indexDocument } from '../utils/ragClient';
@@ -16,9 +31,89 @@ import { isConversationalMessage } from '../../shared/conversation.mjs';
 
 export const GEMINI_TOKEN_LIMIT = 200000;
 
+export type LoadStatus = 'loading' | 'ready' | 'error';
+
+export interface ConversationLoad {
+  id: string | null;
+  status: LoadStatus;
+}
+
+export interface SendMessageOptions {
+  regenerate?: boolean;
+  retry?: boolean;
+}
+
+export interface DeltaBatcher<T> {
+  push: (value: T) => void;
+  flush: () => void;
+  cancel: () => void;
+}
+
+export interface UseDocChatResult {
+  files: DocumentFile[];
+  selectedFiles: string[];
+  setSelectedFiles: Dispatch<SetStateAction<string[]>>;
+  messages: ChatMessage[];
+  input: string;
+  setInput: Dispatch<SetStateAction<string>>;
+  loading: boolean;
+  initialLoading: boolean;
+  filesStatus: LoadStatus;
+  historyStatus: LoadStatus;
+  conversationLoad: ConversationLoad;
+  loadedTitle: string | null;
+  chats: ChatSummary[];
+  currentChatId: string | null;
+  uploadProgress: string;
+  copiedId: string | null;
+  indexedIds: string[];
+  indexingId: string | null;
+  toast: string;
+  failedQuestion: string | null;
+  selectedTokens: number;
+  wouldExceedLimit: (fileId: string) => boolean;
+  newChat: () => void;
+  loadChat: (chatId: string) => Promise<void>;
+  renameChat: (chatId: string, title: string) => Promise<void>;
+  deleteChat: (chatId: string) => Promise<void>;
+  toggleFileSelection: (fileId: string) => void;
+  selectFiles: (ids: string[]) => string[];
+  downloadFile: (file: DocumentFile) => Promise<void>;
+  filesError: string;
+  refreshFiles: () => Promise<void>;
+  refreshChats: () => Promise<void>;
+  sendMessage: (
+    questionOverride?: string,
+    options?: SendMessageOptions
+  ) => Promise<void>;
+  stopGenerating: () => void;
+  regenerateLastAnswer: () => void;
+  copyAnswer: (content: string, messageId: string) => Promise<boolean>;
+  indexFile: (fileId: string) => Promise<void>;
+  uploadFile: (file: File) => Promise<void>;
+  retryFile: (file: DocumentFile) => Promise<void>;
+  deleteFile: (fileId: string) => Promise<boolean>;
+}
+
+function isAbortError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'name' in error &&
+    error.name === 'AbortError'
+  );
+}
+
+// Boundary guard for the citations stream event: the server contract
+// sends Citation[], anything else is treated as no citations, which
+// matches the previous `event.citations || []` behaviour.
+function isCitationArray(value: unknown): value is Citation[] {
+  return Array.isArray(value);
+}
+
 let messageCounter = 0;
 /** Stable client-side message id: React keys never depend on index. */
-export function createMessageId() {
+export function createMessageId(): string {
   messageCounter += 1;
   return globalThis.crypto?.randomUUID?.() || `msg-${Date.now()}-${messageCounter}`;
 }
@@ -28,20 +123,21 @@ export function createMessageId() {
  * The text itself is never delayed beyond a frame and flush() always
  * publishes the latest snapshot synchronously (completion, stop).
  */
-export function createDeltaBatcher(publish) {
-  let frame = null;
-  let latest;
-  let hasPending = false;
+export function createDeltaBatcher<T>(
+  publish: (value: T) => void
+): DeltaBatcher<T> {
+  let frame: number | null = null;
+  let pending: { value: T } | null = null;
   const run = () => {
     frame = null;
-    if (!hasPending) return;
-    hasPending = false;
-    publish(latest);
+    if (!pending) return;
+    const { value } = pending;
+    pending = null;
+    publish(value);
   };
   return {
     push(value) {
-      latest = value;
-      hasPending = true;
+      pending = { value };
       if (frame !== null) return;
       frame =
         typeof requestAnimationFrame === 'function'
@@ -62,38 +158,45 @@ export function createDeltaBatcher(publish) {
         else clearTimeout(frame);
         frame = null;
       }
-      hasPending = false;
+      pending = null;
     },
   };
 }
 
-export function useDocChat(userId, restoreDraft = false) {
-  const [files, setFiles] = useState([]);
-  const [selectedFiles, setSelectedFiles] = useState(() => {
+export function useDocChat(userId: string, restoreDraft = false): UseDocChatResult {
+  const [files, setFiles] = useState<DocumentFile[]>([]);
+  const [selectedFiles, setSelectedFiles] = useState<string[]>(() => {
     if (!restoreDraft) return [];
     try {
-      const stored = JSON.parse(sessionStorage.getItem(`docchat-draft-docs:v1:${userId}`));
-      return Array.isArray(stored) ? stored.filter((id) => typeof id === 'string') : [];
+      const stored: unknown = JSON.parse(
+        sessionStorage.getItem(`docchat-draft-docs:v1:${userId}`) ?? 'null'
+      );
+      return Array.isArray(stored)
+        ? stored.filter((id): id is string => typeof id === 'string')
+        : [];
     } catch { return []; }
   });
-  const [messages, setMessages] = useState([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [filesStatus, setFilesStatus] = useState('loading');
-  const [historyStatus, setHistoryStatus] = useState('loading');
-  const [conversationLoad, setConversationLoad] = useState({ id: null, status: 'ready' });
+  const [filesStatus, setFilesStatus] = useState<LoadStatus>('loading');
+  const [historyStatus, setHistoryStatus] = useState<LoadStatus>('loading');
+  const [conversationLoad, setConversationLoad] = useState<ConversationLoad>({
+    id: null,
+    status: 'ready',
+  });
   const initialLoading = filesStatus === 'loading' || historyStatus === 'loading';
-  const [chats, setChats] = useState([]);
-  const [loadedTitle, setLoadedTitle] = useState(null);
-  const [currentChatId, setCurrentChatId] = useState(null);
+  const [chats, setChats] = useState<ChatSummary[]>([]);
+  const [loadedTitle, setLoadedTitle] = useState<string | null>(null);
+  const [currentChatId, setCurrentChatId] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState('');
-  const [copiedId, setCopiedId] = useState(null);
-  const [indexedIds, setIndexedIds] = useState([]);
-  const [indexingId, setIndexingId] = useState(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [indexedIds, setIndexedIds] = useState<string[]>([]);
+  const [indexingId, setIndexingId] = useState<string | null>(null);
   const [toast, setToast] = useState('');
   const [filesError, setFilesError] = useState('');
-  const [failedQuestion, setFailedQuestion] = useState(null);
-  const abortRef = useRef(null);
+  const [failedQuestion, setFailedQuestion] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
   // Incremented whenever the visible conversation is replaced, so a
   // stream belonging to the previous chat can never write into it.
   const generationRef = useRef(0);
@@ -105,17 +208,20 @@ export function useDocChat(userId, restoreDraft = false) {
   // overwrite a newer files/history result (rename, delete, retry).
   const filesRequestRef = useRef(0);
   const chatsRequestRef = useRef(0);
-  const toastTimerRef = useRef(null);
-  const copiedTimerRef = useRef(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => () => {
-    clearTimeout(toastTimerRef.current);
-    clearTimeout(copiedTimerRef.current);
-  }, []);
+  useEffect(
+    () => () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (copiedTimerRef.current) if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+    },
+    []
+  );
 
-  const showToast = useCallback((text) => {
+  const showToast = useCallback((text: string) => {
     setToast(text);
-    clearTimeout(toastTimerRef.current);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     toastTimerRef.current = setTimeout(() => setToast(''), 3500);
   }, []);
 
@@ -124,7 +230,7 @@ export function useDocChat(userId, restoreDraft = false) {
     .reduce((sum, file) => sum + fileTokenEstimate(file), 0);
 
   const wouldExceedLimit = useCallback(
-    (fileId) => {
+    (fileId: string) => {
       const file = files.find((f) => f.id === fileId);
       if (!file) return false;
       return selectedTokens + fileTokenEstimate(file) > GEMINI_TOKEN_LIMIT;
@@ -208,7 +314,9 @@ export function useDocChat(userId, restoreDraft = false) {
         if (chatId !== currentChatId) setCurrentChatId(chatId);
         refreshChats();
       })
-      .catch((error) => showToast(`Could not save chat: ${error.message}`))
+      .catch((error: unknown) =>
+        showToast(`Could not save chat: ${errorMessage(error)}`)
+      )
       .finally(() => {
         savingRef.current = false;
         if (pendingSaveRef.current) {
@@ -220,7 +328,7 @@ export function useDocChat(userId, restoreDraft = false) {
   }, [messages, loading, selectedFiles, saveTick, conversationLoad.status]);
 
   const loadChat = useCallback(
-    async (chatId) => {
+    async (chatId: string) => {
       cancelActiveStream();
       const generation = generationRef.current;
       setConversationLoad({ id: chatId, status: 'loading' });
@@ -254,27 +362,27 @@ export function useDocChat(userId, restoreDraft = false) {
       } catch (error) {
         if (generation !== generationRef.current) return;
         setConversationLoad({ id: chatId, status: 'error' });
-        showToast(`Could not load chat: ${error.message}`);
+        showToast(`Could not load chat: ${errorMessage(error)}`);
       }
     },
     [showToast, cancelActiveStream, userId]
   );
 
   const deleteChat = useCallback(
-    async (chatId) => {
+    async (chatId: string) => {
       try {
         await docChatRepository.deleteChat(chatId);
         if (currentChatId === chatId) newChat();
         refreshChats();
       } catch (error) {
-        showToast(`Could not delete chat: ${error.message}`);
+        showToast(`Could not delete chat: ${errorMessage(error)}`);
       }
     },
     [currentChatId, newChat, refreshChats, showToast]
   );
 
   const renameChat = useCallback(
-    async (chatId, title) => {
+    async (chatId: string, title: string) => {
       const clean = title.trim().slice(0, 120);
       if (!clean) return;
       if (chatId === currentChatId) setLoadedTitle(clean);
@@ -284,7 +392,7 @@ export function useDocChat(userId, restoreDraft = false) {
       try {
         await docChatRepository.renameChat(chatId, clean);
       } catch (error) {
-        showToast(`Could not rename chat: ${error.message}`);
+        showToast(`Could not rename chat: ${errorMessage(error)}`);
         refreshChats();
       }
     },
@@ -292,7 +400,7 @@ export function useDocChat(userId, restoreDraft = false) {
   );
 
   const toggleFileSelection = useCallback(
-    (fileId) => {
+    (fileId: string) => {
       if (selectedFiles.includes(fileId)) {
         setSelectedFiles((prev) => prev.filter((id) => id !== fileId));
         return;
@@ -314,8 +422,8 @@ export function useDocChat(userId, restoreDraft = false) {
   );
 
   const selectFiles = useCallback(
-    (ids) => {
-      const next = [];
+    (ids: string[]) => {
+      const next: string[] = [];
       let tokens = 0;
       let skipped = 0;
       for (const id of ids) {
@@ -333,7 +441,7 @@ export function useDocChat(userId, restoreDraft = false) {
     [files, showToast]
   );
 
-  const downloadFile = useCallback(async (file) => {
+  const downloadFile = useCallback(async (file: DocumentFile) => {
     if (!file.storage_path) { showToast('No stored original for this document.'); return; }
     try {
       const blob = await docChatRepository.downloadOriginal(file.storage_path);
@@ -342,12 +450,15 @@ export function useDocChat(userId, restoreDraft = false) {
       link.href = url; link.download = file.file_name; link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (error) {
-      showToast(`Could not download document: ${error.message}`);
+      showToast(`Could not download document: ${errorMessage(error)}`);
     }
   }, [showToast]);
 
   const sendMessage = useCallback(
-    async (questionOverride, { regenerate = false, retry = false } = {}) => {
+    async (
+      questionOverride?: string,
+      { regenerate = false, retry = false }: SendMessageOptions = {}
+    ) => {
       const question = (questionOverride ?? input).trim();
       if (!question || loading) return;
       // Retry reuses the user turn already on screen (the failed
@@ -371,7 +482,7 @@ export function useDocChat(userId, restoreDraft = false) {
       // same render, so waiting, streaming and completion are one
       // stable message that only ever gains content.
       const assistantId = createMessageId();
-      const placeholder = {
+      const placeholder: ChatMessage = {
         id: assistantId,
         role: 'assistant',
         content: '',
@@ -401,7 +512,7 @@ export function useDocChat(userId, restoreDraft = false) {
       abortRef.current = controller;
       const generation = generationRef.current;
       const isCurrent = () => generationRef.current === generation;
-      const updateAssistant = (patch) => {
+      const updateAssistant = (patch: Partial<ChatMessage>) => {
         if (!isCurrent()) return;
         setMessages((prev) =>
           prev.map((msg) => (msg.id === assistantId ? { ...msg, ...patch } : msg))
@@ -410,9 +521,9 @@ export function useDocChat(userId, restoreDraft = false) {
 
       // The server retrieves, builds the grounded prompt with a system
       // instruction, and streams citations first, then answer deltas.
-      let citations = [];
+      let citations: Citation[] = [];
       let fullText = '';
-      const batcher = createDeltaBatcher((snapshot) => {
+      const batcher = createDeltaBatcher<string>((snapshot) => {
         updateAssistant({
           content: sanitizeAnswerCitations(stripInternalRagMarkup(snapshot), citations),
           citations,
@@ -426,12 +537,23 @@ export function useDocChat(userId, restoreDraft = false) {
         )) {
           if (!isCurrent()) break;
           if (event.type === 'citations') {
-            citations = event.citations || [];
+            const rawCitations =
+              'citations' in event ? event.citations : undefined;
+            citations = isCitationArray(rawCitations) ? rawCitations : [];
+            const rawMode = 'mode' in event ? event.mode : undefined;
             updateAssistant({
               citations,
-              retrieval: { mode: event.mode || null, count: citations.length },
+              retrieval: {
+                mode: (typeof rawMode === 'string' && rawMode) || null,
+                count: citations.length,
+              },
             });
-          } else if (event.type === 'delta' && event.text) {
+          } else if (
+            event.type === 'delta' &&
+            'text' in event &&
+            typeof event.text === 'string' &&
+            event.text
+          ) {
             fullText += event.text;
             batcher.push(fullText);
           }
@@ -447,7 +569,7 @@ export function useDocChat(userId, restoreDraft = false) {
       } catch (error) {
         if (!isCurrent()) return;
         batcher.flush();
-        const stopped = error.name === 'AbortError';
+        const stopped = isAbortError(error);
         if (!fullText.trim()) {
           // Never save an empty bubble or error text as a chat turn.
           setMessages((prev) => prev.filter((msg) => msg.id !== assistantId));
@@ -460,7 +582,9 @@ export function useDocChat(userId, restoreDraft = false) {
             status: stopped ? 'stopped' : 'interrupted',
           });
         }
-        showToast(stopped ? 'Stopped.' : `AI request failed: ${error.message}`);
+        showToast(
+          stopped ? 'Stopped.' : `AI request failed: ${errorMessage(error)}`
+        );
         if (!stopped) setFailedQuestion(question);
       } finally {
         batcher.cancel();
@@ -479,11 +603,11 @@ export function useDocChat(userId, restoreDraft = false) {
   }, [messages, loading, sendMessage]);
 
   const copyAnswer = useCallback(
-    async (content, messageId) => {
+    async (content: string, messageId: string) => {
       try {
         await navigator.clipboard.writeText(content);
         setCopiedId(messageId);
-        clearTimeout(copiedTimerRef.current);
+        if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
         copiedTimerRef.current = setTimeout(() => setCopiedId(null), 2000);
         return true;
       } catch {
@@ -496,7 +620,7 @@ export function useDocChat(userId, restoreDraft = false) {
   );
 
   const indexFile = useCallback(
-    async (fileId) => {
+    async (fileId: string) => {
       setIndexingId(fileId);
       const result = await indexDocument(fileId);
       setIndexingId(null);
@@ -509,7 +633,7 @@ export function useDocChat(userId, restoreDraft = false) {
                   ...f,
                   indexed_at: result.indexedAt || new Date().toISOString(),
                   index_truncated: Boolean(result.truncated),
-                  chunk_count: result.chunks,
+                  chunk_count: result.chunks ?? f.chunk_count,
                 }
               : f
           )
@@ -532,31 +656,35 @@ export function useDocChat(userId, restoreDraft = false) {
   // Returns { text, method }: verbatim for text files and PDFs with
   // a text layer (citations quote the document itself), ai only for
   // images and scanned PDFs, labelled AI-extracted in the UI.
-  const analyzeFile = useCallback(async (file) => {
-    if (file.type === 'application/pdf') {
-      try {
-        const verbatim = await extractPdfText(file);
-        if (verbatim) return { text: verbatim, method: 'verbatim' };
-      } catch { /* fall through to AI extraction */ }
-    }
-    if (file.type.startsWith('image/') || file.type === 'application/pdf') {
-      const dataUrl = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = (e) => resolve(e.target.result);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-      const text = await analyzeDocument({
-        fileName: file.name, mimeType: file.type,
-        inlineData: dataUrl.split(',')[1],
-      });
-      return { text, method: 'ai' };
-    }
-    return { text: await file.text(), method: 'verbatim' };
-  }, []);
+  const analyzeFile = useCallback(
+    async (file: File): Promise<{ text: string; method: ExtractionMethod }> => {
+      if (file.type === 'application/pdf') {
+        try {
+          const verbatim = await extractPdfText(file);
+          if (verbatim) return { text: verbatim, method: 'verbatim' };
+        } catch { /* fall through to AI extraction */ }
+      }
+      if (file.type.startsWith('image/') || file.type === 'application/pdf') {
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () =>
+            resolve(typeof reader.result === 'string' ? reader.result : '');
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+        const text = await analyzeDocument({
+          fileName: file.name, mimeType: file.type,
+          inlineData: dataUrl.split(',')[1] ?? '',
+        });
+        return { text, method: 'ai' };
+      }
+      return { text: await file.text(), method: 'verbatim' };
+    },
+    []
+  );
 
   const uploadFile = useCallback(
-    async (file) => {
+    async (file: File) => {
       const validation = validateFile(file);
       if (!validation.ok) {
         setUploadProgress('✗ ' + validation.error);
@@ -567,7 +695,7 @@ export function useDocChat(userId, restoreDraft = false) {
       // Store the original first (private bucket, owner folder) so a
       // failed extraction can be retried without re-uploading. Null
       // when Storage is not configured yet; ingestion still proceeds.
-      let storagePath = null;
+      let storagePath: string | null = null;
       try {
         storagePath = await docChatRepository.uploadOriginal(userId, file);
       } catch {
@@ -606,13 +734,13 @@ export function useDocChat(userId, restoreDraft = false) {
         if (storagePath) {
           const kept = await docChatRepository.insertDocument({
             userId, file, storagePath, status: 'failed',
-            extractedInfo: '', ingestionError: error.message?.slice(0, 300) || 'Extraction failed',
+            extractedInfo: '', ingestionError: errorMessage(error).slice(0, 300) || 'Extraction failed',
           }).then(() => true).catch(() => false);
           if (!kept) await docChatRepository.removeOriginal(storagePath).catch(() => {});
           refreshFiles();
           setUploadProgress('✗ Extraction failed. Use Retry beside the document.');
         } else {
-          setUploadProgress('✗ Error: ' + error.message);
+          setUploadProgress('✗ Error: ' + errorMessage(error));
         }
         setTimeout(() => setUploadProgress(''), 4000);
       }
@@ -621,7 +749,7 @@ export function useDocChat(userId, restoreDraft = false) {
   );
 
   const retryFile = useCallback(
-    async (file) => {
+    async (file: DocumentFile) => {
       if (!file.storage_path) {
         showToast('No stored original for this document; please upload it again.');
         return;
@@ -642,9 +770,9 @@ export function useDocChat(userId, restoreDraft = false) {
         refreshFiles();
       } catch (error) {
         await docChatRepository.updateDocumentIngestion(file.id, {
-          status: 'failed', error: error.message?.slice(0, 300) || 'Retry failed',
+          status: 'failed', error: errorMessage(error).slice(0, 300) || 'Retry failed',
         }).catch(() => {});
-        setUploadProgress('✗ Retry failed: ' + error.message);
+        setUploadProgress('✗ Retry failed: ' + errorMessage(error));
         refreshFiles();
       }
       setTimeout(() => setUploadProgress(''), 4000);
@@ -653,10 +781,14 @@ export function useDocChat(userId, restoreDraft = false) {
   );
 
   const deleteFile = useCallback(
-    async (fileId) => {
+    async (fileId: string) => {
       try {
         const target = files.find((f) => f.id === fileId);
-        await docChatRepository.deleteDocument(userId, fileId, target?.storage_path);
+        await docChatRepository.deleteDocument(
+          userId,
+          fileId,
+          target?.storage_path ?? null
+        );
         setSelectedFiles((prev) => prev.filter((id) => id !== fileId));
         setMessages((prev) => blankCitationsForDocument(prev, fileId));
         setFiles((prev) => prev.filter((f) => f.id !== fileId));
@@ -664,7 +796,7 @@ export function useDocChat(userId, restoreDraft = false) {
         refreshFiles();
         return true;
       } catch (error) {
-        showToast(`Could not delete document: ${error.message}`);
+        showToast(`Could not delete document: ${errorMessage(error)}`);
         return false;
       }
     },

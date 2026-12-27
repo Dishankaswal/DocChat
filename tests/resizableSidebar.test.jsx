@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 vi.mock('../src/supabaseClient.ts', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },
 }));
-vi.mock('../src/hooks/useDocChat.js', () => ({
+vi.mock('../src/hooks/useDocChat.ts', () => ({
   GEMINI_TOKEN_LIMIT: 200000,
   useDocChat: () => ({
     files: [], selectedFiles: [], setSelectedFiles: vi.fn(), messages: [],

@@ -73,7 +73,7 @@ describe('local copy feedback', () => {
   });
 
   it('has no global Answer copied toast in the hook', () => {
-    const hook = readFileSync('src/hooks/useDocChat.js', 'utf8');
+    const hook = readFileSync('src/hooks/useDocChat.ts', 'utf8');
     expect(hook).not.toContain('Answer copied');
     expect(hook).toContain("showToast('Could not copy the answer')");
     expect(hook).toContain("showToast('Document deleted')");
