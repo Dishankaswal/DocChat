@@ -24,7 +24,7 @@ vi.mock('../src/hooks/useDocChat.ts', () => ({
 
 import ChatInterface, {
   clampSidebarWidth, sidebarMaxWidth,
-} from '../src/components/ChatInterface.jsx';
+} from '../src/components/ChatInterface.tsx';
 import { sidebarTypeScale } from '../src/components/chat/Sidebar.tsx';
 
 function renderShell() {

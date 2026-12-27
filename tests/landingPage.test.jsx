@@ -312,7 +312,7 @@ describe('landing page phase 7', () => {
     // Canvas lives in the shared public shell (App), not the page, so
     // it survives landing <-> sign-in navigation without resetting.
     expect(container.querySelector('canvas.lp-fluid')).toBeNull();
-    const appSource = readFileSync('src/App.jsx', 'utf8');
+    const appSource = readFileSync('src/App.tsx', 'utf8');
     expect(appSource).toContain('<FluidBlue theme={theme} />');
     expect(fluidSource).toContain('aria-hidden="true"');
     expect(landingCss).toContain('.lp-fluid { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }');

@@ -44,7 +44,7 @@ vi.mock('../src/data/docchatRepository.ts', () => ({
   fileTokenEstimate: () => 0,
 }));
 
-import App from '../src/App.jsx';
+import App from '../src/App.tsx';
 
 const session = { user: { id: 'u1', email: 'dishank@example.com', user_metadata: { full_name: 'Dishank Aswal' } } };
 

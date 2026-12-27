@@ -94,7 +94,7 @@ describe('ocean splash after sign in', () => {
   });
 
   it('only triggers for a fresh sign in, not a restored session', () => {
-    const app = readFileSync('src/App.jsx', 'utf8');
+    const app = readFileSync('src/App.tsx', 'utf8');
     expect(app).toContain("event === 'SIGNED_IN'");
     expect(app).toContain('initialSessionCheckedRef.current');
     expect(app).toContain('!sessionRef.current');

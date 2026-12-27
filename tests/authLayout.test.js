@@ -48,7 +48,7 @@ describe('auth layout overflow guards', () => {
     expect(shell).toContain('min-width: 0');
     expect(shell).toContain('margin: auto');
 
-    const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+    const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
     expect(app).toContain('className="auth-shell"');
 
     // Tall expanded content must scroll, not be clipped, and the
@@ -65,7 +65,7 @@ describe('auth layout overflow guards', () => {
 
 describe('auth ocean view', () => {
   it('shows hero copy, back button, credit and bundled image', () => {
-    const app = readFileSync(new URL('../src/App.jsx', import.meta.url), 'utf8');
+    const app = readFileSync(new URL('../src/App.tsx', import.meta.url), 'utf8');
     expect(app).toContain('Learn faster.');
     expect(app).toContain('Read less. Understand more.');
     expect(app).toContain('auth-back-btn');

@@ -40,7 +40,7 @@ vi.mock('../src/utils/sessionLimit.ts', () => ({
 
 // Both real entry points (sidebar account popover and Settings
 // account section) funnel through the same onLogout prop.
-vi.mock('../src/components/ChatInterface.jsx', () => ({
+vi.mock('../src/components/ChatInterface.tsx', () => ({
   default: ({ onLogout }) => (
     <div>
       Workspace open
@@ -50,7 +50,7 @@ vi.mock('../src/components/ChatInterface.jsx', () => ({
   ),
 }));
 
-import App from '../src/App.jsx';
+import App from '../src/App.tsx';
 
 const session = {
   access_token: 'token',

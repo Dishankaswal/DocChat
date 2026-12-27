@@ -115,7 +115,7 @@ describe('workspace and sidebar refinement', () => {
   });
 
   it('persists desktop sidebar state without affecting mobile default', () => {
-    const shell = readFileSync('src/components/ChatInterface.jsx', 'utf8');
+    const shell = readFileSync('src/components/ChatInterface.tsx', 'utf8');
     expect(shell).toContain("localStorage.getItem('docchat-sidebar-open')");
     expect(shell).toContain("localStorage.setItem('docchat-sidebar-open'");
     expect(shell).toContain('window.innerWidth <= 768');

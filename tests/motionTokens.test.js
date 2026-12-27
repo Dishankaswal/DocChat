@@ -15,8 +15,8 @@ describe('global motion tokens', () => {
 
 describe('shared motion system', () => {
   const motion = readFileSync('src/styles/motion.css', 'utf8');
-  const app = readFileSync('src/App.jsx', 'utf8');
-  const chat = readFileSync('src/components/ChatInterface.jsx', 'utf8');
+  const app = readFileSync('src/App.tsx', 'utf8');
+  const chat = readFileSync('src/components/ChatInterface.tsx', 'utf8');
   it('defines route, exit and press tokens with reduced-motion collapse', () => {
     for (const t of ['--motion-route: 220ms', '--motion-exit: 160ms', '--motion-press: 120ms', '--motion-route: 0.01ms']) {
       expect(css).toContain(t);

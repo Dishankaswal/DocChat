@@ -173,7 +173,7 @@ describe('suggested prompt document gate', () => {
   });
 
   it('wiring: suggested prompts route through gate, selected retain direct send, server validates readiness', () => {
-    const shell = readFileSync('src/components/ChatInterface.jsx', 'utf8');
+    const shell = readFileSync('src/components/ChatInterface.tsx', 'utf8');
     expect(shell).toContain('handleSuggestedPrompt');
     expect(shell).toContain('eligibleSelectedCount > 0');
     expect(shell).toContain('chat.sendMessage(prompt)');

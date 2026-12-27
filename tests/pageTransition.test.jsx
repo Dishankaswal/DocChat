@@ -13,7 +13,7 @@ vi.mock('../src/supabaseClient.ts', () => ({
   },
 }));
 
-import App from '../src/App.jsx';
+import App from '../src/App.tsx';
 
 beforeEach(() => {
   window.scrollTo = vi.fn();

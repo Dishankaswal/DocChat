@@ -61,7 +61,7 @@ vi.mock('../src/data/docchatRepository.ts', () => ({
   fileTokenEstimate: () => 0,
 }));
 
-import App from '../src/App.jsx';
+import App from '../src/App.tsx';
 import MessageList from '../src/components/chat/MessageList.tsx';
 import DocumentViewer from '../src/components/chat/DocumentViewer.tsx';
 import { chunkText } from '../shared/rag.mjs';
@@ -148,7 +148,7 @@ describe('persistent sidebar conversation history', () => {
   });
 
   it('documents route does not add legacy documents-mode class', () => {
-    expect(readFileSync('src/components/ChatInterface.jsx','utf8')).not.toContain('documents-mode');
+    expect(readFileSync('src/components/ChatInterface.tsx','utf8')).not.toContain('documents-mode');
   });
 });
 

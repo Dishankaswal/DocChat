@@ -8,7 +8,7 @@ vi.mock('../src/supabaseClient.ts', () => ({
 }));
 
 import Sidebar from '../src/components/chat/Sidebar.tsx';
-import { conversationStatusFor } from '../src/components/ChatInterface.jsx';
+import { conversationStatusFor } from '../src/components/ChatInterface.tsx';
 
 const chats = [
   { id: 'old', title: 'Old lease notes', updated_at: '2026-12-20T10:00:00Z' },
