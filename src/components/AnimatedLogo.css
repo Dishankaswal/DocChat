@@ -1,0 +1,55 @@
+/* Interactive logo mark: static at rest, one 600ms glyph replay on
+   hover/click/focus, settled within 700ms, never looping. Only the
+   document glyph moves; tile, wordmark and layout stay fixed, so
+   there is no layout shift. Size and colour come from the caller's
+   existing brand classes. */
+
+.animated-logo svg {
+  display: block;
+}
+
+.animated-logo .animated-logo-line {
+  stroke-dasharray: 10;
+}
+
+.animated-logo.is-playing .animated-logo-paper {
+  animation: animated-logo-paper 0.6s ease;
+}
+
+.animated-logo.is-playing .animated-logo-line-one {
+  animation: animated-logo-draw 0.6s ease;
+}
+
+.animated-logo.is-playing .animated-logo-line-two {
+  animation: animated-logo-draw 0.6s 0.08s ease both;
+}
+
+@keyframes animated-logo-draw {
+  0% {
+    stroke-dashoffset: 10;
+    opacity: 0.2;
+  }
+  70%,
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes animated-logo-paper {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animated-logo.is-playing .animated-logo-paper,
+  .animated-logo.is-playing .animated-logo-line-one,
+  .animated-logo.is-playing .animated-logo-line-two {
+    animation: none;
+  }
+}

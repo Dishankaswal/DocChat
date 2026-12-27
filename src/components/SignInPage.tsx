@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type SVGProps } from 'react';
 import Auth from './Auth';
 import PasswordRecovery from './PasswordRecovery';
+import AnimatedLogo from './AnimatedLogo';
 import { useCursorRipple } from '../hooks/useCursorRipple';
 import { THEME_CHANGE_EVENT, resolvedTheme, setThemePreference } from '../utils/theme';
 import '../styles/signin.css';
@@ -11,7 +12,6 @@ const ip: SVGProps<SVGSVGElement> = {
   strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
 };
 const I = {
-  logo: (<svg {...ip}><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /><path d="M9 13h6M9 17h4" /></svg>),
   sun: (<svg {...ip}><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>),
   moon: (<svg {...ip}><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg>),
   file: (<svg {...ip}><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /></svg>),
@@ -119,7 +119,7 @@ function AuthPage({ mode = 'login', onBackHome, onDemo, onModeChange, animateEnt
       <header className="si-header">
         <div className="si-header-inner">
           <button type="button" className="si-brand" onClick={onBackHome} aria-label="DocChat home">
-            <span className="si-logo" aria-hidden="true">{I.logo}</span>
+            <AnimatedLogo className="si-logo" />
             <span>DocChat</span>
           </button>
           <div className="si-header-actions">
