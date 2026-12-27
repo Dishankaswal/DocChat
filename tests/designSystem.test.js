@@ -39,7 +39,7 @@ describe('design system', () => {
   });
 
   it('reuses shared Button and Chip primitives across screens', () => {
-    const ui = readFileSync('src/components/ui.jsx', 'utf8');
+    const ui = readFileSync('src/components/ui.tsx', 'utf8');
     expect(ui).toContain('export function Button');
     expect(ui).toContain('export function Chip');
     for (const file of [

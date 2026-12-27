@@ -12,7 +12,7 @@ import { createAuthRepository } from '../src/data/authRepository.ts';
 import { validateAnswerCitations } from '../shared/rag.mjs';
 import { evaluateCases, percentile } from '../shared/evalMetrics.mjs';
 import { retrieveLocally } from '../shared/rag.mjs';
-import PrivacyNotice from '../src/components/PrivacyNotice.jsx';
+import PrivacyNotice from '../src/components/PrivacyNotice.tsx';
 
 vi.mock('../src/supabaseClient.ts', () => ({ default: { auth: {}, from: vi.fn(), rpc: vi.fn() } }));
 

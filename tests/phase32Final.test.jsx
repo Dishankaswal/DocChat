@@ -8,7 +8,7 @@ vi.mock('../src/data/docchatRepository.ts', () => ({
 
 import DocumentViewer from '../src/components/chat/DocumentViewer.jsx';
 import MessageList from '../src/components/chat/MessageList.jsx';
-import { restoreFlattenedMarkdown } from '../src/utils/safeMarkdown.jsx';
+import { restoreFlattenedMarkdown } from '../src/utils/safeMarkdown.tsx';
 
 afterEach(() => {
   cleanup();

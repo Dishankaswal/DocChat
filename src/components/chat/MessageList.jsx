@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Chip } from '../ui';
-import { safeMarkdownComponents } from '../../utils/safeMarkdown.jsx';
+import { safeMarkdownComponents } from '../../utils/safeMarkdown.tsx';
 import {
   extractCitationNumbers,
   formatCitationSource,
