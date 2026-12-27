@@ -4,6 +4,7 @@
 ## Unreleased
 
 ### Added
+- TypeScript migration phase 3 (hooks): keyboard-shortcut and cursor-ripple hooks migrated to strict TypeScript with typed options, handlers and refs. Shortcut modal guard, ripple timing, animations and runtime behaviour are unchanged.
 - TypeScript migration phase 2: Supabase client, auth headers, Gemini streaming client, RAG indexing client, session-limit client, PDF text extraction and the auth/document data repositories migrated to strict TypeScript with typed database queries, API/streaming contracts and session responses. Request payloads, RLS, two-device enforcement, UI and runtime behaviour are unchanged.
 - TypeScript migration phase 1: reusable domain, database, API, routing, session and browser-global type contracts, interim declarations for the shared JavaScript modules, and leaf utilities (username, theme, navigation, file validation, document context, citation persistence, display name, PDF highlight, help content, sample document) migrated to strict TypeScript with an errorMessage helper. No UI, animation, API contract or runtime behaviour changes.
 - TypeScript migration phase 0: strict compiler configuration with JavaScript still allowed and unchecked, Vite environment types, TypeScript linting for future .ts/.tsx files, and a CI typecheck gate. No application code, UI or behaviour changes.

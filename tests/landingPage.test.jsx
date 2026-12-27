@@ -357,7 +357,7 @@ describe('landing page phase 7', () => {
     // sign-in, with identical class, timing and cleanup.
     const hookSource = readFileSync('src/hooks/useCursorRipple.ts', 'utf8');
     expect(landingSource).toContain('useCursorRipple(rootRef)');
-    expect(hookSource).toContain("className = 'lp-ripple'");
+    expect(hookSource).toContain("className: string = 'lp-ripple'");
     expect(hookSource).toContain('window.setTimeout(() => ripple.remove(), 240)');
   });
 });
