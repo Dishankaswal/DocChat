@@ -1,7 +1,8 @@
-import { forwardRef, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type ReactElement } from 'react';
+import type { DocumentFile } from '../../types/domain';
 import { Chip } from '../ui';
 import { ACCEPTED_FILE_TYPES } from '../../utils/fileValidation';
-import { documentKind, documentStatus } from './DocumentsPage';
+import { documentKind, documentStatus, type DocumentStatusValue } from './DocumentsPage';
 
 const MAX_TEXTAREA_HEIGHT = 160;
 const MIN_TEXTAREA_HEIGHT = 42;
@@ -10,7 +11,7 @@ const MAX_VISIBLE_CHIPS = 3;
 const iconProps = {
   viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75,
   strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
-};
+} as const;
 const ICONS = {
   plus: <svg {...iconProps}><path d="M12 5v14M5 12h14" /></svg>,
   files: <svg {...iconProps} data-icon="file-text"><path d="M15 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M15 3v5h5M9 13h6M9 17h6" /></svg>,
@@ -26,11 +27,11 @@ const ICONS = {
   alert: <svg {...iconProps}><circle cx="12" cy="12" r="9" /><path d="M12 8v5m0 3h.01" /></svg>,
   arrow: <svg {...iconProps} strokeWidth={2}><path d="M12 19V5m0 0-6 6m6-6 6 6" /></svg>,
 };
-const fileIcon = (file) => {
+const fileIcon = (file: DocumentFile) => {
   const kind = documentKind(file);
   return { kind, icon: kind === 'image' ? ICONS.image : kind === 'sheet' ? ICONS.sheet : kind === 'code' ? ICONS.code : ICONS.files };
 };
-const STATUS = {
+const STATUS: Record<DocumentStatusValue, [ReactElement, string, string]> = {
   indexed: [ICONS.check, 'Indexed', 'Available for vector-based semantic retrieval.'],
   'not-indexed': [ICONS.clock, 'Not indexed', 'Available through local document search. Vector indexing is optional.'],
   processing: [ICONS.loader, 'Processing', 'Indexing is in progress.'],
@@ -41,7 +42,37 @@ const STATUS = {
 // drives the chips, the count, this popover, My Documents and the
 // documentIds sent to the retrieval backend. Knowledge was a second
 // label over exactly this state, so it is consolidated here.
-const Composer = forwardRef(function Composer(
+export interface ComposerProps {
+  input: string;
+  loading: boolean;
+  failedQuestion?: string | null;
+  onInput: (value: string) => void;
+  onSend: () => void;
+  onStop?: () => void;
+  onRetry?: (question: string) => void;
+  files?: DocumentFile[];
+  selectedFiles?: string[];
+  indexedIds?: string[];
+  indexingId?: string | null;
+  wouldExceedLimit?: (fileId: string) => boolean;
+  uploadProgress?: string;
+  filesLoading?: boolean;
+  filesError?: string;
+  onRetryLoad?: () => void;
+  selectionPending?: boolean;
+  pendingChipCount?: number;
+  selectionUnavailable?: boolean;
+  onRetrySelection?: () => void;
+  onToggleFile?: (fileId: string) => void;
+  onSelectFiles?: (ids: string[]) => void;
+  onUploadFile?: (file: File) => void;
+  pendingPrompt?: string;
+  selectorOpenRequest?: number;
+  onContinuePendingPrompt?: (prompt: string) => void;
+  onCancelPendingPrompt?: () => void;
+}
+
+const Composer = forwardRef<HTMLTextAreaElement, ComposerProps>(function Composer(
   {
     input, loading, failedQuestion, onInput, onSend, onStop, onRetry,
     files = [], selectedFiles = [], indexedIds = [], indexingId = null,
@@ -59,12 +90,12 @@ const Composer = forwardRef(function Composer(
   // footer at dismissal start shrinks it and moves its top edge.
   const [closingFooter, setClosingFooter] = useState(false);
   const [query, setQuery] = useState('');
-  const [panelMaxHeight, setPanelMaxHeight] = useState(null);
-  const wrapRef = useRef(null);
-  const panelRef = useRef(null);
-  const triggerRef = useRef(null);
-  const selectAllRef = useRef(null);
-  const closeTimerRef = useRef(null);
+  const [panelMaxHeight, setPanelMaxHeight] = useState<number | null>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const selectAllRef = useRef<HTMLInputElement>(null);
+  const closeTimerRef = useRef<number | undefined>(undefined);
   const openRef = useRef(false);
   const pendingRef = useRef('');
   // Prompt whose cancellation is deferred until the exit completes.
@@ -73,7 +104,7 @@ const Composer = forwardRef(function Composer(
   pendingRef.current = pendingPrompt;
 
   useLayoutEffect(() => {
-    const textarea = textareaRef.current;
+    const textarea = typeof textareaRef === 'object' ? textareaRef?.current : null;
     if (!textarea) return;
     textarea.style.height = 'auto';
     textarea.style.height = `${Math.min(Math.max(textarea.scrollHeight, MIN_TEXTAREA_HEIGHT), MAX_TEXTAREA_HEIGHT)}px`;
@@ -85,7 +116,7 @@ const Composer = forwardRef(function Composer(
   // touched by dismissal. The pending-prompt footer stays mounted
   // until the exit finishes and the prompt is only cancelled then,
   // so panel dimensions and anchor never change mid-animation.
-  const close = (refocus = false, { cancelPending = true } = {}) => {
+  const close = (refocus = false, { cancelPending = true }: { cancelPending?: boolean } = {}) => {
     if (refocus) triggerRef.current?.focus();
     if (!openRef.current) return;
     openRef.current = false;
@@ -124,7 +155,7 @@ const Composer = forwardRef(function Composer(
   // measuring to keep the search and list inside the viewport.
   const measurePanel = () => {
     const top = wrapRef.current?.getBoundingClientRect().top;
-    if (Number.isFinite(top)) setPanelMaxHeight(Math.max(100, Math.min(520, top - 26)));
+    if (top !== undefined && Number.isFinite(top)) setPanelMaxHeight(Math.max(100, Math.min(520, top - 26)));
   };
   const openPanel = () => {
     measurePanel();
@@ -144,7 +175,7 @@ const Composer = forwardRef(function Composer(
     setOpen(true);
   };
   useEffect(() => {
-    if (open) panelRef.current?.querySelector('input[type="search"]')?.focus({ preventScroll: true });
+    if (open) panelRef.current?.querySelector<HTMLInputElement>('input[type="search"]')?.focus({ preventScroll: true });
   }, [open]);
   const lastOpenRequestRef = useRef(0);
   useEffect(() => {
@@ -165,15 +196,16 @@ const Composer = forwardRef(function Composer(
     // message input and the attach control; the trigger toggles via
     // its own click handler. Searching and selecting happen inside
     // the panel, so they never dismiss it.
-    const onDoc = (e) => {
-      if (panelRef.current?.contains(e.target)) return;
-      if (triggerRef.current?.contains(e.target)) return;
+    const onDoc = (e: globalThis.MouseEvent) => {
+      const target = e.target instanceof Node ? e.target : null;
+      if (panelRef.current?.contains(target)) return;
+      if (triggerRef.current?.contains(target)) return;
       // Removing a document via its chip is part of selection, not
       // an outside click: the selector stays open.
-      if (e.target.closest?.('.selected-doc-chips')) return;
+      if (e.target instanceof Element && e.target.closest('.selected-doc-chips')) return;
       close();
     };
-    const onKey = (e) => { if (e.key === 'Escape') close(true); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close(true); };
     document.addEventListener('mousedown', onDoc);
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('mousedown', onDoc); document.removeEventListener('keydown', onKey); };
@@ -220,8 +252,8 @@ const Composer = forwardRef(function Composer(
     if (allVisibleSelected) onSelectFiles(selectedFiles.filter((id) => !visible.some((f) => f.id === id)));
     else onSelectFiles([...new Set([...selectedFiles, ...visible.map((f) => f.id)])]);
   };
-  const handleFile = (e) => {
-    const file = e.target.files[0];
+  const handleFile = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
     e.target.value = '';
     if (file) onUploadFile?.(file);
   };
@@ -230,7 +262,7 @@ const Composer = forwardRef(function Composer(
     <>
       {failedQuestion && !loading && (
         <div className="chat-input-area composer-retry">
-          <Chip className="sample-prompt-btn" onClick={() => onRetry(failedQuestion)}>
+          <Chip className="sample-prompt-btn" onClick={() => onRetry?.(failedQuestion)}>
             Retry last question
           </Chip>
         </div>
@@ -365,7 +397,7 @@ const Composer = forwardRef(function Composer(
                       const isSelected = selectedFiles.includes(file.id);
                       const status = documentStatus(file, indexedIds, indexingId);
                       const [statusIcon, statusLabel, statusTitle] = STATUS[status];
-                      const tokenTitle = Number.isFinite(file.token_estimate)
+                      const tokenTitle = file.token_estimate != null && Number.isFinite(file.token_estimate)
                         ? `${file.file_name} · ${file.token_estimate.toLocaleString()} tokens`
                         : file.file_name;
                       return (
@@ -377,7 +409,7 @@ const Composer = forwardRef(function Composer(
                             disabled={!isSelected && wouldExceedLimit(file.id)}
                             onChange={() => onToggleFile?.(file.id)}
                           />
-                          <span className="sources-item-name" title={tokenTitle}>{file.file_name}{Number.isFinite(file.token_estimate) && <span className="sr-only">, {file.token_estimate.toLocaleString()} tokens</span>}</span>
+                          <span className="sources-item-name" title={tokenTitle}>{file.file_name}{file.token_estimate != null && Number.isFinite(file.token_estimate) && <span className="sr-only">, {file.token_estimate.toLocaleString()} tokens</span>}</span>
                           <span className={`doc-status ${status}`} title={statusTitle}>{statusIcon}{statusLabel}</span>
                         </label>
                       );

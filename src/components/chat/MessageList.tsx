@@ -1,4 +1,7 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { Components } from 'react-markdown';
+import type { ChatMessage, Citation } from '../../types/domain';
+import type { LoadStatus } from '../../hooks/useDocChat';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Chip } from '../ui';
@@ -27,13 +30,25 @@ const PROMPT_ICONS = [
 const ANCHOR_OFFSET = 24;
 const BOTTOM_THRESHOLD = 160;
 
-function messageKey(msg, index) {
+export type MessageCitation = Citation & {
+  fileId?: string;
+  file_id?: string;
+  file_name?: string;
+  page_number?: number;
+  chunk_index?: number;
+};
+
+export type ListMessage = Omit<ChatMessage, 'citations'> & {
+  citations?: MessageCitation[];
+};
+
+function messageKey(msg: ListMessage, index: number): string {
   return msg.id || `${msg.role}-${index}`;
 }
 
 // Lucide outline icons (copy / check / refresh-cw), inlined to match
 // the rest of the workspace without adding a dependency.
-function ActionIcon({ name, children }) {
+function ActionIcon({ name, children }: { name: string; children: ReactNode }) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -72,6 +87,17 @@ const RefreshIcon = () => (
   </ActionIcon>
 );
 
+interface MessageItemProps {
+  msg: ListMessage;
+  isLatest: boolean;
+  isLatestUser: boolean;
+  generating: boolean;
+  copied: boolean;
+  onCopy?: (content: string, messageId: string) => Promise<boolean> | boolean;
+  onRegenerate?: () => void;
+  onOpenCitation?: (citation: MessageCitation) => void;
+}
+
 const MessageItem = memo(function MessageItem({
   msg,
   isLatest,
@@ -81,7 +107,7 @@ const MessageItem = memo(function MessageItem({
   onCopy,
   onRegenerate,
   onOpenCitation,
-}) {
+}: MessageItemProps) {
   // Saved answers from before the server filter may contain echoed
   // internal delimiters; never render or copy them.
   const content = useMemo(
@@ -124,7 +150,7 @@ const MessageItem = memo(function MessageItem({
       )
       .join('');
   }, [displayContent, visibleCitations]);
-  const markdownComponents = useMemo(
+  const markdownComponents = useMemo<Components>(
     () => ({
       ...safeMarkdownComponents,
       a: ({ href, children }) => {
@@ -146,7 +172,10 @@ const MessageItem = memo(function MessageItem({
             );
           }
         }
-        return safeMarkdownComponents.a({ href, children });
+        const SafeAnchor = safeMarkdownComponents.a;
+        return typeof SafeAnchor === 'function'
+          ? <SafeAnchor href={href}>{children}</SafeAnchor>
+          : <span>{children}</span>;
       },
     }),
     [visibleCitations, onOpenCitation]
@@ -161,11 +190,11 @@ const MessageItem = memo(function MessageItem({
     [msg.citations]
   );
   const [localCopied, setLocalCopied] = useState(false);
-  const copyTimerRef = useRef(null);
+  const copyTimerRef = useRef<number | undefined>(undefined);
   useEffect(() => () => clearTimeout(copyTimerRef.current), []);
   const isCopied = copied || localCopied;
   const handleCopy = async () => {
-    const result = await onCopy(content, msg.id);
+    const result = await onCopy?.(content || '', msg.id || '');
     if (result === false) return;
     setLocalCopied(true);
     clearTimeout(copyTimerRef.current);
@@ -284,6 +313,21 @@ const MessageItem = memo(function MessageItem({
   );
 });
 
+export interface MessageListProps {
+  messages: ListMessage[];
+  conversationStatus?: LoadStatus;
+  existingConversation?: boolean;
+  onRetryConversation?: () => void;
+  promptsDisabled?: boolean;
+  loading: boolean;
+  copiedId?: string | null;
+  copiedIndex?: number;
+  onSendPrompt: (prompt: string) => void;
+  onCopy?: (content: string, messageId: string) => Promise<boolean> | boolean;
+  onRegenerate?: () => void;
+  onOpenCitation?: (citation: MessageCitation) => void;
+}
+
 function MessageList({
   messages,
   conversationStatus = 'ready',
@@ -297,14 +341,14 @@ function MessageList({
   onCopy,
   onRegenerate,
   onOpenCitation,
-}) {
-  const listRef = useRef(null);
-  const spacerRef = useRef(null);
-  const previousRef = useRef({ ids: [], lastUserId: null, lastLength: 0 });
+}: MessageListProps) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const spacerRef = useRef<HTMLDivElement>(null);
+  const previousRef = useRef<{ ids: string[]; lastUserId: string | null; lastLength: number }>({ ids: [], lastUserId: null, lastLength: 0 });
   // anchored: latest question pinned near the top, answer grows below.
   // following: reader is at the bottom, keep the tail visible.
   // detached: reader scrolled away manually, never force them back.
-  const modeRef = useRef('following');
+  const modeRef = useRef<'following' | 'anchored' | 'detached'>('following');
   const manualScrollRef = useRef(0);
   const reserveRef = useRef(0);
   const reserveBaseRef = useRef(0);
@@ -320,10 +364,10 @@ function MessageList({
 
   const getScroller = useCallback(() => {
     const list = listRef.current;
-    return list?.closest('.chat-messages-area') || list?.parentElement || null;
+    return list?.closest<HTMLElement>('.chat-messages-area') || list?.parentElement || null;
   }, []);
 
-  const distanceToBottom = useCallback((scroller) => {
+  const distanceToBottom = useCallback((scroller: HTMLElement | null) => {
     if (!scroller) return 0;
     return scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
   }, []);
@@ -335,7 +379,7 @@ function MessageList({
   // the first visible message and its offset from the viewport top
   // on scroll, then restore that offset after width changes and
   // Sources expansion instead of jumping.
-  const visibleAnchorRef = useRef(null);
+  const visibleAnchorRef = useRef<{ element: Element; offset: number } | null>(null);
   const captureVisibleAnchor = useCallback(() => {
     const scroller = getScroller();
     const list = listRef.current;
@@ -383,7 +427,7 @@ function MessageList({
     const markManual = () => {
       manualScrollRef.current = Date.now();
     };
-    const onKey = (event) => {
+    const onKey = (event: KeyboardEvent) => {
       if (['PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown', ' '].includes(event.key)) {
         markManual();
       }
@@ -424,7 +468,7 @@ function MessageList({
     if (!scroller || !list || messages.length === 0) return undefined;
     captureVisibleAnchor();
     let lastWidth = scroller.clientWidth;
-    let observer = null;
+    let observer: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
       observer = new ResizeObserver(() => {
         const width = scroller.clientWidth;
@@ -502,7 +546,7 @@ function MessageList({
         // generation completes.
         modeRef.current = 'anchored';
         setShowLatest(false);
-        const anchor = list.querySelector('[data-message-anchor="latest-user"]');
+        const anchor = list.querySelector<HTMLElement>('[data-message-anchor="latest-user"]');
         if (anchor && scroller.clientHeight) {
           const target =
             scroller.scrollTop +
@@ -517,7 +561,7 @@ function MessageList({
           const currentSpacer = spacer?.offsetHeight || 24;
           const deficit = target + scroller.clientHeight - scroller.scrollHeight;
           reserveRef.current = Math.max(24, currentSpacer + deficit);
-          reserveBaseRef.current = anchor.nextElementSibling?.offsetHeight || 0;
+          reserveBaseRef.current = anchor.nextElementSibling instanceof HTMLElement ? anchor.nextElementSibling.offsetHeight : 0;
           if (spacer) {
             spacer.style.minHeight = `${reserveRef.current}px`;
           }
@@ -537,8 +581,8 @@ function MessageList({
         // Streaming or completion: hand reserved space back as the
         // answer grows, then keep the tail visible with instant,
         // minimal adjustments only once it passes the viewport.
-        const assistantEl = list.querySelector(
-          `[data-message-id="${globalThis.CSS?.escape ? CSS.escape(last?.id || '') : last?.id || ''}"]`
+        const assistantEl = list.querySelector<HTMLElement>(
+          `[data-message-id="${typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(last?.id || '') : last?.id || ''}"]`
         );
         if (spacerRef.current && reserveRef.current > 0 && assistantEl) {
           // Hand back only the growth since submission, so total
