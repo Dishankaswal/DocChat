@@ -1,4 +1,4 @@
-# Review status (updated 25 December 2026)
+# Review status (updated 27 December 2026)
 
 This maps the external review of commit `fa6452f` (12 tasks, 15 issues)
 to current evidence. It does not claim production readiness for
@@ -107,3 +107,14 @@ production dashboard re-verification (CAPTCHA/password/session
 settings were verified 24-25 Dec; no destructive production tests
 were run), and the revoked key's presence in history. Monitoring:
 structured logs only; minimal free UptimeRobot + Sentry plan in docs/MONITORING.md, blocked on operator account approval.
+
+## Update 27 December 2026
+
+Frontend migrated to strict TypeScript (PRs #191-#215, allowJs false,
+build typechecks). Frozen benchmark v1.0.0 current run: 24/24 via
+authenticated production UI, approximate timing only, baseline not
+reproducible under identical conditions (docs/EVAL_PRODUCTION.md).
+Security audit remediation: Dependabot and code-scanning alerts 0,
+revoked-key secret-scanning alert resolved as revoked, GitGuardian
+44253977 verified false positive pending dashboard marking, stale
+Dependabot branches removed, major upgrades deferred. See SECURITY.md.
