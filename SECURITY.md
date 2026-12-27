@@ -69,3 +69,19 @@ to be assessed individually. GitGuardian incident 44253977 remains a
 verified false positive (see above) pending dashboard marking.
 Full-history gitleaks and npm audit gates run in CI; local npm audit
 endpoint was unavailable in the remediation environment.
+
+## Benchmark operator access (2026-12-27)
+
+The authenticated benchmark runner (`/app/eval`) and benchmark-marked
+CLI requests are restricted to operators named in the server
+environment variables `BENCHMARK_OPERATOR_EMAILS` and/or
+`BENCHMARK_OPERATOR_USER_IDS` (comma-separated; email matching is
+case-insensitive). Enforcement is server-side in the Gemini
+function after authentication, email confirmation and the
+active-session check, before quota or generation, and fails closed
+when neither variable is set. An unlinked route or client flag is
+never the control. Allowlist values, tokens and document IDs are
+not logged, returned or exported; benchmark exports are redacted
+metrics only. Authentication, RLS, quotas, rate limits and CORS
+are unchanged, and normal chat without a benchmark marker is
+unaffected.

@@ -12,6 +12,7 @@ import {
 import { embedQuery, embedTexts } from './_lib/embeddings.mjs';
 import { errorClass, isRetryable, logInvocation, withRetry } from './_lib/reliability.mjs';
 import { requireActiveSession } from './_lib/sessionGuard.mjs';
+import { isBenchmarkOperator } from './_lib/benchmarkOperator.mjs';
 import {
   MAX_RETRIEVED_CHUNKS,
   MIN_SIMILARITY,
@@ -726,6 +727,28 @@ export default async function handler(request) {
     }
     const validationError = validateRagRequest(body);
     if (validationError) return jsonError(validationError, 400);
+
+    // Benchmark evaluation is operator-only and fails closed when
+    // the server allowlist is unset. The check runs after
+    // authentication, email confirmation and the active-session
+    // registry, and before any quota reservation or generation.
+    // Normal chat without a benchmark marker is unaffected.
+    if (body.action === 'benchmark-authorize' || body.benchmark !== undefined) {
+      if (!isBenchmarkOperator(user)) {
+        logInvocation({ requestId, action: body.action, status: 403, errorClass: 'benchmark_operator_required', latencyMs: Date.now() - startedAt });
+        return jsonError(
+          'Benchmark access is restricted to authorised operators.',
+          403, undefined, 'benchmark_operator_required'
+        );
+      }
+      if (body.action === 'benchmark-authorize') {
+        logInvocation({ requestId, action: body.action, status: 200, latencyMs: Date.now() - startedAt });
+        return Response.json(
+          { authorized: true },
+          { headers: { 'Cache-Control': 'no-store' } }
+        );
+      }
+    }
 
     const ai = new GoogleGenAI({ apiKey });
     const signal = request.signal;

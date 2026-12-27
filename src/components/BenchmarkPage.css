@@ -1,0 +1,128 @@
+/* Operator benchmark utility page. Reads the shared design tokens;
+   no approved workspace surface is restyled. */
+.benchmark-page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.benchmark-card {
+  width: min(640px, 100%);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card-surface);
+  padding: 28px;
+}
+
+.benchmark-eyebrow {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-text);
+}
+
+.benchmark-card h1 {
+  margin: 0 0 12px;
+  font-size: 24px;
+  line-height: 1.25;
+}
+
+.benchmark-copy,
+.benchmark-status {
+  margin: 0 0 16px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.benchmark-status {
+  color: var(--foreground);
+}
+
+.benchmark-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.benchmark-progress progress {
+  flex: 1;
+  height: 8px;
+  accent-color: var(--primary);
+}
+
+.benchmark-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 0 0 20px;
+}
+
+.benchmark-metrics div {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--secondary-surface);
+}
+
+.benchmark-metrics dt {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.benchmark-metrics dd {
+  margin: 4px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.benchmark-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.benchmark-button {
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+
+.benchmark-button:hover:not(:disabled) {
+  background: var(--sidebar-hover);
+}
+
+.benchmark-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.benchmark-button-primary {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.benchmark-button-primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.benchmark-button:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}

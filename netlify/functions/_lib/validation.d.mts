@@ -22,6 +22,7 @@ export function createRateLimiter(options?: {
   limit?: number;
   windowMs?: number;
 }): { check: (key: string, now?: number) => RateLimitResult };
+export function validateBenchmarkMarker(marker: unknown): string | null;
 export function validateRagRequest(body: unknown): string | null;
 export function validateDemoRequest(body: unknown): string | null;
 export function isRagNotConfigured(error: unknown): boolean;

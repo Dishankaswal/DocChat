@@ -351,7 +351,14 @@ approximate UI observation only (no TTFT/p50/p95 claim). See
 `docs/EVAL_PRODUCTION.md`. Hybrid retrieval was added in response;
 a production re-run is required before claiming improved recall.
 Citation markers in answers are validated against the retrieved set
-and invented numbers stripped.
+and invented numbers stripped. The frozen production benchmark
+(v1.0.0) can be run by an authorised operator from the hidden
+authenticated `/app/eval` page or `npm run eval:live`; both share
+one runner and frozen scoring, verify corpus hashes before running,
+and export redacted metrics only. Operator access is enforced
+server-side via `BENCHMARK_OPERATOR_EMAILS` /
+`BENCHMARK_OPERATOR_USER_IDS` and fails closed when unset. See
+`docs/EVAL_PRODUCTION.md`.
 
 ## 🧠 Engineering Decisions
 

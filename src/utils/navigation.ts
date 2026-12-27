@@ -23,6 +23,9 @@ const APP_VIEWS: Record<string, AppView> = {
   '/app/documents': 'documents',
   '/app/help': 'help',
   '/app/settings': 'settings',
+  // Operator-only benchmark runner; unlinked from navigation and
+  // authorised server-side, never by the route alone.
+  '/app/eval': 'eval',
 };
 
 export interface RouteLocation {
