@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import DocumentsPage, { documentKind, documentStatus } from '../src/components/chat/DocumentsPage.jsx';
+import DocumentsPage, { documentKind, documentStatus } from '../src/components/chat/DocumentsPage.tsx';
 
 const files = [
   { id: '1', file_name: 'Resume.pdf', file_type: 'application/pdf', file_size: 60313, token_estimate: 1254, indexed_at: '2026-12-22', storage_path: 'u/1' },

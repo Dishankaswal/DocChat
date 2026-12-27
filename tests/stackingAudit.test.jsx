@@ -2,7 +2,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import DocumentsPage from '../src/components/chat/DocumentsPage.jsx';
+import DocumentsPage from '../src/components/chat/DocumentsPage.tsx';
 
 const read = (path) => readFileSync(path, 'utf8');
 const zIndexOf = (css, selector) => {

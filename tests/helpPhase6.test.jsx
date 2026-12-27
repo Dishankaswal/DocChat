@@ -53,7 +53,7 @@ vi.mock('../src/data/docchatRepository.ts', () => ({
 }));
 
 import App from '../src/App.jsx';
-import HelpCentre from '../src/components/chat/HelpCentre.jsx';
+import HelpCentre from '../src/components/chat/HelpCentre.tsx';
 import { HELP_ARTICLES, searchHelpArticles } from '../src/components/chat/helpContent.ts';
 import { isMacPlatform } from '../src/hooks/useKeyboardShortcuts.ts';
 

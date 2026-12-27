@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { formatPdfPages, hasUsableTextLayer } from '../src/utils/pdfText.ts';
-import { extractionLabel } from '../src/components/chat/DocumentsPage.jsx';
+import { extractionLabel } from '../src/components/chat/DocumentsPage.tsx';
 
 describe('verbatim extraction', () => {
   it('keeps exact page text with page markers', () => {
