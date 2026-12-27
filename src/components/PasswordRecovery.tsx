@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode, type SVGProps } from 'react';
+import { errorMessage } from '../utils/errorMessage';
 import { Button } from './ui';
 import { authRepository } from '../data/authRepository';
 import { EYE_ICON, EYE_OFF_ICON } from './Auth';
 
-const ip = {
+const ip: SVGProps<SVGSVGElement> = {
   viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75,
   strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
 };
@@ -25,10 +26,17 @@ const HINT_ICONS = {
 // Recovery links arrive with type=recovery plus session tokens in the
 // hash (implicit flow) or a code in the search params. Expired or
 // already-used links arrive with error params instead and no session.
-export function recoveryLinkState(location = window.location) {
+export interface RecoveryLinkState {
+  hasToken: boolean;
+  linkError: string;
+}
+
+export function recoveryLinkState(
+  location: Pick<Location, 'hash' | 'search'> = window.location
+): RecoveryLinkState {
   const hash = new URLSearchParams((location.hash || '').replace(/^#/, ''));
   const search = new URLSearchParams(location.search || '');
-  const get = (key) => hash.get(key) || search.get(key);
+  const get = (key: string) => hash.get(key) || search.get(key);
   const errorCode = get('error_code') || get('error');
   return {
     hasToken: get('type') === 'recovery' || Boolean(get('access_token') || get('code')),
@@ -40,7 +48,9 @@ export function recoveryLinkState(location = window.location) {
   };
 }
 
-function Hint({ id, kind, children }) {
+type HintKind = keyof typeof HINT_ICONS;
+
+function Hint({ id, kind, children }: { id: string; kind: HintKind; children: ReactNode }) {
   return (
     <p className={`reset-hint ${kind}`} id={id} aria-live="polite">
       {HINT_ICONS[kind]}
@@ -49,7 +59,19 @@ function Hint({ id, kind, children }) {
   );
 }
 
-function ResetField({ id, label, value, onChange, show, onToggleShow, placeholder, invalid, describedBy }) {
+interface ResetFieldProps {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  show: boolean;
+  onToggleShow: () => void;
+  placeholder?: string;
+  invalid?: boolean;
+  describedBy?: string;
+}
+
+function ResetField({ id, label, value, onChange, show, onToggleShow, placeholder, invalid, describedBy }: ResetFieldProps) {
   return (
     <div className="form-group">
       <label htmlFor={id} className="form-label">{label}</label>
@@ -83,7 +105,14 @@ function ResetField({ id, label, value, onChange, show, onToggleShow, placeholde
 // (Supabase PASSWORD_RECOVERY event / type=recovery in the URL),
 // inside the shared split-screen authentication layout. The recovery
 // session, token handling and update call are unchanged.
-function PasswordRecovery({ onDone, onSignIn, onRequestNewLink, hasSession = true }) {
+interface PasswordRecoveryProps {
+  onDone?: () => void;
+  onSignIn?: () => void;
+  onRequestNewLink?: () => void;
+  hasSession?: boolean;
+}
+
+function PasswordRecovery({ onDone, onSignIn, onRequestNewLink, hasSession = true }: PasswordRecoveryProps) {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -126,7 +155,7 @@ function PasswordRecovery({ onDone, onSignIn, onRequestNewLink, hasSession = tru
   const matchValid = confirmPassword !== '' && password === confirmPassword;
   const matchError = !matchValid && (submitted || confirmPassword.length > 0);
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (loading || succeeded) return;
     setSubmitted(true);
@@ -138,7 +167,7 @@ function PasswordRecovery({ onDone, onSignIn, onRequestNewLink, hasSession = tru
       if (error) throw error;
       setSucceeded(true);
     } catch (error) {
-      setAuthError(error.message || 'Could not update your password. Please try again.');
+      setAuthError(errorMessage(error, 'Could not update your password. Please try again.'));
     } finally {
       setLoading(false);
     }

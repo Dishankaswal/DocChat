@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import { errorMessage } from '../utils/errorMessage';
 import { Button } from './ui';
 import { authRepository } from '../data/authRepository';
 import PrivacyNotice from './PrivacyNotice';
@@ -6,8 +7,25 @@ import Turnstile, { TURNSTILE_SITE_KEY } from './Turnstile';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function validateAuthForm({ isLogin, mode, firstName, lastName, email, password, confirmPassword }) {
-  const errors = {};
+export type AuthMode = 'login' | 'signup' | 'forgot';
+export type AuthVariant = 'signin' | 'signup' | 'forgot';
+
+export interface AuthFormValues {
+  isLogin: boolean;
+  mode: AuthMode;
+  firstName: string;
+  lastName: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+}
+
+export type AuthFormErrors = Partial<
+  Record<'firstName' | 'lastName' | 'email' | 'password' | 'confirmPassword', string>
+>;
+
+export function validateAuthForm({ isLogin, mode, firstName, lastName, email, password, confirmPassword }: AuthFormValues): AuthFormErrors {
+  const errors: AuthFormErrors = {};
   if (mode === 'forgot') {
     if (!email.trim()) errors.email = 'Email address is required.';
     else if (!EMAIL_PATTERN.test(email.trim())) errors.email = 'Enter a valid email address.';
@@ -37,7 +55,7 @@ export function validateAuthForm({ isLogin, mode, firstName, lastName, email, pa
   return errors;
 }
 
-function FieldError({ id, error }) {
+function FieldError({ id, error }: { id: string; error?: string }) {
   if (!error) return null;
   return (
     <p className="form-error" id={id} role="alert">
@@ -60,6 +78,21 @@ export const EYE_OFF_ICON = (
   </svg>
 );
 
+interface PasswordFieldProps {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  autoComplete: string;
+  error?: string;
+  hint?: string;
+  show: boolean;
+  onToggleShow: () => void;
+  placeholder?: string;
+  labelAction?: ReactNode;
+  iconToggle?: boolean;
+}
+
 function PasswordField({
   id,
   label,
@@ -73,7 +106,7 @@ function PasswordField({
   placeholder = '••••••••',
   labelAction,
   iconToggle = false,
-}) {
+}: PasswordFieldProps) {
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
   const describedBy = [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(' ') || undefined;
@@ -128,13 +161,22 @@ const MAIL_ICON = (
   </svg>
 );
 
-function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon, notice }) {
+interface AuthProps {
+  initialMode?: AuthMode;
+  onModeChange?: (mode: AuthMode) => void;
+  variant?: AuthVariant;
+  onDemo?: () => void;
+  demoIcon?: ReactNode;
+  notice?: string;
+}
+
+function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon, notice }: AuthProps) {
   // 'signin', 'signup' and 'forgot' render inside the shared
   // split-screen authentication page; no variant keeps the legacy
   // ocean card (only reachable outside the public shell now).
   const isPageVariant = variant === 'signin' || variant === 'signup' || variant === 'forgot';
   const isSignInVariant = variant === 'signin';
-  const [mode, setMode] = useState(
+  const [mode, setMode] = useState<AuthMode>(
     initialMode === 'signup' || initialMode === 'forgot' ? initialMode : 'login'
   ); // login | signup | forgot
   const isLogin = mode !== 'signup';
@@ -145,15 +187,15 @@ function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon, 
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [errors, setErrors] = useState({});
+  const [errors, setErrors] = useState<AuthFormErrors>({});
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState({ text: notice || '', type: notice ? 'error' : '' });
+  const [message, setMessage] = useState<{ text: string; type: string }>({ text: notice || '', type: notice ? 'error' : '' });
   const [resendCooldown, setResendCooldown] = useState(0);
   const [captchaToken, setCaptchaToken] = useState('');
   const [captchaKey, setCaptchaKey] = useState(0);
   const [resetSent, setResetSent] = useState(false);
 
-  const clearError = (field) => {
+  const clearError = (field: keyof AuthFormErrors) => {
     setErrors((prev) => {
       if (!prev[field]) return prev;
       const next = { ...prev };
@@ -162,7 +204,7 @@ function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon, 
     });
   };
 
-  const switchMode = (next) => {
+  const switchMode = (next?: AuthMode) => {
     const nextMode = next ?? (mode === 'login' ? 'signup' : 'login');
     setMode(nextMode);
     // Each form has its own path; switching pushes a history entry.
@@ -175,7 +217,7 @@ function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon, 
     setResetSent(false);
   };
 
-  const handleAuth = async (e) => {
+  const handleAuth = async (e: FormEvent) => {
     e.preventDefault();
     const formErrors = validateAuthForm({
       isLogin,
@@ -229,7 +271,7 @@ function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon, 
         });
       }
     } catch (error) {
-      setMessage({ text: error.message, type: 'error' });
+      setMessage({ text: errorMessage(error), type: 'error' });
     } finally {
       setLoading(false);
       if (mode === 'forgot') {
@@ -267,7 +309,7 @@ function Auth({ initialMode = 'login', onModeChange, variant, onDemo, demoIcon, 
         });
       }, 1000);
     } catch (error) {
-      setMessage({ text: error.message, type: 'error' });
+      setMessage({ text: errorMessage(error), type: 'error' });
     } finally {
       setLoading(false);
     }

@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type SVGProps } from 'react';
+import type { SessionListEntry } from '../types/session';
+import { errorMessage } from '../utils/errorMessage';
 import { useCursorRipple } from '../hooks/useCursorRipple';
 import { THEME_CHANGE_EVENT, resolvedTheme, setThemePreference } from '../utils/theme';
 import Turnstile from './Turnstile';
@@ -13,7 +15,7 @@ import '../styles/signin.css';
 // expiresAt }. Handles are opaque; no session id or token is ever
 // shown. Copy avoids em dashes per house style.
 
-const ip = {
+const ip: SVGProps<SVGSVGElement> = {
   viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75,
   strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true,
 };
@@ -26,7 +28,7 @@ const I = {
   shield: (<svg {...ip}><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /></svg>),
 };
 
-export function formatSessionWhen(value) {
+export function formatSessionWhen(value?: string | null): string {
   if (!value) return '';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
@@ -38,10 +40,19 @@ export function formatSessionWhen(value) {
   });
 }
 
-export function sessionDeviceIcon(deviceLabel = '') {
+export function sessionDeviceIcon(deviceLabel = ''): ReactElement {
   return /iphone|android|ipad|mobile|phone/i.test(deviceLabel)
     ? I.smartphone
     : I.monitor;
+}
+
+interface DeviceLimitProps {
+  sessions?: SessionListEntry[];
+  maxSessions?: number;
+  onRevoke?: (handle: string, password: string, captchaToken: string) => Promise<unknown> | unknown;
+  onRevokeOthers?: (password: string, captchaToken: string) => Promise<unknown> | unknown;
+  onRetry?: () => Promise<unknown> | unknown;
+  onSignOut?: () => void;
 }
 
 export default function DeviceLimit({
@@ -51,15 +62,15 @@ export default function DeviceLimit({
   onRevokeOthers,
   onRetry,
   onSignOut,
-}) {
+}: DeviceLimitProps) {
   const [password, setPassword] = useState('');
   const [captchaToken, setCaptchaToken] = useState('');
   const [captchaKey, setCaptchaKey] = useState(0);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [theme, setTheme] = useState(() => resolvedTheme());
-  const rootRef = useRef(null);
-  const headingRef = useRef(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   useCursorRipple(rootRef, 'lp-ripple si-ripple');
 
   useEffect(() => {
@@ -80,7 +91,7 @@ export default function DeviceLimit({
 
   const others = sessions.filter((s) => !s.isCurrent && s.status === 'active');
 
-  const run = async (key, fn) => {
+  const run = async (key: string, fn: (password: string, captchaToken: string) => Promise<unknown> | unknown) => {
     if (busy) return;
     if (!password) {
       setError('Re-enter your password to sign out another device.');
@@ -92,7 +103,7 @@ export default function DeviceLimit({
       await fn(password, captchaToken);
       setPassword('');
     } catch (err) {
-      setError(err?.message || 'Could not sign out that device. Please try again.');
+      setError(errorMessage(err, 'Could not sign out that device. Please try again.'));
       setCaptchaToken(''); setCaptchaKey((k) => k + 1);
     } finally {
       setBusy('');
@@ -106,7 +117,7 @@ export default function DeviceLimit({
     try {
       await onRetry?.();
     } catch (err) {
-      setError(err?.message || 'Could not check your devices. Please try again.');
+      setError(errorMessage(err, 'Could not check your devices. Please try again.'));
     } finally {
       setBusy('');
     }
@@ -177,7 +188,7 @@ export default function DeviceLimit({
                       disabled={Boolean(busy)}
                       aria-busy={busy === session.handle || undefined}
                       onClick={() =>
-                        run(session.handle, (pw, tok) => onRevoke?.(session.handle, pw, tok))
+                        run(session.handle, (pw: string, tok: string) => onRevoke?.(session.handle, pw, tok))
                       }
                     >
                       {busy === session.handle ? 'Signing out' : 'Sign out'}
@@ -212,7 +223,7 @@ export default function DeviceLimit({
                 className="auth-button device-limit-all"
                 disabled={Boolean(busy)}
                 aria-busy={busy === 'all' || undefined}
-                onClick={() => run('all', (pw, tok) => onRevokeOthers?.(pw, tok))}
+                onClick={() => run('all', (pw: string, tok: string) => onRevokeOthers?.(pw, tok))}
               >
                 {busy === 'all' ? 'Signing out' : 'Sign out all other devices'}
               </button>
