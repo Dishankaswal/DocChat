@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { syntheticPassword } from './helpers/credentials';
 
 type GateFn = ((...args: never[]) => Promise<unknown>) | null;
 const gateState = vi.hoisted(() => ({
@@ -106,11 +107,11 @@ describe('session gate', () => {
     expect(gateState.revoke).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByLabelText('Confirm your password'), {
-      target: { value: 'secret-password' },
+      target: { value: syntheticPassword('a') },
     });
     fireEvent.click(screen.getAllByRole('button', { name: 'Sign out' })[0]);
     expect(await screen.findByText('Workspace open')).toBeTruthy();
-    expect(gateState.revoke).toHaveBeenCalledWith('h1', 'secret-password', '');
+    expect(gateState.revoke).toHaveBeenCalledWith('h1', syntheticPassword('a'), '');
   });
 
   it('fails closed with a retry screen when register throws', async () => {
@@ -186,10 +187,10 @@ describe('Settings active sessions', () => {
     expect(document.activeElement).toBe(password);
     const confirm = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Sign out' });
     expect(confirm.disabled).toBe(true);
-    fireEvent.change(password, { target: { value: 'secret-password' } });
+    fireEvent.change(password, { target: { value: syntheticPassword('a') } });
     expect(confirm.disabled).toBe(false);
     fireEvent.click(confirm);
-    await waitFor(() => expect(client.revoke).toHaveBeenCalledWith('h2', 'secret-password', ''));
+    await waitFor(() => expect(client.revoke).toHaveBeenCalledWith('h2', syntheticPassword('a'), ''));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     // List refreshes after revoke.
     await waitFor(() => expect(client.list.mock.calls.length).toBeGreaterThan(1));
@@ -218,7 +219,7 @@ describe('Settings active sessions', () => {
       const password = within(dialog).getByLabelText(/Re-enter your password/);
       const confirm = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Sign out all other devices' });
       expect(confirm.disabled).toBe(true);
-      fireEvent.change(password, { target: { value: 'wrong-password' } });
+      fireEvent.change(password, { target: { value: syntheticPassword('b') } });
       await waitFor(() => expect(confirm.disabled).toBe(false));
 
       // Tab from the last control wraps to the first (close button).
@@ -227,7 +228,7 @@ describe('Settings active sessions', () => {
       expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Close dialog' }));
 
       fireEvent.click(confirm);
-      await waitFor(() => expect(client.revokeOthers).toHaveBeenCalledWith('wrong-password', 'tok-123'));
+      await waitFor(() => expect(client.revokeOthers).toHaveBeenCalledWith(syntheticPassword('b'), 'tok-123'));
       const alert = await within(dialog).findByRole('alert');
       expect(alert.textContent).toContain('Password confirmation failed.');
       // Error sits directly below the password field.
