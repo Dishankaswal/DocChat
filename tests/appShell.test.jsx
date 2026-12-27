@@ -4,13 +4,13 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRef } from 'react';
 import Composer from '../src/components/chat/Composer.tsx';
-import Sidebar from '../src/components/chat/Sidebar.jsx';
+import Sidebar from '../src/components/chat/Sidebar.tsx';
 import {
   DocumentsPanel,
   FilesColumn,
   NewChatPanel,
 } from '../src/components/chat/AppPanels.tsx';
-import SettingsPage from '../src/components/chat/SettingsPage.jsx';
+import SettingsPage from '../src/components/chat/SettingsPage.tsx';
 import HelpCentre from '../src/components/chat/HelpCentre.tsx';
 
 vi.mock('../src/supabaseClient.ts', () => ({

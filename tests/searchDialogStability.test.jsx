@@ -7,7 +7,7 @@ vi.mock('../src/supabaseClient.ts', () => ({
   default: { auth: {}, from: vi.fn(), rpc: vi.fn() },
 }));
 
-import Sidebar from '../src/components/chat/Sidebar.jsx';
+import Sidebar from '../src/components/chat/Sidebar.tsx';
 import { conversationStatusFor } from '../src/components/ChatInterface.jsx';
 
 const chats = [
@@ -196,7 +196,7 @@ describe('stability and delete-hover CSS', () => {
     expect(sidebar).toContain('overscroll-behavior: contain');
     expect(sidebar).not.toContain('.sidebar-chat-search');
     expect(css('src/index.css')).not.toContain('.sidebar-chat-search');
-    expect(css('src/components/chat/Sidebar.jsx')).not.toContain('sidebar-chat-search');
+    expect(css('src/components/chat/Sidebar.tsx')).not.toContain('sidebar-chat-search');
   });
 
   it('delete actions hover red with white text over 150ms everywhere', () => {

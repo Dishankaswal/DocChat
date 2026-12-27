@@ -2,8 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import Sidebar from '../src/components/chat/Sidebar.jsx';
-import SettingsPage from '../src/components/chat/SettingsPage.jsx';
+import Sidebar from '../src/components/chat/Sidebar.tsx';
+import SettingsPage from '../src/components/chat/SettingsPage.tsx';
 import { documentContextSummary } from '../src/utils/documentContext.ts';
 
 vi.mock('../src/supabaseClient.ts', () => ({

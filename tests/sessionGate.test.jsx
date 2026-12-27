@@ -49,7 +49,7 @@ vi.mock('../src/components/ChatInterface.jsx', () => ({
 }));
 
 import App from '../src/App.jsx';
-import SettingsPage from '../src/components/chat/SettingsPage.jsx';
+import SettingsPage from '../src/components/chat/SettingsPage.tsx';
 
 const session = {
   access_token: 'token',

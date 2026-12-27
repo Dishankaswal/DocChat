@@ -24,7 +24,7 @@ vi.mock('../src/utils/sessionLimit.ts', () => ({
   startSessionHeartbeat: () => () => {},
 }));
 
-import SettingsPage from '../src/components/chat/SettingsPage.jsx';
+import SettingsPage from '../src/components/chat/SettingsPage.tsx';
 import {
   THEME_PREFERENCES,
   initTheme,
@@ -184,8 +184,8 @@ describe('appearance preference', () => {
     for (const path of [
       'index.html',
       'src/index.css',
-      'src/components/chat/Sidebar.jsx',
-      'src/components/chat/SettingsPage.jsx',
+      'src/components/chat/Sidebar.tsx',
+      'src/components/chat/SettingsPage.tsx',
     ]) {
       expect(readFileSync(path, 'utf8'), path).not.toContain('prefers-color-scheme');
     }
@@ -200,8 +200,8 @@ describe('appearance preference', () => {
       'src/components/LandingPage.tsx',
       'src/components/SignInPage.tsx',
       'src/components/DemoMode.tsx',
-      'src/components/chat/Sidebar.jsx',
-      'src/components/chat/SettingsPage.jsx',
+      'src/components/chat/Sidebar.tsx',
+      'src/components/chat/SettingsPage.tsx',
     ]) {
       expect(readFileSync(path, 'utf8'), path).toContain('setThemePreference');
     }

@@ -2,8 +2,8 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import SettingsPage from '../src/components/chat/SettingsPage.jsx';
-import Sidebar from '../src/components/chat/Sidebar.jsx';
+import SettingsPage from '../src/components/chat/SettingsPage.tsx';
+import Sidebar from '../src/components/chat/Sidebar.tsx';
 import { createAuthRepository } from '../src/data/authRepository.ts';
 import { userDisplayName } from '../src/utils/userDisplayName.ts';
 import { validateUsername } from '../src/utils/username.ts';
