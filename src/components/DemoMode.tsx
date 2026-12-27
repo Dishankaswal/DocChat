@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type SVGProps } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { extractCitationNumbers, formatCitationSource } from '../../shared/rag.mjs';
-import { answerDemoQuestion, DEMO_QUESTIONS, SAMPLE_DOCUMENT, SAMPLE_SECTIONS } from '../data/sampleDocument';
+import { answerDemoQuestion, DEMO_QUESTIONS, SAMPLE_DOCUMENT, SAMPLE_SECTIONS, type DemoAnswer, type DemoCitation } from '../data/sampleDocument';
 import { useCursorRipple } from '../hooks/useCursorRipple';
 import { THEME_CHANGE_EVENT, resolvedTheme, setThemePreference } from '../utils/theme';
 import '../styles/demo.css';
 
-const ip = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
+const ip: SVGProps<SVGSVGElement> = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
 const I = {
   logo: (<svg {...ip}><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /><path d="M9 13h6M9 17h4" /></svg>),
   sun: (<svg {...ip}><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></svg>),
@@ -31,7 +31,13 @@ const CARDS = [
   { category: 'Repairs', icon: I.wrench },
 ];
 
-function Answer({ msg, onCitation }) {
+interface DemoMessage {
+  role: 'user' | 'assistant';
+  content: string;
+  citations?: DemoCitation[];
+}
+
+function Answer({ msg, onCitation }: { msg: DemoMessage; onCitation: (citation: DemoCitation | undefined) => void }) {
   const used = extractCitationNumbers(msg.content);
   const citations = (msg.citations || []).filter((c) => used.includes(c.citation));
   const [sourcesOpen, setSourcesOpen] = useState(false);
@@ -62,17 +68,26 @@ function Answer({ msg, onCitation }) {
   );
 }
 
-export default function DemoMode({ onExit, onHome, onSignIn, onGetStarted, animateEnter = false, focusHeading = false }) {
-  const [messages, setMessages] = useState([]);
+interface DemoModeProps {
+  onExit?: () => void;
+  onHome?: () => void;
+  onSignIn?: () => void;
+  onGetStarted?: () => void;
+  animateEnter?: boolean;
+  focusHeading?: boolean;
+}
+
+export default function DemoMode({ onExit, onHome, onSignIn, onGetStarted, animateEnter = false, focusHeading = false }: DemoModeProps) {
+  const [messages, setMessages] = useState<DemoMessage[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [notice, setNotice] = useState(null);
-  const [selected, setSelected] = useState(null);
+  const [notice, setNotice] = useState<{ question: string } | null>(null);
+  const [selected, setSelected] = useState<DemoCitation | null>(null);
   const [panelOpen, setPanelOpen] = useState(true);
   const [theme, setTheme] = useState(() => resolvedTheme());
-  const rootRef = useRef(null);
-  const headingRef = useRef(null);
-  const listRef = useRef(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   useCursorRipple(rootRef, 'lp-ripple si-ripple');
   useEffect(() => { if (focusHeading) headingRef.current?.focus({ preventScroll: true }); }, [focusHeading]);
   useEffect(() => {
@@ -82,23 +97,29 @@ export default function DemoMode({ onExit, onHome, onSignIn, onGetStarted, anima
   }, []);
   useEffect(() => { if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight; }, [messages, loading]);
 
-  const ask = async (question, replaceLast = false) => {
+  const ask = async (question: string, replaceLast = false) => {
     const q = question.trim();
     if (!q || loading) return;
     const base = replaceLast ? messages.slice(0, -2) : messages;
     const history = base.slice(-4).map((m) => ({ role: m.role, text: m.content.slice(0, 500) }));
     setMessages([...base, { role: 'user', content: q }]);
     setInput(''); setLoading(true); setNotice(null);
-    let answer;
+    let answer: DemoAnswer;
     try {
       const response = await fetch('/.netlify/functions/gemini', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'demo', question: q, history }),
       });
       if (!response.ok) throw new Error(`Demo request failed (${response.status})`);
-      const data = await response.json();
-      if (!data.answer) throw new Error('Empty demo answer');
-      answer = { content: data.answer, citations: data.citations || [] };
+      const data: unknown = await response.json();
+      const payload = data && typeof data === 'object'
+        ? data as { answer?: unknown; citations?: unknown }
+        : {};
+      if (typeof payload.answer !== 'string' || !payload.answer) throw new Error('Empty demo answer');
+      answer = {
+        content: payload.answer,
+        citations: Array.isArray(payload.citations) ? payload.citations as DemoCitation[] : [],
+      };
     } catch {
       answer = answerDemoQuestion(q);
       setNotice({ question: q });
@@ -107,7 +128,7 @@ export default function DemoMode({ onExit, onHome, onSignIn, onGetStarted, anima
     setLoading(false);
   };
   const newChat = () => { setMessages([]); setInput(''); setNotice(null); setSelected(null); };
-  const openCitation = (c) => { if (c) { setSelected(c); setPanelOpen(true); } };
+  const openCitation = (c: DemoCitation | undefined) => { if (c) { setSelected(c); setPanelOpen(true); } };
   const toggleTheme = () => { const next = theme === 'dark' ? 'light' : 'dark'; setThemePreference(next); setTheme(next); };
   const section = selected ? SAMPLE_SECTIONS[selected.chunkIndex] : null;
 

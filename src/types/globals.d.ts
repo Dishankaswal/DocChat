@@ -26,3 +26,9 @@ declare global {
     turnstile?: TurnstileApi;
   }
 }
+
+declare module 'react' {
+  interface CSSProperties {
+    [key: `--${string}`]: string | number;
+  }
+}
