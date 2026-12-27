@@ -2,7 +2,16 @@
 // here so components render only and hooks orchestrate state. The
 // client is injectable, which lets tests exercise query shapes and
 // behaviour against a fake instead of a live project.
+import type { SupabaseClient } from '@supabase/supabase-js';
 import supabase from '../supabaseClient';
+import type { Database, Json } from '../types/database';
+import type {
+  ChatMessage,
+  ChatSummary,
+  DocumentFile,
+  ExtractionMethod,
+  IngestionStatus,
+} from '../types/domain';
 import {
   messagesToSavePayload,
   rowToMessage,
@@ -16,14 +25,21 @@ import { estimateTokens } from '../../shared/rag.mjs';
 export const FILE_LIST_COLUMNS =
   'id, file_name, file_type, file_size, token_estimate, indexed_at, index_truncated, chunk_count, storage_path, page_count, ingestion_status, ingestion_error, extraction_method, created_at';
 
-export function fileTokenEstimate(file) {
-  if (Number.isFinite(file?.token_estimate)) return file.token_estimate;
+export function fileTokenEstimate(
+  file: Pick<DocumentFile, 'token_estimate' | 'file_size'> | null | undefined
+): number {
+  if (typeof file?.token_estimate === 'number' && Number.isFinite(file.token_estimate)) {
+    return file.token_estimate;
+  }
   // Rows without a stored estimate: rough estimate from size, never text.
   return estimateTokens('x'.repeat(file?.file_size || 0));
 }
 
 /** Blank every saved citation copied from a deleted document. */
-export function blankCitationsForDocument(messages, fileId) {
+export function blankCitationsForDocument(
+  messages: ChatMessage[] | null | undefined,
+  fileId: string
+): ChatMessage[] {
   return (messages || []).map((msg) => ({
     ...msg,
     citations: (msg.citations || []).map((citation) =>
@@ -34,8 +50,39 @@ export function blankCitationsForDocument(messages, fileId) {
   }));
 }
 
-export function createDocChatRepository(client = supabase) {
-  async function fetchFiles(userId) {
+export interface SaveChatInput {
+  userId: string;
+  chatId: string | null;
+  messages: ChatMessage[];
+  selectedFiles: string[];
+}
+
+export interface LoadChatResult {
+  title?: string;
+  messages: ChatMessage[];
+  selectedFiles: string[];
+}
+
+export interface InsertDocumentInput {
+  userId: string;
+  file: Pick<File, 'name' | 'type' | 'size'>;
+  extractedInfo: string;
+  storagePath?: string | null;
+  status?: IngestionStatus;
+  ingestionError?: string | null;
+  extractionMethod?: ExtractionMethod | null;
+}
+
+export interface UpdateDocumentIngestionInput {
+  extractedInfo?: string;
+  status: IngestionStatus;
+  error?: string | null;
+  pageCount?: number | null;
+  extractionMethod?: ExtractionMethod | null;
+}
+
+export function createDocChatRepository(client: SupabaseClient<Database> = supabase) {
+  async function fetchFiles(userId: string): Promise<DocumentFile[]> {
     const { data, error } = await client
       .from('file_uploads')
       .select(FILE_LIST_COLUMNS)
@@ -46,7 +93,7 @@ export function createDocChatRepository(client = supabase) {
     return data || [];
   }
 
-  async function fetchChats(userId) {
+  async function fetchChats(userId: string): Promise<ChatSummary[]> {
     const { data, error } = await client
       .from('chats')
       .select('id, title, updated_at')
@@ -57,8 +104,8 @@ export function createDocChatRepository(client = supabase) {
     return data || [];
   }
 
-  async function saveChat({ userId, chatId, messages, selectedFiles }) {
-    let id = chatId;
+  async function saveChat({ userId, chatId, messages, selectedFiles }: SaveChatInput): Promise<string> {
+    let id: string | null = chatId;
     const createdHere = !id;
     try {
     if (!id) {
@@ -71,6 +118,7 @@ export function createDocChatRepository(client = supabase) {
       if (chatError) throw chatError;
       id = newChat.id;
     }
+    const resolvedChatId: string = id;
     // Selection is per conversation and can change after creation:
     // sync chat_files on every save so reopening restores the exact
     // documents used, instead of the creation-time set.
@@ -78,11 +126,11 @@ export function createDocChatRepository(client = supabase) {
       const { error: clearError } = await client
         .from('chat_files')
         .delete()
-        .eq('chat_id', id);
+        .eq('chat_id', resolvedChatId);
       if (clearError) throw clearError;
       if (selectedFiles.length > 0) {
         const { error: linkError } = await client.from('chat_files').insert(
-          [...new Set(selectedFiles)].map((fileId) => ({ chat_id: id, file_id: fileId }))
+          [...new Set(selectedFiles)].map((fileId) => ({ chat_id: resolvedChatId, file_id: fileId }))
         );
         if (linkError) throw linkError;
       }
@@ -92,11 +140,12 @@ export function createDocChatRepository(client = supabase) {
     // exactly N rows in send order, and a failed insert rolls back.
     const payload = messagesToSavePayload(messages);
     const { error: rpcError } = await client.rpc('replace_chat_messages', {
-      p_chat_id: id,
-      p_messages: payload,
+      p_chat_id: resolvedChatId,
+      // SaveMessagePayload is plain JSON data; the RPC arg is Json.
+      p_messages: payload as unknown as Json,
     });
     if (rpcError) throw rpcError;
-    return id;
+    return resolvedChatId;
     } catch (error) {
       // A newly created chat whose links/messages failed must not
       // linger as an orphan that the next save duplicates.
@@ -107,10 +156,10 @@ export function createDocChatRepository(client = supabase) {
     }
   }
 
-  async function loadChat(chatId, userId) {
+  async function loadChat(chatId: string, userId?: string): Promise<LoadChatResult> {
     // An empty messages result is not proof a conversation exists:
     // RLS also returns no rows when the conversation is inaccessible.
-    let title;
+    let title: string | undefined;
     if (userId) {
       const { data, error } = await client.from('chats')
         .select('id, title').eq('id', chatId).eq('user_id', userId).maybeSingle();
@@ -138,7 +187,7 @@ export function createDocChatRepository(client = supabase) {
     };
   }
 
-  async function renameChat(chatId, title) {
+  async function renameChat(chatId: string, title: string): Promise<void> {
     const { error } = await client
       .from('chats')
       .update({ title })
@@ -146,12 +195,12 @@ export function createDocChatRepository(client = supabase) {
     if (error) throw error;
   }
 
-  async function deleteChat(chatId) {
+  async function deleteChat(chatId: string): Promise<void> {
     const { error } = await client.from('chats').delete().eq('id', chatId);
     if (error) throw error;
   }
 
-  async function insertDocument({ userId, file, extractedInfo, storagePath = null, status = 'ready', ingestionError = null, extractionMethod = null }) {
+  async function insertDocument({ userId, file, extractedInfo, storagePath = null, status = 'ready', ingestionError = null, extractionMethod = null }: InsertDocumentInput): Promise<{ id: string }> {
     const row = {
       user_id: userId,
       file_name: file.name,
@@ -176,7 +225,7 @@ export function createDocChatRepository(client = supabase) {
 
   // Saved citations copy document excerpts into chat history, so
   // deleting a document must also blank those copies via the RPC.
-  async function blankSavedCitations(userId, fileId) {
+  async function blankSavedCitations(userId: string, fileId: string): Promise<void> {
     void userId;
     const { error } = await client.rpc('blank_document_citations', {
       p_file_id: fileId,
@@ -187,7 +236,7 @@ export function createDocChatRepository(client = supabase) {
   // Originals go to the private 'documents' bucket under the owner
   // folder. Graceful null when the bucket/migration is not set up:
   // extracted-text ingestion still works exactly as before.
-  async function uploadOriginal(userId, file) {
+  async function uploadOriginal(userId: string, file: File): Promise<string | null> {
     if (!client.storage) return null;
     const safe = file.name.replace(/[^A-Za-z0-9._-]+/g, '_').slice(-100);
     const path = `${userId}/${crypto.randomUUID()}-${safe}`;
@@ -197,13 +246,13 @@ export function createDocChatRepository(client = supabase) {
     return path;
   }
 
-  async function removeOriginal(storagePath) {
+  async function removeOriginal(storagePath: string | null | undefined): Promise<void> {
     if (!storagePath || !client.storage) return;
     const { error } = await client.storage.from('documents').remove([storagePath]);
     if (error) throw error;
   }
 
-  async function createSignedDocumentUrl(storagePath, expiresIn = 3600) {
+  async function createSignedDocumentUrl(storagePath: string | null | undefined, expiresIn = 3600): Promise<string | null> {
     if (!storagePath || !client.storage) return null;
     const { data, error } = await client.storage
       .from('documents')
@@ -212,14 +261,17 @@ export function createDocChatRepository(client = supabase) {
     return data?.signedUrl || null;
   }
 
-  async function downloadOriginal(storagePath) {
+  async function downloadOriginal(storagePath: string): Promise<Blob> {
     const { data, error } = await client.storage.from('documents').download(storagePath);
     if (error) throw error;
     return data;
   }
 
-  async function updateDocumentIngestion(fileId, { extractedInfo, status, error = null, pageCount = null, extractionMethod = null }) {
-    const patch = { ingestion_status: status, ingestion_error: error };
+  async function updateDocumentIngestion(fileId: string, { extractedInfo, status, error = null, pageCount = null, extractionMethod = null }: UpdateDocumentIngestionInput): Promise<void> {
+    const patch: Database['public']['Tables']['file_uploads']['Update'] = {
+      ingestion_status: status,
+      ingestion_error: error,
+    };
     if (extractedInfo !== undefined) {
       patch.extracted_info = extractedInfo;
       patch.token_estimate = estimateTokens(extractedInfo);
@@ -230,7 +282,7 @@ export function createDocChatRepository(client = supabase) {
     if (updateError) throw updateError;
   }
 
-  async function deleteDocument(userId, fileId, storagePath = null) {
+  async function deleteDocument(userId: string, fileId: string, storagePath: string | null = null): Promise<void> {
     if (storagePath && client.storage) {
       const { error: storageError } = await client.storage.from('documents').remove([storagePath]);
       if (storageError) throw storageError;
@@ -253,7 +305,7 @@ export function createDocChatRepository(client = supabase) {
     if (files.error) throw files.error;
     if (chats.error) throw chats.error;
     const chatIds = (chats.data || []).map((c) => c.id);
-    let messages = [];
+    let messages: Array<Pick<Database['public']['Tables']['chat_messages']['Row'], 'chat_id' | 'role' | 'content' | 'citations' | 'sequence' | 'created_at'>> = [];
     if (chatIds.length) {
       const res = await client.from('chat_messages')
         .select('chat_id,role,content,citations,sequence,created_at').in('chat_id', chatIds);
@@ -283,3 +335,5 @@ export function createDocChatRepository(client = supabase) {
 }
 
 export const docChatRepository = createDocChatRepository();
+
+export type DocChatRepository = ReturnType<typeof createDocChatRepository>;
