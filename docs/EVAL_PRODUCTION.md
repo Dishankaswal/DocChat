@@ -146,14 +146,33 @@ grounding rule (cited excerpt must contain the expected fact), so
 they are recorded history, not v1.0.0 results, and no per-metric
 breakdown is claimed from them.
 
-Status on 27 December 2026: benchmark frozen and verified offline
-(`npm run eval:verify` passes; mismatch tests pass). The
-authenticated production re-evaluation under v1.0.0 has not been run
-yet because it needs the production session token and indexed corpus
-document IDs supplied securely through the environment; local
-simulation is not a substitute and no new production score is
-claimed. Run it with `npm run eval:live` after confirming all three
-corpus documents show Indexed; the script refuses to run on any
-mismatch or label drift and writes a versioned results file without
-tokens or document IDs. Retrieval failures are investigated only
-after that validated run.
+## Current implementation under v1.0.0 (27 December 2026): 24/24 UI run
+
+The frozen v1.0.0 benchmark was run against the current deployed
+implementation through the authenticated production UI, with the
+verified indexed lease/policy/handbook corpus selected. Overall
+result: **24/24**. No failed cases were recorded in this run.
+
+Evidence limits, stated plainly:
+
+- This was a UI run, not the streaming script. Timing was
+  approximate UI observation only, so no time-to-first-token and no
+  full-response p50/p95 are claimed. A script run
+  (`npm run eval:live`, token and document IDs supplied securely
+  through the environment, never recorded) is still required before
+  quoting latency percentiles or a machine-scored per-metric
+  breakdown under the frozen scoring definitions.
+- Only the overall 24/24 is recorded here. Per-metric pass rate,
+  fact recall, citation accuracy, abstention and security figures
+  are not separately claimed from UI observation.
+- An equivalent baseline cannot be reproduced: the pre-hybrid
+  implementation is no longer deployed, and redeploying it against
+  production data and the current model/configuration would not
+  recreate identical conditions. The 25 December runs (11/24
+  baseline, 16/24 overall rerun) also predate the frozen benchmark
+  and its stricter grounding rule. They remain recorded history, and
+  no baseline-versus-current improvement figure is claimed from
+  comparing them with this run.
+- No benchmark, corpus, case, scoring, retrieval or UI changes were
+  made for this run. No credentials, tokens, account identifiers or
+  document IDs are recorded in this evidence.
