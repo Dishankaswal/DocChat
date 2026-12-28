@@ -249,7 +249,12 @@ per-document token estimate and citation blanking on document
 delete, and `supabase/migrations/20261221000500_audit_phase_c.sql` for
 the private `documents` Storage bucket (owner-folder RLS, 4 MB
 cap), original-file storage, ingestion status/retry and
-page-level citations. Chat degrades gracefully before the migrations (local
+page-level citations. Run
+`supabase/migrations/20261228000100_profile_avatars.sql` for profile
+pictures: a private owner-scoped `avatars` Storage bucket (JPEG/PNG/
+WebP, 2 MB cap) rendered through signed URLs, with server-side image
+validation in the avatar function; until it is applied, photo uploads
+report storage as unavailable and nothing else is affected. Chat degrades gracefully before the migrations (local
 retrieval, duplicate-safe legacy save, in-memory quota, size-based
 token estimate, client-side citation blanking), but run them for
 the full guarantees.

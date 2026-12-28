@@ -19,3 +19,6 @@ declare module '*/netlify/functions/session.mjs' {
   ): Record<string, unknown> | null;
   export default function handler(request: Request): Promise<Response>;
 }
+declare module '*/netlify/functions/avatar.mjs' {
+  export default function handler(request: Request): Promise<Response>;
+}

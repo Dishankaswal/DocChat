@@ -42,7 +42,10 @@
 -- document_chunks alone. Scenarios 1 and 10-14 reproduce the six
 -- deliberate breakages from the 24 December 2026 external review;
 -- 15 and 16 isolate the document_chunks half of the combined
--- breakages so each half is proven independently.
+-- breakages so each half is proven independently. (17) avatars
+-- select policy checking only the bucket, not the owner folder.
+-- Both storage buckets (documents originals and avatars profile
+-- pictures) run the same owner-folder matrix.
 --
 -- Repeatable: seeding first deletes every row owned by the two test
 -- users, so running this file twice in a row gives the same result.
@@ -80,7 +83,7 @@ delete from public.file_uploads
  where user_id in ('11111111-1111-1111-1111-111111111111',
                    '22222222-2222-2222-2222-222222222222');
 delete from storage.objects
- where bucket_id = 'documents'
+ where bucket_id in ('documents', 'avatars')
    and (name like '11111111-1111-1111-1111-111111111111/%'
      or name like '22222222-2222-2222-2222-222222222222/%');
 delete from public.session_registry
@@ -159,6 +162,12 @@ insert into storage.objects (id, bucket_id, name, owner) values
    '11111111-1111-1111-1111-111111111111'),
   ('b4000000-0000-4000-8000-00000000000b', 'documents',
    '22222222-2222-2222-2222-222222222222/b.txt',
+   '22222222-2222-2222-2222-222222222222'),
+  ('a4100000-0000-4000-8000-00000000000a', 'avatars',
+   '11111111-1111-1111-1111-111111111111/a.png',
+   '11111111-1111-1111-1111-111111111111'),
+  ('b4100000-0000-4000-8000-00000000000b', 'avatars',
+   '22222222-2222-2222-2222-222222222222/b.png',
    '22222222-2222-2222-2222-222222222222');
 
 -- Active registry sessions for A and B: the restrictive
@@ -298,6 +307,16 @@ begin
                    where bucket_id = 'documents'
                      and name like v_other::text || '/%') then
       raise exception '% storage.objects read isolation failed', v_caller;
+    end if;
+    if not exists (select 1 from storage.objects
+                    where bucket_id = 'avatars'
+                      and name = v_caller::text || '/'
+                                 || case when v_caller::text like '1111%'
+                                         then 'a.png' else 'b.png' end)
+       or exists (select 1 from storage.objects
+                   where bucket_id = 'avatars'
+                     and name like v_other::text || '/%') then
+      raise exception '% avatars read isolation failed', v_caller;
     end if;
 
     -- file_uploads: cross insert/update/delete, own scratch
@@ -606,6 +625,41 @@ begin
     delete from storage.objects where id = v_s_obj;
     get diagnostics n = row_count;
     if n <> 1 then raise exception '% cannot delete own object', v_caller; end if;
+
+    -- storage.objects: same owner-folder matrix on the avatars
+    -- bucket (profile pictures), including renaming an own avatar
+    -- into the other folder.
+    begin
+      insert into storage.objects (bucket_id, name)
+      values ('avatars', v_other::text || '/evil.png');
+      raise exception '% uploaded avatar into other storage folder', v_caller;
+    exception when insufficient_privilege then null;
+    end;
+    update storage.objects set name = v_caller::text || '/stolen.png'
+     where bucket_id = 'avatars' and name like v_other::text || '/%';
+    get diagnostics n = row_count;
+    if n <> 0 then raise exception '% renamed other avatar', v_caller; end if;
+    delete from storage.objects
+     where bucket_id = 'avatars' and name like v_other::text || '/%';
+    get diagnostics n = row_count;
+    if n <> 0 then raise exception '% deleted other avatar', v_caller; end if;
+    insert into storage.objects (id, bucket_id, name, owner)
+    values (v_s_obj, 'avatars', v_caller::text || '/scratch.png',
+            v_caller);
+    update storage.objects
+       set name = v_caller::text || '/scratch-renamed.png'
+     where id = v_s_obj;
+    get diagnostics n = row_count;
+    if n <> 1 then raise exception '% cannot rename own avatar', v_caller; end if;
+    begin
+      update storage.objects set name = v_other::text || '/scratch.png'
+       where id = v_s_obj;
+      raise exception '% moved own avatar into other folder', v_caller;
+    exception when insufficient_privilege then null;
+    end;
+    delete from storage.objects where id = v_s_obj;
+    get diagnostics n = row_count;
+    if n <> 1 then raise exception '% cannot delete own avatar', v_caller; end if;
 
     -- Positive delete controls for the scratch chat and file.
     delete from public.chats where id = v_s_chat;
@@ -991,7 +1045,7 @@ begin
      or exists (select 1 from public.document_chunks)
      or exists (select 1 from public.ai_usage)
      or exists (select 1 from storage.objects
-                 where bucket_id = 'documents') then
+                 where bucket_id in ('documents', 'avatars')) then
     raise exception 'unregistered session can read protected rows';
   end if;
   select count(*) into n
@@ -1014,6 +1068,13 @@ begin
     values ('documents',
             '22222222-2222-2222-2222-222222222222/evil.txt');
     raise exception 'unregistered session can upload objects';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into storage.objects (bucket_id, name)
+    values ('avatars',
+            '22222222-2222-2222-2222-222222222222/evil.png');
+    raise exception 'unregistered session can upload avatars';
   exception when insufficient_privilege then null;
   end;
   update public.chats set title = 'pwned'
@@ -1136,6 +1197,13 @@ begin
     raise exception 'anon inserted storage.objects';
   exception when insufficient_privilege then null;
   end;
+  begin
+    insert into storage.objects (bucket_id, name)
+    values ('avatars',
+            '11111111-1111-1111-1111-111111111111/evil.png');
+    raise exception 'anon inserted avatars';
+  exception when insufficient_privilege then null;
+  end;
   update public.file_uploads set file_name = 'pwned.txt';
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'anon updated file_uploads'; end if;
@@ -1153,7 +1221,7 @@ begin
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'anon updated document_chunks'; end if;
   update storage.objects set name = 'pwned.txt'
-   where bucket_id = 'documents';
+   where bucket_id in ('documents', 'avatars');
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'anon updated storage.objects'; end if;
   delete from public.file_uploads;
@@ -1171,7 +1239,7 @@ begin
   delete from public.document_chunks;
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'anon deleted document_chunks'; end if;
-  delete from storage.objects where bucket_id = 'documents';
+  delete from storage.objects where bucket_id in ('documents', 'avatars');
   get diagnostics n = row_count;
   if n <> 0 then raise exception 'anon deleted storage.objects'; end if;
   begin

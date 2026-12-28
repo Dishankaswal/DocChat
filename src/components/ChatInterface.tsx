@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useDocChat, type ConversationLoad, type LoadStatus } from '../hooks/useDocChat';
 import type { DocumentFile } from '../types/domain';
+import type { AvatarChange } from '../utils/avatar';
 import type { AppView, Route } from '../types/routes';
 import type { MessageCitation } from './chat/MessageList';
 import type { ViewerCitation } from './chat/DocumentViewer';
@@ -75,13 +76,15 @@ export interface ChatInterfaceProps {
   username?: string;
   userEmail?: string;
   avatarUrl?: string | null;
+  hasCustomAvatar?: boolean;
+  onAvatarChange?: (change: AvatarChange) => void;
   onUsernameChange?: (username: string) => void;
   onReady?: () => void;
   route?: AppRoute | null;
   onNavigate?: (path: string, options?: { replace?: boolean }) => void;
 }
 
-function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail, avatarUrl, onUsernameChange, onReady, route, onNavigate }: ChatInterfaceProps) {
+function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail, avatarUrl, hasCustomAvatar, onAvatarChange, onUsernameChange, onReady, route, onNavigate }: ChatInterfaceProps) {
   const chat = useDocChat(userId, route?.view === 'home' && !route?.chatId);
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     if (window.innerWidth <= 768) return false;
@@ -729,6 +732,8 @@ function ChatInterface({ userId, onLogout, userDisplayName, username, userEmail,
               username={username}
               userEmail={userEmail}
               avatarUrl={avatarUrl}
+              hasCustomAvatar={hasCustomAvatar}
+              onAvatarChange={onAvatarChange}
               onSignOut={onLogout}
               onUsernameChange={onUsernameChange}
               onAccountDeleted={onLogout}

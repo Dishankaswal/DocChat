@@ -62,7 +62,7 @@ describe('Phase A migration', () => {
 describe('security headers', () => {
   it('sends CSP and hardening headers', () => {
     expect(netlifyToml).toContain("default-src 'self'");
-    expect(netlifyToml).toContain("img-src 'self' data: blob:");
+    expect(netlifyToml).toContain("img-src 'self' data: blob: https://*.supabase.co;");
     expect(netlifyToml).toContain("frame-ancestors 'none'");
     expect(netlifyToml).toContain('X-Content-Type-Options = "nosniff"');
     expect(netlifyToml).toContain('Referrer-Policy');
