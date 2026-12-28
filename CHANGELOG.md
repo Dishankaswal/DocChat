@@ -3,6 +3,9 @@
 
 ## Unreleased
 
+### Changed
+- Final closure evidence recorded in `docs/REVIEW_STATUS.md`: all five remaining manual acceptance tests passed live on production on 28 December 2026 (revoked-session API denial, all-device revocation with admission, sign-out/Back/protected routes in both themes, real password reset with sign-in and reused-link rejection rotating the exposed password, profile-photo upload/sync/remove in both themes and across devices). Original 24 December criteria are satisfied or explicitly deferred (retention, server-side ingestion validation, benchmark limitations, free-tier demo). Feature development is frozen; DocChat is in security-only maintenance.
+
 ### Security
 - Final security closure audit against the 24 December review (see `docs/REVIEW_STATUS.md`): chat reserves the durable AI quota before semantic retrieval embeds the query, and index-document reserves a chunk-scaled estimate before embedding, so quota-denied requests trigger no Gemini spend; account deletion caps its request body at 16 KB before parsing. A daily GitHub Actions uptime workflow checks production availability and security headers on existing free infrastructure.
 
