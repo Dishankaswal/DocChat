@@ -22,7 +22,14 @@ export default function Turnstile({ onToken, siteKey = TURNSTILE_SITE_KEY }: Tur
       widgetId = window.turnstile.render(ref.current, {
         sitekey: siteKey,
         callback: onToken,
-        'expired-callback': () => onToken(''),
+        // Tokens expire after about five minutes and are single-use.
+        // Clear the stored token and reset the widget so the user
+        // can verify again instead of submitting a dead token.
+        'expired-callback': () => {
+          onToken('');
+          if (widgetId && window.turnstile) window.turnstile.reset?.(widgetId);
+        },
+        'timeout-callback': () => onToken(''),
         'error-callback': () => onToken(''),
       });
     };

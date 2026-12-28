@@ -5,6 +5,7 @@ export interface TurnstileRenderOptions {
   sitekey: string;
   callback?: (token: string) => void;
   'expired-callback'?: () => void;
+  'timeout-callback'?: () => void;
   'error-callback'?: () => void;
   theme?: ResolvedTheme | 'auto';
   [key: string]: unknown;

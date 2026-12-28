@@ -3,7 +3,7 @@ import type { SessionListEntry } from '../types/session';
 import { errorMessage } from '../utils/errorMessage';
 import { useCursorRipple } from '../hooks/useCursorRipple';
 import { THEME_CHANGE_EVENT, resolvedTheme, setThemePreference } from '../utils/theme';
-import Turnstile from './Turnstile';
+import Turnstile, { TURNSTILE_SITE_KEY } from './Turnstile';
 import AnimatedLogo from './AnimatedLogo';
 import '../styles/signin.css';
 
@@ -97,15 +97,37 @@ export default function DeviceLimit({
       setError('Re-enter your password to sign out another device.');
       return;
     }
+    // Turnstile tokens are single-use and expire after about five
+    // minutes. Never submit without a live token: the server would
+    // reject it as a failed verification and count a password
+    // attempt, even though the widget may have shown success for a
+    // token that has since expired or been consumed.
+    if (TURNSTILE_SITE_KEY && !captchaToken) {
+      setError('Complete the verification below and try again.');
+      return;
+    }
     setBusy(key);
     setError('');
     try {
-      await fn(password, captchaToken);
+      const result = await fn(password, captchaToken);
+      // A blocked result carrying an error (for example the target
+      // device already signed out) is a failure the user must see,
+      // not a silent stay on this screen.
+      if (result && typeof result === 'object') {
+        const r = result as { status?: string; code?: string; error?: string };
+        if (r.error && (r.status === 'blocked' || r.code === 'target_not_found')) {
+          throw new Error(r.error);
+        }
+      }
       setPassword('');
     } catch (err) {
       setError(errorMessage(err, 'Could not sign out that device. Please try again.'));
-      setCaptchaToken(''); setCaptchaKey((k) => k + 1);
     } finally {
+      // The token was consumed by this attempt whether it succeeded,
+      // failed, or left this device still blocked. Always remount
+      // the widget so a retry gets a fresh token instead of
+      // resubmitting a spent one.
+      setCaptchaToken(''); setCaptchaKey((k) => k + 1);
       setBusy('');
     }
   };

@@ -707,7 +707,21 @@ html:has(.si-page) { scrollbar-gutter: stable; }
 .si-page .device-limit-text strong {
   font-size: 14px;
   font-weight: 600;
+  color: var(--si-text);
   overflow-wrap: anywhere;
+}
+/* Headings and labels on the device-limit screen use the semantic
+   text token explicitly. Legacy global auth rules in index.css set
+   fixed dark colours (.auth-title, .form-label) that are unreadable
+   on the dark background; these scoped rules win in both themes. */
+.si-page-device .auth-title,
+.si-page-device .form-label {
+  color: var(--si-text);
+}
+.si-page-device .auth-subtitle,
+.si-page-device .form-hint,
+.si-page-device .device-limit-text small {
+  color: var(--si-muted);
 }
 .si-page .device-limit-text small { color: var(--si-muted); font-size: 12px; }
 .si-page .device-limit-signout {
