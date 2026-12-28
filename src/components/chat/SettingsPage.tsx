@@ -664,6 +664,9 @@ interface AvatarPreviewDialogProps {
 // focus to the control that opened the file picker.
 function AvatarPreviewDialog({ previewUrl, busy, error, trigger, onCancel, onSave }: AvatarPreviewDialogProps) {
   const saveRef = useRef<HTMLButtonElement>(null);
+  // The preview is always a browser-minted object URL for the file
+  // the user just picked; anything else is never rendered.
+  const safePreviewUrl = previewUrl.startsWith('blob:') ? previewUrl : '';
   const { dialogRef, close, onKeyDown, onOverlayMouseDown } =
     useSettingsDialog({ onClose: onCancel, busy, trigger });
   useEffect(() => { saveRef.current?.focus(); }, []);
@@ -693,7 +696,7 @@ function AvatarPreviewDialog({ previewUrl, busy, error, trigger, onCancel, onSav
         <p id="settings-avatar-desc" className="settings-dialog-desc">
           Your photo will appear in settings and the sidebar.
         </p>
-        <img className="settings-avatar-preview" src={previewUrl} alt="Profile photo preview" />
+        <img className="settings-avatar-preview" src={safePreviewUrl} alt="Profile photo preview" />
         {error && (
           <p className="settings-error settings-avatar-dialog-error" role="alert">{error}</p>
         )}
