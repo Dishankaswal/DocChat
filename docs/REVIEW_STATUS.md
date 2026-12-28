@@ -1,4 +1,4 @@
-# Review status (updated 27 December 2026)
+# Review status (updated 28 December 2026)
 
 This maps the external review of commit `fa6452f` (12 tasks, 15 issues)
 to current evidence. It does not claim production readiness for
@@ -46,7 +46,7 @@ non-sensitive documents.
 | # | Task | Status | Evidence / remaining gap |
 | --- | --- | --- | --- |
 | 1 | Revoke leaked key, secret scan | Mostly done | Key revoked 21 Dec 2026 (signing-key rotation, HS256 revoked), recorded in SECURITY.md; full-history gitleaks in CI with allowlist only for the two revoked-key commits. The revoked key remains in git history; history was not rewritten. |
-| 2 | Chat saving and RLS | Done | Real Postgres 16 + pgvector CI applies migrations twice and runs two-user/anon isolation; chat-save rollback, selection sync, no re-save on load, queued saves (#152, #155). |
+| 2 | Chat saving and RLS | Done | Real Postgres 16 + pgvector CI applies migrations twice and runs two-user/anon isolation; chat-save rollback, selection sync, no re-save on load, queued saves (#152, #155). Original six deliberate breakages reproduced 28 Dec 2026, each failing with its expected named assertion (see RLS mutation acceptance below, #234). |
 | 3 | Server prompts, durable quotas | Done | Server-built prompts, forged assistant history dropped, quota fails closed with 503, no in-memory fallback (#151). |
 | 4 | Retrieval correctness | Partial | Production eval measured weak fact recall (8/22): short multi-topic documents index as one chunk and can fall below the 0.35 similarity threshold, and an empty semantic result previously suppressed lexical retrieval for indexed documents. Hybrid semantic+lexical retrieval now always runs; a reported post-fix rerun was invalid (its q07 described an insurance excess question that exists in no case file; q07 is annual leave), so a valid post-fix rerun with the exact case file scored 16/24 overall (baseline 11/24), recorded with a caveat in docs/EVAL_PRODUCTION.md: the rerun report mixed up per-category labels, so no breakdown or latency claim is made. |
 | 5 | Document ingestion | Mostly done | Private originals, status, aligned limits, storage errors surfaced, orphan cleanup, failed/processing documents unselectable, verbatim text/PDF text layer, AI-extracted labelling (#152, #153). |
@@ -65,7 +65,9 @@ non-sensitive documents.
    those commits.
 2. CSP viewer: fixed with PDF.js rendering, no Supabase iframe.
 3. Real-database tests: `database-rls` CI job on Postgres 16 +
-   pgvector, migrations applied twice, two-user/anon checks.
+   pgvector, migrations applied twice, two-user/anon checks, and
+   16 deliberate-weakening mutation checks that must each fail
+   with a named expected assertion (28 Dec 2026, #234; see below).
 4. Account deletion: every storage/row error checked, storage paged
    past 1,000 objects, user kept on failure, tests added.
 5. Gemini tier: free tier kept by operator decision; demo and
@@ -139,3 +141,59 @@ indicative only, recorded model parameters are frozen defaults
 is not Recall@k, equivalent baseline remains irreproducible, and
 the free-tier demo caveat for confidential documents is unchanged.
 See `docs/EVAL_PRODUCTION.md`.
+
+## RLS mutation acceptance (28 December 2026, #234)
+
+The six deliberate security breakages from the original
+24 December 2026 review were reproduced against an isolated
+PostgreSQL 16.16 + pgvector 0.6.0 database (bootstrap, setup SQL
+and all migrations applied twice, exactly as the `database-rls`
+CI job does; no production database was touched and no
+production policy was weakened). Each breakage is a file in
+`supabase/tests/mutations/`, applied in the same transaction as
+`supabase/tests/rls_isolation.sql` so the failure rolls it back.
+`supabase/tests/mutation_checks.sh` now requires the failure to
+be the named expected security assertion below: a suite failure
+from an unrelated SQL error, or a mutation file with no mapped
+expected assertion, fails the script. The unmodified suite
+passed twice in a row on the same database before the mutations
+and again afterwards, and row level security was verified
+re-enabled on `chat_messages`, `document_chunks` and
+`file_uploads` after the rollback. `session_limit.sql` also
+passed on the same database.
+
+| # | Original breakage | Mutation file | Expected assertion that caught it |
+| --- | --- | --- | --- |
+| 1 | RLS disabled on `chat_messages` and `document_chunks` | `10_rls_disabled_chat_messages_document_chunks.sql` | `chat_messages read isolation failed` |
+| 2 | `chat_files` and `document_chunks` insert policies allow anything | `11_insert_policies_allow_anything.sql` | `linked other file into own chat` |
+| 3 | `chat_messages` delete policy open to everyone | `12_chat_messages_delete_open.sql` | `anon deleted chat_messages` |
+| 4 | `storage.objects` insert policy allows any folder | `13_storage_insert_any_folder.sql` | `uploaded into other storage folder` |
+| 5 | `anon` granted execute on `replace_chat_messages` | `14_anon_execute_replace_chat_messages.sql` | `anon/public can execute replace_chat_messages` |
+| 6 | `file_uploads` select policy open to everyone | `01_file_uploads_select_true.sql` | `file_uploads read isolation failed` |
+
+Notes on exact behaviour: for breakage 3 a targeted cross-user
+delete is still filtered by the select policy, so the suite
+catches the open delete policy in the anonymous matrix
+(`anon deleted chat_messages`); the same applies to the
+pre-existing chats-update mutation (`anon updated chats`). For
+breakage 5 the function also checks chat ownership against
+`auth.uid()`, so the behavioural anonymous call still raises
+insufficient privilege and the privilege-catalog assertion is
+what catches the grant. Two isolation mutations were added so
+each half of the combined breakages is proven independently:
+`15_document_chunks_insert_allow_anything.sql` (caught by
+`inserted chunk for other user`) and
+`16_rls_disabled_document_chunks.sql` (caught by
+`document_chunks read isolation failed`).
+
+All 16 mutations (the 9 pre-existing scenarios, preserved
+unchanged in intent, plus the 7 above) were caught by their
+expected assertions on 28 December 2026, and the same checks
+run in the `database-rls` CI job on every pull request. The
+suite itself covers cross-user reads, inserts, updates, deletes
+and ownership reassignment for both users across every
+protected table, storage owner-folder isolation, RPC
+permissions (behavioural and privilege-catalog), an
+unregistered-session matrix and an anonymous matrix, with
+positive controls proving each user can still operate on their
+own rows.
