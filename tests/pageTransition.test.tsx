@@ -55,7 +55,6 @@ describe('landing, sign-in, sign-up, demo and forgot-password crossfade', () => 
     // Snapshot removes itself after the crossfade.
     await waitFor(
       () => expect(container.querySelector('.page-leaving')).toBeNull(),
-      { timeout: 2000 },
     );
 
     fireEvent.click(screen.getByRole('button', { name: /Back to home/ }));
@@ -66,7 +65,6 @@ describe('landing, sign-in, sign-up, demo and forgot-password crossfade', () => 
 
     await waitFor(
       () => expect(container.querySelector('.page-leaving')).toBeNull(),
-      { timeout: 2000 },
     );
     act(() => { window.history.back(); });
     await waitFor(() => expect(window.location.pathname).toBe('/signin'));
@@ -90,7 +88,6 @@ describe('landing, sign-in, sign-up, demo and forgot-password crossfade', () => 
     // Sign-up to sign-in crossfades too.
     await waitFor(
       () => expect(container.querySelector('.page-leaving')).toBeNull(),
-      { timeout: 2000 },
     );
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByText('Welcome back')).toBeTruthy();
@@ -100,7 +97,6 @@ describe('landing, sign-in, sign-up, demo and forgot-password crossfade', () => 
     // And sign-in back to sign-up via the account row.
     await waitFor(
       () => expect(container.querySelector('.page-leaving')).toBeNull(),
-      { timeout: 2000 },
     );
     fireEvent.click(screen.getByRole('button', { name: 'Sign up' }));
     expect(await screen.findByText('Create your account')).toBeTruthy();
@@ -109,7 +105,6 @@ describe('landing, sign-in, sign-up, demo and forgot-password crossfade', () => 
     // Back to home from sign-up, then browser back returns to sign-up.
     await waitFor(
       () => expect(container.querySelector('.page-leaving')).toBeNull(),
-      { timeout: 2000 },
     );
     fireEvent.click(screen.getByRole('button', { name: /Back to home/ }));
     await waitFor(() => expect(window.location.pathname).toBe('/'));
@@ -118,7 +113,6 @@ describe('landing, sign-in, sign-up, demo and forgot-password crossfade', () => 
     expect(container.querySelector('.lp-fluid')).toBe(canvas);
     await waitFor(
       () => expect(container.querySelector('.page-leaving')).toBeNull(),
-      { timeout: 2000 },
     );
     act(() => { window.history.back(); });
     await waitFor(() => expect(window.location.pathname).toBe('/signup'));
@@ -243,7 +237,7 @@ describe('guided demo crossfade', () => {
     expect(container.querySelector('.gd-page.page-enter')).toBeTruthy();
     expect(container.querySelector('.page-leaving-wrap .lp.page-leaving')).toBeTruthy();
     expect(container.querySelector('.lp-fluid')).toBe(canvas);
-    await waitFor(() => expect(container.querySelector('.page-leaving')).toBeNull(), { timeout: 2000 });
+    await waitFor(() => expect(container.querySelector('.page-leaving')).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: 'Get started' }));
     expect(await screen.findByText('Create your account')).toBeTruthy();
     expect(container.querySelector('.page-leaving-wrap .gd-page.page-leaving')).toBeTruthy();
@@ -267,7 +261,6 @@ describe('forgot password transitions', () => {
     expect(container.querySelector('.lp-fluid')).toBe(canvas);
     await waitFor(
       () => expect(container.querySelector('.page-leaving')).toBeNull(),
-      { timeout: 2000 },
     );
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByText('Welcome back')).toBeTruthy();
@@ -275,13 +268,11 @@ describe('forgot password transitions', () => {
     expect(container.querySelector('.lp-fluid')).toBe(canvas);
     await waitFor(
       () => expect(container.querySelector('.page-leaving')).toBeNull(),
-      { timeout: 2000 },
     );
     fireEvent.click(screen.getByRole('button', { name: 'Forgot password?' }));
     expect(await screen.findByText('Forgot your password?')).toBeTruthy();
     await waitFor(
       () => expect(container.querySelector('.page-leaving')).toBeNull(),
-      { timeout: 2000 },
     );
     fireEvent.click(screen.getByRole('button', { name: /Back to home/ }));
     await waitFor(() => expect(window.location.pathname).toBe('/'));
@@ -308,7 +299,6 @@ describe('reset password transitions', () => {
     expect(container.querySelector('.lp-fluid')).toBe(canvas);
     await waitFor(
       () => expect(container.querySelector('.page-leaving')).toBeNull(),
-      { timeout: 2000 },
     );
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     expect(await screen.findByText('Welcome back')).toBeTruthy();

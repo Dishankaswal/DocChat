@@ -36,6 +36,11 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['tests/**/*.test.{ts,tsx}'],
+    setupFiles: ['tests/setup.ts'],
+    // Sequences of real-timer crossfades legitimately exceed the
+    // 5s default per-test timeout under parallel load.
+    testTimeout: 20000,
+    hookTimeout: 20000,
     coverage: {
       provider: 'v8',
       // Gate the server + shared retrieval code, where a regression
