@@ -275,7 +275,7 @@ describe('session function revoke', () => {
   it('rejects a wrong password without revoking', async () => {
     signInWithPassword.mockResolvedValue({
       data: { user: null, session: null },
-      error: { message: 'invalid' },
+      error: { message: 'Invalid login credentials', code: 'invalid_credentials', status: 400 },
     });
     const response = await handler(
       request({ action: 'revoke', handle: HANDLE, password: 'wrong' })
@@ -289,10 +289,32 @@ describe('session function revoke', () => {
     const ok = await handler(request({ action: 'revoke', handle: HANDLE, password: syntheticPassword('a'), captchaToken: 'tok-1' }));
     expect(ok.status).toBe(200);
     expect(signInWithPassword).toHaveBeenCalledWith(expect.objectContaining({ options: { captchaToken: 'tok-1' } }));
-    signInWithPassword.mockResolvedValue({ data: { user: null, session: null }, error: { message: 'captcha_failed' } });
+    signInWithPassword.mockResolvedValue({ data: { user: null, session: null }, error: { message: 'captcha verification process failed', code: 'captcha_failed', status: 400 } });
     const bad = await handler(request({ action: 'revoke', handle: HANDLE, password: syntheticPassword('a') }));
     expect(bad.status).toBe(401);
     expect((await bad.json()).code).toBe('captcha_failed');
+  });
+
+  it('distinguishes rate limiting and upstream failure from a wrong password', async () => {
+    signInWithPassword.mockResolvedValue({
+      data: { user: null, session: null },
+      error: { message: 'Request rate limit reached', code: 'over_request_rate_limit', status: 429 },
+    });
+    const limited = await handler(
+      request({ action: 'revoke', handle: HANDLE, password: syntheticPassword('a'), captchaToken: 'tok-2' })
+    );
+    expect(limited.status).toBe(429);
+    expect((await limited.json()).code).toBe('reauth_rate_limited');
+    signInWithPassword.mockResolvedValue({
+      data: { user: null, session: null },
+      error: { message: 'upstream unavailable', code: 'unexpected_failure', status: 500 },
+    });
+    const unavailable = await handler(
+      request({ action: 'revoke', handle: HANDLE, password: syntheticPassword('a'), captchaToken: 'tok-3' })
+    );
+    expect(unavailable.status).toBe(503);
+    expect((await unavailable.json()).code).toBe('reauth_unavailable');
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it('revokes one device after password re-auth and kills the throwaway session', async () => {

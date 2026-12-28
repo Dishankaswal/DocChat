@@ -4,6 +4,7 @@
 ## Unreleased
 
 ### Fixed
+- Password re-authentication errors are now classified by Supabase error code in session revocation and account deletion: only `invalid_credentials` is reported as a wrong password and counts toward the attempt limit; CAPTCHA rejection, rate limiting (429) and upstream failures return distinct codes with redacted structured logging (upstream code/status only). Legacy fixed-colour auth rules are scoped to the ocean auth container so they cannot leak onto themed screens such as the device limit.
 - Device-limit revocation could fail after successful CAPTCHA verification: the screen submitted without a live Turnstile token (expired or already consumed), reused the spent single-use token on retry, silently swallowed blocked/target-not-found results, and the shared function client retried password/CAPTCHA 401 responses, resending the spent token and counting a second password attempt per click. Revocation now requires a live token, remounts the widget after every attempt, surfaces blocked errors, and only stale-token 401 responses are retried. Turnstile expiry/timeout clears the stored token and resets the widget. Device-limit headings and labels use explicit semantic text tokens for dark-mode contrast. No session-limit, authentication or layout changes.
 
 ### Added
