@@ -29,6 +29,7 @@
 // fail closed (not enter the workspace): a session limit that
 // silently disables itself when misconfigured is not a limit.
 import { createClient } from '@supabase/supabase-js';
+import { classifyReauthError, logReauthFailure } from './_lib/reauthError.mjs';
 
 const MAX_BODY_BYTES = 16_384;
 const UUID_RE =
@@ -322,11 +323,12 @@ export default async function handler(request) {
       ...(body.captchaToken ? { options: { captchaToken: body.captchaToken } } : {}),
     });
   if (signError || signed?.user?.id !== user.id) {
-    recent.push(Date.now()); passwordAttempts.set(user.id, recent);
-    if (/captcha/i.test(signError?.message || signError?.code || '')) {
-      return json({ error: 'Complete the verification below and try again.', code: 'captcha_failed' }, 401);
+    const classified = classifyReauthError(signError);
+    logReauthFailure('session_revoke', signError, classified);
+    if (classified.countAttempt) {
+      recent.push(Date.now()); passwordAttempts.set(user.id, recent);
     }
-    return json({ error: 'Password confirmation failed.', code: 'password_confirmation_failed' }, 401);
+    return json({ error: classified.error, code: classified.code }, classified.status);
   }
   // Kill the throwaway re-authentication session immediately. It is
   // never registered, so it cannot consume a slot or read data, but

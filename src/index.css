@@ -1836,11 +1836,14 @@ body { background: #f7f7f8; color: #1a1a1a; }
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.08);
 }
 .logo-text { color: #3b4fd8; }
-.auth-title { color: #1a1a1a; }
-.auth-subtitle,
-.auth-toggle-text,
-.form-hint { color: #595959; }
-.form-label { color: #1a1a1a; }
+/* Scoped to the legacy ocean auth container only: unscoped fixed
+   colours leaked onto themed screens (device limit) whenever the
+   scoped theme rules were absent or stale. */
+.auth-container .auth-title { color: #1a1a1a; }
+.auth-container .auth-subtitle,
+.auth-container .auth-toggle-text,
+.auth-container .form-hint { color: #595959; }
+.auth-container .form-label { color: #1a1a1a; }
 .auth-input {
   background: #ffffff; color: #1a1a1a; border-color: #b9b9c9; caret-color: #1a1a1a;
 }

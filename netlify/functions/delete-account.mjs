@@ -4,6 +4,7 @@
 // session, password re-authentication and typed DELETE confirmation.
 import { createClient } from '@supabase/supabase-js';
 import { requireActiveSession } from './_lib/sessionGuard.mjs';
+import { classifyReauthError, logReauthFailure } from './_lib/reauthError.mjs';
 
 const json = (body, status) => Response.json(body, { status });
 const attempts = new Map();
@@ -52,10 +53,12 @@ export default async function handler(request) {
     ...(body.captchaToken ? { options: { captchaToken: body.captchaToken } } : {}),
   });
   if (signError || signed?.user?.id !== user.id) {
-    recent.push(Date.now()); attempts.set(user.id, recent);
-    if (/captcha/i.test(signError?.message || signError?.code || ''))
-      return json({ error: 'Complete the verification below and try again.', code: 'captcha_failed' }, 401);
-    return json({ error: 'Password confirmation failed.', code: 'password_confirmation_failed' }, 401);
+    const classified = classifyReauthError(signError);
+    logReauthFailure('delete_account', signError, classified);
+    if (classified.countAttempt) {
+      recent.push(Date.now()); attempts.set(user.id, recent);
+    }
+    return json({ error: classified.error, code: classified.code }, classified.status);
   }
 
   const admin = createClient(url, secret, {
