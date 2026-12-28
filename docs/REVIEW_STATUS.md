@@ -231,14 +231,17 @@ sessions were admitted and a third session in Safari was blocked
 on the device-limit screen. After the revocation fixes in #237
 and #239 deployed, the Safari retest passed: password
 confirmation and CAPTCHA succeeded and individual remote
-revocation of one existing session worked. The device-limit
+revocation of one existing session worked, the new Safari
+session was admitted, and the revoked session was denied access
+to protected data on reload. The device-limit
 password label now reads "Enter your current password" with a
 "Current password" placeholder; layout, authentication logic
 and security controls are unchanged.
 
 Still pending live evidence before this section can be called
-complete: all-device revocation, revoked session denied
-protected data on reload, a real password-reset email flow
+complete: API-level denial for a revoked session (protected
+requests, beyond the reload check above), all-device
+revocation, a real password-reset email flow
 including reused-link rejection and subsequent sign-in, and
 sign-out/protected-route checks in both themes on the deployed
 site. Those checks are not marked passed.
