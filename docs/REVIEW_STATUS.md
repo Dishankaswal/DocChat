@@ -49,12 +49,12 @@ non-sensitive documents.
 | 2 | Chat saving and RLS | Done | Real Postgres 16 + pgvector CI applies migrations twice and runs two-user/anon isolation; chat-save rollback, selection sync, no re-save on load, queued saves (#152, #155). Original six deliberate breakages reproduced 28 Dec 2026, each failing with its expected named assertion (see RLS mutation acceptance below, #234). |
 | 3 | Server prompts, durable quotas | Done | Server-built prompts, forged assistant history dropped, quota fails closed with 503, no in-memory fallback (#151). |
 | 4 | Retrieval correctness | Partial | Production eval measured weak fact recall (8/22): short multi-topic documents index as one chunk and can fall below the 0.35 similarity threshold, and an empty semantic result previously suppressed lexical retrieval for indexed documents. Hybrid semantic+lexical retrieval now always runs; a reported post-fix rerun was invalid (its q07 described an insurance excess question that exists in no case file; q07 is annual leave), so a valid post-fix rerun with the exact case file scored 16/24 overall (baseline 11/24), recorded with a caveat in docs/EVAL_PRODUCTION.md: the rerun report mixed up per-category labels, so no breakdown or latency claim is made. |
-| 5 | Document ingestion | Mostly done | Private originals, status, aligned limits, storage errors surfaced, orphan cleanup, failed/processing documents unselectable, verbatim text/PDF text layer, AI-extracted labelling (#152, #153). |
+| 5 | Document ingestion | Done | Private originals, status, aligned limits, storage errors surfaced, orphan cleanup, verbatim text/PDF text layer, AI-extracted labelling (#152, #153). Server-side validation: the chat function reads `ingestion_status` and rejects failed/processing documents with 409, so the guard is not client-only. |
 | 6 | Grounding and evals | Partial | Local lexical + semantic-simulation evals, demo live results, and the authenticated production eval above (11/24 overall, fact recall 8/22, abstention 5/5, citations 16/16 single-document and 4/6 multi-document; timing UI-approximate only). The reported unchanged 11/24 rerun used mismatched questions and is recorded as invalid; a later valid rerun scored 16/24 overall with the label caveat above. A 27 December 2026 CLI attempt was blocked before any request (secure env vars absent); the operator-restricted authenticated runner then completed frozen v1.0.0 streaming evaluation the same day: 24/24 pass, fact recall 22/22, citation accuracy 24/24, abstention 1/1, security 1/1, 0 failed requests, TTFT n=24 p50 4878 ms p95 7960 ms, full response n=24 p50 5575 ms p95 8234 ms (single run, small synthetic corpus; see update below). |
 | 7 | Prompt injection, markdown, CSP | Done | Markdown/link neutralisation; viewer uses in-panel PDF.js instead of framing Supabase, live-verified; CSP tests in suite. |
 | 8 | Error handling, observability | Mostly done | Retry, request IDs, stop/retry UI; deletion and upload paths now check errors (#151, #152). |
 | 9 | CI hardening | Done | Audit gate, coverage, eval, full-history secret scan, real-Postgres job, branch protection with required checks (#155). |
-| 10 | Privacy and retention | Partial by decision | Privacy notice, citation blanking, checked account deletion, JSON export, and scheduled all-user 90-day usage purge (`purge_ai_usage_90d`, daily pg_cron when enabled in dashboard; migration re-run needed after enabling). Free-tier Gemini remains, so non-sensitive demo only. |
+| 10 | Privacy and retention | Partial by decision | Privacy notice, citation blanking, checked account deletion, JSON export, and scheduled all-user 90-day usage purge (`purge_ai_usage_90d`, daily pg_cron job applied and verified live 25 December 2026, so retention applies to inactive users too, not only on their next request). Free-tier Gemini remains, so non-sensitive demo only. |
 | 11 | Frontend restructuring | Done | Hook/data/panel split; dead retrieve action/client removed (#151); pre-migration fallbacks removed in #170, missing migrations fail explicitly. |
 | 12 | Auth hardening | Mostly done | Reset/resend/Turnstile/recovery built; Turnstile and password minimum verified in dashboard. Leaked-password protection unavailable on free plan. |
 
@@ -80,7 +80,7 @@ non-sensitive documents.
    eval (11/24, fact recall 8/22) recorded in
    `docs/EVAL_PRODUCTION.md`. Weak recall root-caused to
    single-chunk dilution plus suppressed lexical fallback; hybrid
-   retrieval fix landed, production re-eval still open.
+   retrieval fix landed; frozen benchmark v1.0.0 authenticated streaming run completed 27 December 2026 (24/24, see update below) with its stated limitations.
 8. Upload/selection edges: fixed and tested (#152).
 9. Forged history: client assistant turns dropped (#151).
 10. Chat-save gaps: rollback, selection sync, no load re-save, queued
@@ -103,13 +103,14 @@ non-sensitive documents.
 
 Strong prototype / MVP for non-sensitive documents. Not
 production-ready for confidential documents while on the Gemini free
-tier. Open/blocked items: production re-eval after the
-hybrid-retrieval fix deploys (current measured fact recall is only
-8/22), paid-plan auth features,
-production dashboard re-verification (CAPTCHA/password/session
-settings were verified 24-25 Dec; no destructive production tests
-were run), and the revoked key's presence in history. Monitoring:
-structured logs only; minimal free UptimeRobot + Sentry plan in docs/MONITORING.md, blocked on operator account approval.
+tier. The frozen benchmark v1.0.0 authenticated streaming run
+(24/24) supersedes the earlier weak-recall measurement for the
+current implementation, with the limitations recorded below
+(single run, small synthetic corpus, no reproducible baseline, no
+Recall@k claim). Remaining deferrals are listed in the closure
+section: paid-plan auth features, the revoked key's presence in
+history, major dependency upgrades, and external error monitoring
+beyond the free GitHub Actions uptime workflow.
 
 ## Update 27 December 2026
 
@@ -199,7 +200,7 @@ unregistered-session matrix and an anonymous matrix, with
 positive controls proving each user can still operate on their
 own rows.
 
-## Authentication acceptance (28 December 2026, in progress)
+## Authentication acceptance (28 December 2026, complete)
 
 Historical-key rejection was verified on 28 December 2026 with a
 non-destructive request to this project's own Supabase REST root.
@@ -239,13 +240,21 @@ password label now reads "Enter your current password" with a
 "Current password" placeholder; layout, authentication logic
 and security controls are unchanged.
 
-Still pending live evidence before this section can be called
-complete: API-level denial for a revoked session (protected
-requests, beyond the reload check above), all-device
-revocation, a real password-reset email flow
-including reused-link rejection and subsequent sign-in, and
-sign-out/protected-route checks in both themes on the deployed
-site. Those checks are not marked passed.
+The remaining live checks were then completed and verified by
+the operator on production on 28 December 2026, in one pass:
+revoked-session API-level denial (protected requests from the
+revoked session were denied before any reload), all-device
+revocation from a third session with new-session admission and
+both other sessions denied, sign-out with browser Back and
+protected-route access (`/app/documents` signed out) in both
+light and dark themes, and a real password-reset email flow:
+reset link used to set a new password (rotating the password
+exposed in a 28 December test recording), sign-in with the new
+password succeeded, and reusing the same reset link was
+rejected. Profile-photo upload, sync across Settings, sidebar
+and account menu, cross-device visibility and removal were
+also verified live in both themes. No credentials, links or
+tokens from these checks are recorded.
 
 
 ## Final security closure audit (28 December 2026)
@@ -312,14 +321,6 @@ Outstanding risks and intentional deferrals:
 
 - Not production-ready for confidential documents: Gemini free
   tier by operator decision; demo for non-sensitive documents.
-- Live evidence still pending (manual checklist, not marked
-  passed): API-level revoked-session denial beyond reload,
-  all-device revocation, real password-reset flow with
-  reused-link rejection and subsequent sign-in, sign-out and
-  protected routes in both themes, live profile-photo
-  upload/remove and cross-device sync. The account password
-  exposed in a 28 December test recording should be rotated
-  through that reset flow.
 - Leaked-password protection is a paid Supabase feature and
   remains off; Turnstile and the 8-character minimum are on.
 - The revoked historical key remains in git history by
@@ -337,3 +338,34 @@ Outstanding risks and intentional deferrals:
 - A rarer parallel-load test flake cannot be ruled out: after
   the timeout fix in #245 the full suite passed 625/625 twice,
   with one earlier post-fix failure uncaptured.
+
+## Final closure (28 December 2026)
+
+All five remaining manual acceptance tests passed live on
+production on 28 December 2026 (see Authentication acceptance
+above): revoked-session API denial, all-device revocation with
+admission, sign-out/Back/protected routes in both themes, real
+password reset with sign-in and reused-link rejection (exposed
+password rotated), and profile-photo upload/sync/remove in both
+themes and across devices.
+
+Against the original 24 December review, every acceptance
+criterion is now either satisfied with the evidence above or
+explicitly deferred: retention is satisfied for all users by
+the scheduled 90-day purge applied live 25 December 2026;
+server-side ingestion validation rejects failed/processing
+documents in the chat function; benchmark evidence is the
+frozen v1.0.0 streaming run with its recorded limitations
+(single run, small synthetic corpus, indicative percentiles,
+model override not client-verifiable, `retrievalLabelHit` is
+not Recall@k, baseline irreproducible). Intentional deferrals
+remain: Gemini free tier (non-sensitive demo only, never
+confidential production readiness), leaked-password protection
+(paid feature), revoked key in git history, four major
+dependency upgrades with no advisory, external error monitoring
+beyond the free uptime workflow, and durable demo rate limiting.
+
+Feature development is frozen from 28 December 2026. DocChat is
+in security-only maintenance: security fixes, dependency
+security updates and monitoring upkeep only. No additional
+enhancements or refactoring are planned.
