@@ -41,10 +41,16 @@ beforeEach(() => {
   vi.stubGlobal('Image', class {
     onload: (() => void) | null = null;
     onerror: (() => void) | null = null;
+    naturalWidth = 200;
+    naturalHeight = 200;
     set src(_value: string) {
       queueMicrotask(() => (imageLoads ? this.onload?.() : this.onerror?.()));
     }
   });
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext')
+    .mockReturnValue({ drawImage: vi.fn() } as unknown as CanvasRenderingContext2D);
+  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL')
+    .mockReturnValue('data:image/png;base64,preview');
 });
 afterEach(() => {
   cleanup();
@@ -104,7 +110,7 @@ describe('profile photo controls', () => {
     chooseFile(container, pngFile());
     const dialog = await screen.findByRole('dialog', { name: 'Preview profile photo' });
     expect(must(dialog.querySelector('.settings-avatar-preview')).getAttribute('src'))
-      .toBe('blob:preview');
+      .toBe('data:image/png;base64,preview');
     fireEvent.click(screen.getByRole('button', { name: 'Save photo' }));
     await waitFor(() => expect(props.uploadAvatar).toHaveBeenCalledOnce());
     expect(props.onAvatarChange).toHaveBeenCalledWith({

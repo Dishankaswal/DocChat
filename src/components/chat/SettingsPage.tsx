@@ -664,9 +664,11 @@ interface AvatarPreviewDialogProps {
 // focus to the control that opened the file picker.
 function AvatarPreviewDialog({ previewUrl, busy, error, trigger, onCancel, onSave }: AvatarPreviewDialogProps) {
   const saveRef = useRef<HTMLButtonElement>(null);
-  // The preview is always a browser-minted object URL for the file
-  // the user just picked; anything else is never rendered.
-  const safePreviewUrl = previewUrl.startsWith('blob:') ? previewUrl : '';
+  // The preview is always a canvas-encoded PNG data URL produced
+  // locally from the decoded file; anything else is never rendered.
+  const safePreviewUrl = previewUrl.startsWith('data:image/png;base64,')
+    ? previewUrl
+    : '';
   const { dialogRef, close, onKeyDown, onOverlayMouseDown } =
     useSettingsDialog({ onClose: onCancel, busy, trigger });
   useEffect(() => { saveRef.current?.focus(); }, []);
@@ -696,9 +698,6 @@ function AvatarPreviewDialog({ previewUrl, busy, error, trigger, onCancel, onSav
         <p id="settings-avatar-desc" className="settings-dialog-desc">
           Your photo will appear in settings and the sidebar.
         </p>
-        {/* codeql[js/xss-through-dom] safePreviewUrl is only ever a
-            browser-minted blob: object URL for the picked file
-            (guarded above); it is never DOM text or markup. */}
         <img className="settings-avatar-preview" src={safePreviewUrl} alt="Profile photo preview" />
         {error && (
           <p className="settings-error settings-avatar-dialog-error" role="alert">{error}</p>
@@ -752,11 +751,9 @@ function ProfilePhoto({ userDisplayName, initials, avatarUrl, hasCustomAvatar, o
   const [error, setError] = useState('');
   const [dialogError, setDialogError] = useState('');
 
-  // Revoke the preview object URL whenever it is replaced or the
-  // section unmounts; the saved photo is served from storage.
-  useEffect(() => () => {
-    if (pending) URL.revokeObjectURL(pending.previewUrl);
-  }, [pending]);
+  // The saved photo is served from storage; the local preview data
+  // URL is dropped with the pending state on save, cancel or
+  // unmount.
 
   const choose = (trigger: HTMLElement) => {
     if (busy) return;
@@ -778,17 +775,40 @@ function ProfilePhoto({ userDisplayName, initials, avatarUrl, hasCustomAvatar, o
       triggerRef.current?.focus();
       return;
     }
-    const previewUrl = URL.createObjectURL(file);
+    const objectUrl = URL.createObjectURL(file);
     // Decode before previewing so a corrupt or renamed file fails
     // here with a clear message; the server re-validates content.
+    // The preview itself is re-encoded through a canvas (scaled to
+    // at most 512px), so only locally produced PNG data is rendered.
     const probe = new Image();
-    probe.onload = () => setPending({ file, previewUrl, trigger: triggerRef.current });
+    probe.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const scale = Math.min(
+        1,
+        512 / Math.max(probe.naturalWidth || 1, probe.naturalHeight || 1)
+      );
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round((probe.naturalWidth || 1) * scale));
+      canvas.height = Math.max(1, Math.round((probe.naturalHeight || 1) * scale));
+      const context = canvas.getContext('2d');
+      if (!context) {
+        setError('This image could not be opened. Choose a JPEG, PNG or WebP image.');
+        triggerRef.current?.focus();
+        return;
+      }
+      context.drawImage(probe, 0, 0, canvas.width, canvas.height);
+      setPending({
+        file,
+        previewUrl: canvas.toDataURL('image/png'),
+        trigger: triggerRef.current,
+      });
+    };
     probe.onerror = () => {
-      URL.revokeObjectURL(previewUrl);
+      URL.revokeObjectURL(objectUrl);
       setError('This image could not be opened. Choose a JPEG, PNG or WebP image.');
       triggerRef.current?.focus();
     };
-    probe.src = previewUrl;
+    probe.src = objectUrl;
   };
 
   const save = async () => {
