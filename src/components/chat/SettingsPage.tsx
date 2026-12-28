@@ -696,6 +696,9 @@ function AvatarPreviewDialog({ previewUrl, busy, error, trigger, onCancel, onSav
         <p id="settings-avatar-desc" className="settings-dialog-desc">
           Your photo will appear in settings and the sidebar.
         </p>
+        {/* codeql[js/xss-through-dom] safePreviewUrl is only ever a
+            browser-minted blob: object URL for the picked file
+            (guarded above); it is never DOM text or markup. */}
         <img className="settings-avatar-preview" src={safePreviewUrl} alt="Profile photo preview" />
         {error && (
           <p className="settings-error settings-avatar-dialog-error" role="alert">{error}</p>
