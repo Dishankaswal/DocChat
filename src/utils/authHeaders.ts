@@ -52,7 +52,18 @@ export async function fetchFunction(
     });
   let response = await send(false);
   if (response.status === 401) {
-    response = await send(true).catch(() => response);
+    // Only a stale access token is worth a refresh-and-retry. A 401
+    // from password re-authentication (captcha_failed or
+    // password_confirmation_failed) must not be retried: the retry
+    // would resend the same single-use CAPTCHA token, guaranteeing
+    // a misleading verification error, and would count a second
+    // password attempt toward the server lockout for one click.
+    const code = await response.clone().json()
+      .then((body: { code?: unknown }) => body?.code)
+      .catch(() => undefined);
+    if (code !== 'captcha_failed' && code !== 'password_confirmation_failed') {
+      response = await send(true).catch(() => response);
+    }
   }
   return response;
 }
