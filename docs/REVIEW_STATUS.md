@@ -95,8 +95,9 @@ non-sensitive documents.
 15. Dev vulnerabilities: Dependabot open alerts 0 on 25 Dec 2026;
     full npm audit (including dev, high+) is now a CI gate (#170),
     which caught and fixed parse5 via an 8.1.1 override. Semver dev transitive updated to 6.3.2 via override for GHSA-rfgr-cjwv-66j6; CI audit verifies. Actions/images are pinned to SHAs/digests (#170).
-    One secret-scanning alert remains open: the revoked historical
-    key in git history (see issue 1).
+    The secret-scanning alert for the revoked historical key was
+    resolved as revoked on 27 Dec 2026; open alerts verified 0 on
+    28 Dec 2026 (see closure audit below).
 
 ## Honest summary for re-review
 
@@ -118,7 +119,7 @@ authenticated production UI, approximate timing only, baseline not
 reproducible under identical conditions (docs/EVAL_PRODUCTION.md).
 Security audit remediation: Dependabot and code-scanning alerts 0,
 revoked-key secret-scanning alert resolved as revoked, GitGuardian
-44253977 verified false positive pending dashboard marking, stale
+44253977 verified false positive, marked ignored in the dashboard, stale
 Dependabot branches removed, major upgrades deferred. See SECURITY.md.
 
 Authenticated benchmark runner added 27 December 2026: hidden
@@ -245,3 +246,94 @@ revocation, a real password-reset email flow
 including reused-link rejection and subsequent sign-in, and
 sign-out/protected-route checks in both themes on the deployed
 site. Those checks are not marked passed.
+
+
+## Final security closure audit (28 December 2026)
+
+Development closes after this audit. Scope: authentication,
+authorisation, RLS, session revocation, credential handling,
+prompt injection, XSS, upload validation, quotas and dependency
+vulnerabilities, checked against the 24 December review at
+current `main`. No cosmetic, performance or non-security
+dependency work was done.
+
+Verified at closure:
+
+- GitHub, checked live 28 December 2026: open Dependabot alerts
+  0, code-scanning alerts 0, secret-scanning alerts 0; required
+  checks `lint-test-build` and `database-rls` strict with branch
+  protection; CI on `main` green. Local `npm audit` endpoint is
+  blocked in the audit environment, so dependency evidence is
+  the CI full-tree audit gate plus the zero Dependabot alerts.
+- RLS: the 17-mutation suite (original six breakages included,
+  each failing by its named expected assertion) runs in
+  `database-rls` CI on real PostgreSQL + pgvector; see the
+  mutation acceptance section above. The avatars bucket policies
+  joined the same matrix in #249 and its migration was applied
+  to production and verified (private bucket, owner policies,
+  active-session restriction) on 28 December 2026.
+- Session revocation: live third-session blocking, individual
+  remote revocation, new-session admission and revoked-session
+  denial on reload verified 28 December 2026 (above). Protected
+  functions (gemini, delete-account, avatar) and restrictive RLS
+  policies deny revoked sessions at the API and database layers;
+  `session_limit.sql` covers revoked read/write/quota denial.
+- Credentials: both historical JWTs rejected HTTP 401 live;
+  secret key server-side only; benchmark operator allowlist
+  fails closed; no credential-shaped fixtures in tests.
+- Injection/XSS: server-built prompts, forged assistant history
+  dropped, document text delimited as untrusted, markdown images
+  never fetched, links restricted to http/https/mailto with
+  noopener, no raw-HTML rendering of model output, CSP with
+  frame-ancestors none verified on the live site 28 December
+  2026. The public-shell crossfade snapshot clones only the
+  app's own rendered page with ids, iframes, canvases and typed
+  input values stripped.
+- Uploads: bucket size/MIME caps, owner-folder policies,
+  magic-byte checks before Gemini analysis, server-side avatar
+  image validation (structure, dimensions, 2 MB, polyglot and
+  truncation rejection), failed/processing documents rejected
+  server-side for chat.
+- Quotas: durable daily quota fails closed. Closure fix: chat
+  now reserves quota before semantic retrieval embeds the query,
+  and index-document reserves a chunk-scaled estimate before
+  embedding, so a quota-denied request triggers no Gemini spend
+  of any kind (previously the query embedding ran first and
+  indexing reserved a fixed 4,096 tokens regardless of size).
+  Account deletion now caps its request body at 16 KB before
+  parsing, matching the session function.
+- Monitoring on existing free infrastructure: a daily GitHub
+  Actions uptime workflow checks production responds and still
+  serves CSP, nosniff and frame-deny headers; failures notify
+  through GitHub. Structured Netlify function logs remain the
+  investigation source. No new accounts were created.
+
+Outstanding risks and intentional deferrals:
+
+- Not production-ready for confidential documents: Gemini free
+  tier by operator decision; demo for non-sensitive documents.
+- Live evidence still pending (manual checklist, not marked
+  passed): API-level revoked-session denial beyond reload,
+  all-device revocation, real password-reset flow with
+  reused-link rejection and subsequent sign-in, sign-out and
+  protected routes in both themes, live profile-photo
+  upload/remove and cross-device sync. The account password
+  exposed in a 28 December test recording should be rotated
+  through that reset flow.
+- Leaked-password protection is a paid Supabase feature and
+  remains off; Turnstile and the 8-character minimum are on.
+- The revoked historical key remains in git history by
+  decision; history was not rewritten.
+- Four major-version Dependabot PRs (React 19, plugin-react 6,
+  ESLint 10, Vitest 5) are deferred: no security advisory, and
+  non-security upgrades are out of closure scope.
+- Error monitoring (Sentry) and external uptime alerting beyond
+  the GitHub workflow need operator account approval and were
+  not created. The unauthenticated demo endpoint's rate limits
+  are per-instance best-effort; durable demo limiting was
+  deferred, with local-answer fallback when Gemini fails.
+- Admin bypass on branch protection remains enabled for the
+  solo maintainer.
+- A rarer parallel-load test flake cannot be ruled out: after
+  the timeout fix in #245 the full suite passed 625/625 twice,
+  with one earlier post-fix failure uncaptured.

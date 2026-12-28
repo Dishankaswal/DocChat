@@ -1,6 +1,10 @@
 # Monitoring recommendation (25 December 2026)
 
-Current state: structured Netlify function logs only; no external alerting.
+Current state (28 December 2026): structured Netlify function logs,
+plus a daily GitHub Actions uptime workflow
+(`.github/workflows/uptime.yml`) that checks production responds
+and still serves its CSP, nosniff and frame-deny headers, with
+failure notification through GitHub. No external error alerting.
 
 Minimal free integration, subject to operator account approval:
 1. UptimeRobot free (50 monitors, 5-minute checks) for the public URL and

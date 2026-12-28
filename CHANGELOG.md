@@ -3,6 +3,9 @@
 
 ## Unreleased
 
+### Security
+- Final security closure audit against the 24 December review (see `docs/REVIEW_STATUS.md`): chat reserves the durable AI quota before semantic retrieval embeds the query, and index-document reserves a chunk-scaled estimate before embedding, so quota-denied requests trigger no Gemini spend; account deletion caps its request body at 16 KB before parsing. A daily GitHub Actions uptime workflow checks production availability and security headers on existing free infrastructure.
+
 ### Changed
 - Cursor trail (Fluid Blue) refined globally: blob diameter halved from 90-140px to 45-70px, peak opacity softened (light 0.28 to 0.16, dark 0.45 to 0.25) and the mid-gradient core gentler (0.8 to 0.5), so the trail no longer overpowers text or buttons. Colours, spawn spacing, movement, fade timing, cursor and click ripple are unchanged.
 

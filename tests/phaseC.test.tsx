@@ -64,4 +64,20 @@ describe('account deletion function', () => {
     const get = await handler(new Request('https://x.test/', { method: 'GET' }));
     expect(get.status).toBe(405);
   });
+
+  it('rejects oversized bodies before parsing or authentication', async () => {
+    const saved = { ...process.env };
+    process.env.SUPABASE_URL = 'https://example.supabase.co';
+    process.env.SUPABASE_PUBLISHABLE_KEY = 'test-publishable-key';
+    process.env.SUPABASE_SECRET_KEY = 'test-secret-key';
+    try {
+      const res = await handler(new Request('https://x.test/', {
+        method: 'POST',
+        body: JSON.stringify({ confirm: 'DELETE', password: 'x'.repeat(20_000) }),
+      }));
+      expect(res.status).toBe(413);
+    } finally {
+      process.env = saved;
+    }
+  });
 });

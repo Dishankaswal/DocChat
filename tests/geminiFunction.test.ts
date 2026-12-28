@@ -366,6 +366,69 @@ describe('retrieval actions', () => {
     expect(response.status).toBe(429);
     expect(response.headers.get('Retry-After')).toBe('3600');
     expect(generateContentStream).not.toHaveBeenCalled();
+    expect(embedContent).not.toHaveBeenCalled();
+  });
+
+  it('reserves quota before embedding the query for indexed documents', async () => {
+    const chain = (result: { data: unknown; error: null }) => {
+      const c = {
+        select: () => c, eq: () => c, in: () => c,
+        gte: () => Promise.resolve({ error: null }),
+        update: () => c, delete: () => c,
+        upsert: vi.fn().mockResolvedValue({ error: null }),
+        single: async () => result,
+        then: (resolve: (value: { data: unknown; error: null }) => void) =>
+          resolve(result),
+      };
+      return c;
+    };
+    from.mockImplementation((table) => table === 'file_uploads'
+      ? chain({ data: [{ id: uuid, file_name: 'lease.pdf', extracted_info: 'Rent is $450 per week.', indexed_at: '2026-01-01', index_truncated: false, ingestion_status: 'ready' }], error: null })
+      : chain({ data: [{ file_id: uuid }], error: null }));
+    rpc.mockImplementation(async (fn) => fn === 'session_is_active'
+      ? { data: true, error: null }
+      : fn === 'reserve_ai_request'
+        ? { data: [{ allowed: false, retry_after_seconds: 3600 }], error: null }
+        : { data: null, error: null });
+    const response = await handler(request(
+      { action: 'chat', question: 'What is the rent?', documentIds: [uuid], history: [] },
+      auth
+    ));
+    expect(response.status).toBe(429);
+    // No Gemini spend of any kind once the durable quota denies.
+    expect(embedContent).not.toHaveBeenCalled();
+    expect(generateContentStream).not.toHaveBeenCalled();
+  });
+
+  it('reserves scaled quota before embedding chunks when indexing', async () => {
+    const upsert = vi.fn().mockResolvedValue({ error: null });
+    const chain = (result: { data: unknown; error: null }) => {
+      const c = {
+        select: () => c, eq: () => c, in: () => c,
+        gte: () => Promise.resolve({ error: null }),
+        update: () => c, delete: () => c, upsert,
+        single: async () => result,
+        then: (resolve: (value: { data: never[]; error: null }) => void) => resolve({ data: [], error: null }),
+      };
+      return c;
+    };
+    from.mockImplementation((table) => table === 'file_uploads'
+      ? chain({ data: { id: uuid, file_name: 'lease.pdf', extracted_info: 'Rent is $450 per week. '.repeat(2000) }, error: null })
+      : chain({ data: null, error: null }));
+    rpc.mockImplementation(async (fn) => fn === 'session_is_active'
+      ? { data: true, error: null }
+      : fn === 'reserve_ai_request'
+        ? { data: [{ allowed: false, retry_after_seconds: 3600 }], error: null }
+        : { data: null, error: null });
+    const response = await handler(
+      request({ action: 'index-document', documentId: uuid }, auth)
+    );
+    expect(response.status).toBe(429);
+    expect(embedContent).not.toHaveBeenCalled();
+    expect(upsert).not.toHaveBeenCalled();
+    const reserveCall = rpc.mock.calls.find(([fn]) => fn === 'reserve_ai_request');
+    expect(reserveCall?.[1].p_action).toBe('index-document');
+    expect(reserveCall?.[1].p_estimated_tokens).toBeGreaterThan(4096);
   });
 
   it('rejects oversized bodies even without content-length', async () => {

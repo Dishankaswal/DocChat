@@ -21,9 +21,14 @@ export default async function handler(request) {
   if (!url || !publishable) return json({ error: 'Server configuration error' }, 500);
   if (!secret) return json({ error: 'Account deletion is not enabled yet. Contact the site owner.' }, 501);
 
+  // Cap the body before parsing, matching the session function: the
+  // payload is a confirmation word, a password and a CAPTCHA token.
+  const raw = await request.text();
+  if (new TextEncoder().encode(raw).length > 16_384)
+    return json({ error: 'Request is too large' }, 413);
   let body;
-  try { body = await request.json(); } catch { return json({ error: 'Invalid JSON body' }, 400); }
-  if (body?.confirm !== 'DELETE' || !body?.password)
+  try { body = JSON.parse(raw); } catch { return json({ error: 'Invalid JSON body' }, 400); }
+  if (body?.confirm !== 'DELETE' || typeof body?.password !== 'string' || !body.password)
     return json({ error: 'Type DELETE and re-enter your password to confirm.' }, 400);
 
   const token = request.headers.get('authorization')?.replace(/^Bearer /, '');
