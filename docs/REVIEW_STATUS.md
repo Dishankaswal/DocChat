@@ -45,7 +45,7 @@ non-sensitive documents.
 
 | # | Task | Status | Evidence / remaining gap |
 | --- | --- | --- | --- |
-| 1 | Revoke leaked key, secret scan | Mostly done | Key revoked 21 Dec 2026 (signing-key rotation, HS256 revoked), recorded in SECURITY.md; full-history gitleaks in CI with allowlist only for the two revoked-key commits. The revoked key remains in git history; history was not rewritten. |
+| 1 | Revoke leaked key, secret scan | Mostly done | Key revoked 21 Dec 2026 (signing-key rotation, HS256 revoked); both historical JWTs verified rejected with HTTP 401 by the live project on 28 Dec 2026 (see Authentication acceptance below), recorded in SECURITY.md; full-history gitleaks in CI with allowlist only for the two revoked-key commits. The revoked key remains in git history; history was not rewritten. |
 | 2 | Chat saving and RLS | Done | Real Postgres 16 + pgvector CI applies migrations twice and runs two-user/anon isolation; chat-save rollback, selection sync, no re-save on load, queued saves (#152, #155). Original six deliberate breakages reproduced 28 Dec 2026, each failing with its expected named assertion (see RLS mutation acceptance below, #234). |
 | 3 | Server prompts, durable quotas | Done | Server-built prompts, forged assistant history dropped, quota fails closed with 503, no in-memory fallback (#151). |
 | 4 | Retrieval correctness | Partial | Production eval measured weak fact recall (8/22): short multi-topic documents index as one chunk and can fall below the 0.35 similarity threshold, and an empty semantic result previously suppressed lexical retrieval for indexed documents. Hybrid semantic+lexical retrieval now always runs; a reported post-fix rerun was invalid (its q07 described an insurance excess question that exists in no case file; q07 is annual leave), so a valid post-fix rerun with the exact case file scored 16/24 overall (baseline 11/24), recorded with a caveat in docs/EVAL_PRODUCTION.md: the rerun report mixed up per-category labels, so no breakdown or latency claim is made. |
@@ -197,3 +197,48 @@ permissions (behavioural and privilege-catalog), an
 unregistered-session matrix and an anonymous matrix, with
 positive controls proving each user can still operate on their
 own rows.
+
+## Authentication acceptance (28 December 2026, in progress)
+
+Historical-key rejection was verified on 28 December 2026 with a
+non-destructive request to this project's own Supabase REST root.
+Both historical JWTs from commits `2f1dbe2` and `ff2770a` (the
+legacy `service_role` and `anon` keys) were extracted and used
+only inside the checking process, never printed, logged or
+recorded, and each was rejected with HTTP 401. This confirms the
+21 December signing-key rotation and HS256 revocation are
+effective against the live project. The revoked values remain in
+git history by decision; history was not rewritten.
+
+Automated coverage already in the suite: `session_limit.sql`
+admits two sessions, blocks a third, proves refresh/heartbeat do
+not claim a slot, revocation by handle and revoke-all-others,
+revoked-session RLS denial for reads, writes and quota, and
+idle-slot reuse; session function/gate/client tests cover
+password re-authentication, CAPTCHA token forwarding and
+captcha-failure distinction, wrong-password rejection, device
+list and confirmation dialogs, and local sign-out when revoked;
+reset/forgot tests cover expired-or-used link state, missing
+session, token-verifying state, validation, confirmed update and
+failed update; sign-out tests cover sidebar (light) and Settings
+(dark) entry points, no sign-in flash, Back not restoring
+authenticated content, and involuntary loss redirecting with a
+notice; routing tests cover protected direct access redirecting
+to sign-in with the destination preserved.
+
+Live production evidence recorded 28 December 2026: two Chrome
+sessions were admitted and a third session in Safari was blocked
+on the device-limit screen. After the revocation fixes in #237
+and #239 deployed, the Safari retest passed: password
+confirmation and CAPTCHA succeeded and individual remote
+revocation of one existing session worked. The device-limit
+password label now reads "Enter your current password" with a
+"Current password" placeholder; layout, authentication logic
+and security controls are unchanged.
+
+Still pending live evidence before this section can be called
+complete: all-device revocation, revoked session denied
+protected data on reload, a real password-reset email flow
+including reused-link rejection and subsequent sign-in, and
+sign-out/protected-route checks in both themes on the deployed
+site. Those checks are not marked passed.

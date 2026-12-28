@@ -106,7 +106,7 @@ describe('session gate', () => {
     expect(await screen.findByText(/Re-enter your password/)).toBeTruthy();
     expect(gateState.revoke).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByLabelText('Confirm your password'), {
+    fireEvent.change(screen.getByLabelText('Enter your current password'), {
       target: { value: syntheticPassword('a') },
     });
     fireEvent.click(screen.getAllByRole('button', { name: 'Sign out' })[0]);

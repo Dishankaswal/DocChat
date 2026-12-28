@@ -221,14 +221,14 @@ export default function DeviceLimit({
 
               <div className="form-group device-limit-password">
                 <label className="form-label" htmlFor="device-limit-password">
-                  Confirm your password
+                  Enter your current password
                 </label>
                 <input
                   id="device-limit-password"
                   className="auth-input"
                   type="password"
                   autoComplete="current-password"
-                  placeholder="Password"
+                  placeholder="Current password"
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
                 />

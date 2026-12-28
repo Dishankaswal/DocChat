@@ -42,7 +42,7 @@ function setup(overrides = {}) {
 }
 
 function enterPassword() {
-  fireEvent.change(screen.getByLabelText('Confirm your password'), {
+  fireEvent.change(screen.getByLabelText('Enter your current password'), {
     target: { value: syntheticPassword('a') },
   });
 }
@@ -53,6 +53,8 @@ describe('device-limit revocation', () => {
   it('never submits without a live CAPTCHA token', async () => {
     window.matchMedia = matchMediaMock(false);
     const props = setup();
+    expect(screen.getByLabelText<HTMLInputElement>('Enter your current password').placeholder)
+      .toBe('Current password');
     enterPassword();
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
     expect(await screen.findByText(/Complete the verification below/)).toBeTruthy();
