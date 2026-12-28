@@ -3,6 +3,9 @@
 
 ## Unreleased
 
+### Changed
+- Cursor trail (Fluid Blue) refined globally: blob diameter halved from 90-140px to 45-70px, peak opacity softened (light 0.28 to 0.16, dark 0.45 to 0.25) and the mid-gradient core gentler (0.8 to 0.5), so the trail no longer overpowers text or buttons. Colours, spawn spacing, movement, fade timing, cursor and click ripple are unchanged.
+
 ### Fixed
 - Flaky full-suite test timeouts: Testing Library async queries now wait up to 5s (via `tests/setup.ts`) instead of the 1s default, per-test/hook timeouts are 20s, and page-transition snapshot waits no longer override the global timeout with 2s. Real-timer crossfades and lazy workspace renders were exceeding the short defaults under parallel-worker CPU load while passing in isolation; no assertion, UI or security behaviour changed.
 - Device-limit password copy now reads "Enter your current password" with a "Current password" placeholder, after the live Safari retest on 28 December 2026 confirmed password confirmation, CAPTCHA and individual remote session revocation work in production. Layout, authentication logic and security controls are unchanged; all-device revocation, revoked-session denial, password reset and sign-out/theme live checks remain pending in `docs/REVIEW_STATUS.md`.
