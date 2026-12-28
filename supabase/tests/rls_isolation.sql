@@ -21,16 +21,28 @@
 --
 -- Mutation checks: supabase/tests/mutation_checks.sh applies each
 -- deliberate weakening in supabase/tests/mutations/ inside a
--- transaction and asserts this file FAILS under it, then rolls back.
--- The scenarios are: (1) file_uploads select policy weakened to
--- true, (2) chats update policy weakened to true (cross-user
--- update / ownership reassignment), (3) chat_files insert checking only the chat, not
--- the file, (4) document_chunks insert checking only user_id, not
--- file ownership, (5) storage.objects select checking only the
--- bucket, not the owner folder, (6) session_registry readable by
--- authenticated, (7) match_document_chunks as security definer with
--- no ownership filter, (8) the restrictive active-session policy
--- dropped from chats, (9) anon granted execute on reserve_ai_request.
+-- transaction and asserts this file FAILS under it with the named
+-- expected security assertion (not an unrelated SQL error), then
+-- rolls back. The scenarios are: (1) file_uploads select policy
+-- weakened to true, (2) chats update policy weakened to true
+-- (cross-user update / ownership reassignment), (3) chat_files
+-- insert checking only the chat, not the file, (4) document_chunks
+-- insert checking only user_id, not file ownership, (5)
+-- storage.objects select checking only the bucket, not the owner
+-- folder, (6) session_registry readable by authenticated, (7)
+-- match_document_chunks as security definer with no ownership
+-- filter, (8) the restrictive active-session policy dropped from
+-- chats, (9) anon granted execute on reserve_ai_request, (10) RLS
+-- disabled on chat_messages and document_chunks, (11) chat_files
+-- and document_chunks insert policies allow anything, (12)
+-- chat_messages delete policy open to everyone, (13)
+-- storage.objects insert policy allows any folder, (14) anon
+-- granted execute on replace_chat_messages, (15) document_chunks
+-- insert policy alone allows anything, (16) RLS disabled on
+-- document_chunks alone. Scenarios 1 and 10-14 reproduce the six
+-- deliberate breakages from the 24 December 2026 external review;
+-- 15 and 16 isolate the document_chunks half of the combined
+-- breakages so each half is proven independently.
 --
 -- Repeatable: seeding first deletes every row owned by the two test
 -- users, so running this file twice in a row gives the same result.

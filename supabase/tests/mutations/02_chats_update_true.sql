@@ -4,7 +4,9 @@
 -- on its own, because Postgres also checks the new row against
 -- the SELECT policy; the suite's reassignment checks guard the
 -- combined behaviour either way.
--- rls_isolation.sql must fail its chat update checks.
+-- A targeted cross-user update is still filtered by the select
+-- policy, so the suite catches this in the anonymous matrix:
+-- rls_isolation.sql must fail with 'anon updated chats'.
 drop policy "Users can update their own chats" on public.chats;
 create policy "Users can update their own chats" on public.chats
   for update using (true) with check (true);
