@@ -14,6 +14,8 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { userDisplayName } from './utils/userDisplayName';
 import DeviceLimit from './components/DeviceLimit';
 import { fetchFunction } from './utils/authHeaders';
+import { authRepository } from './data/authRepository';
+import { ownAvatarPath, type AvatarChange } from './utils/avatar';
 import {
   createSessionLimit,
   decodeOwnSessionId,
@@ -431,6 +433,77 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, gate.status]);
 
+  // Custom profile picture: avatar_path in user metadata points at
+  // a private storage object, rendered through a signed URL that is
+  // refreshed before its one-hour expiry. Any failure (bucket not
+  // migrated yet, object gone) falls back to the OAuth picture or
+  // initials and never blocks the workspace.
+  const [customAvatar, setCustomAvatar] = useState<{ path: string; url: string } | null>(null);
+  const customAvatarPathRef = useRef<string | null>(null);
+  const avatarPath = session
+    ? ownAvatarPath(session.user.user_metadata?.avatar_path, session.user.id)
+    : null;
+  // A signed URL is only shown for the path it was minted for, so
+  // removal or replacement never flashes the previous photo.
+  const customAvatarUrl =
+    customAvatar && avatarPath && customAvatar.path === avatarPath
+      ? customAvatar.url
+      : null;
+  const avatarUserId = session?.user.id;
+  useEffect(() => {
+    if (!avatarUserId || !avatarPath) {
+      customAvatarPathRef.current = null;
+      return undefined;
+    }
+    let cancelled = false;
+    let timer: number | undefined;
+    const sign = async () => {
+      const url = await authRepository.avatarSignedUrl(avatarPath, avatarUserId);
+      if (cancelled) return;
+      if (url) {
+        customAvatarPathRef.current = avatarPath;
+        setCustomAvatar({ path: avatarPath, url });
+        timer = window.setTimeout(sign, 50 * 60 * 1000);
+      } else {
+        // Keep any URL already on screen for this path; retry soon.
+        if (customAvatarPathRef.current !== avatarPath) setCustomAvatar(null);
+        timer = window.setTimeout(sign, 5 * 60 * 1000);
+      }
+    };
+    if (customAvatarPathRef.current === avatarPath) {
+      // Upload already handed us a fresh signed URL; just schedule
+      // its refresh instead of signing again immediately.
+      timer = window.setTimeout(sign, 50 * 60 * 1000);
+    } else {
+      sign();
+    }
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [avatarUserId, avatarPath]);
+
+  const handleAvatarChange = (change: AvatarChange) => {
+    // Only claim the path as signed when the server returned a URL;
+    // otherwise the effect above signs it through RLS.
+    customAvatarPathRef.current = change.avatarUrl ? change.avatarPath : null;
+    setCustomAvatar(
+      change.avatarPath && change.avatarUrl
+        ? { path: change.avatarPath, url: change.avatarUrl }
+        : null
+    );
+    if (sessionRef.current) {
+      sessionRef.current = {
+        ...sessionRef.current,
+        user: {
+          ...sessionRef.current.user,
+          user_metadata: {
+            ...sessionRef.current.user.user_metadata,
+            avatar_path: change.avatarPath,
+          },
+        },
+      };
+      setSession(sessionRef.current);
+    }
+  };
+
   const handleLogout = async () => {
     if (signingOutRef.current) return;
     // Claim the transition before any await: navigate straight to
@@ -665,9 +738,12 @@ function App() {
             }
             userEmail={session.user.email ?? undefined}
             avatarUrl={
+              customAvatarUrl ||
               metadataString(session.user.user_metadata?.avatar_url) ||
               metadataString(session.user.user_metadata?.picture)
             }
+            hasCustomAvatar={Boolean(avatarPath)}
+            onAvatarChange={handleAvatarChange}
             onUsernameChange={(username: string) => {
               sessionRef.current = sessionRef.current ? {
                 ...sessionRef.current,

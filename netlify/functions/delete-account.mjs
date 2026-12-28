@@ -72,17 +72,30 @@ export default async function handler(request) {
       .catch(() => {});
   }
   try {
-    // Storage originals first. Page through every object and check
-    // every result: supabase-js returns errors instead of throwing,
-    // and the auth user must survive if any cleanup step fails.
-    for (;;) {
-      const { data: objects, error: listError } = await admin.storage
-        .from('documents').list(user.id, { limit: 1000, offset: 0 });
-      if (listError) throw listError;
-      if (!objects?.length) break;
-      const { error: removeError } = await admin.storage.from('documents')
-        .remove(objects.map((o) => `${user.id}/${o.name}`));
-      if (removeError) throw removeError;
+    // Storage originals and profile pictures first. Page through
+    // every object and check every result: supabase-js returns
+    // errors instead of throwing, and the auth user must survive if
+    // any cleanup step fails. The avatars bucket only exists after
+    // migration 20261228000100, so a missing bucket there is not a
+    // cleanup failure; any other error still aborts deletion.
+    for (const bucket of ['documents', 'avatars']) {
+      for (;;) {
+        const { data: objects, error: listError } = await admin.storage
+          .from(bucket).list(user.id, { limit: 1000, offset: 0 });
+        if (listError) {
+          const message = String(listError.message || '').toLowerCase();
+          if (bucket === 'avatars' &&
+              (message.includes('bucket not found') ||
+               listError.statusCode === '404' || listError.status === 404)) {
+            break;
+          }
+          throw listError;
+        }
+        if (!objects?.length) break;
+        const { error: removeError } = await admin.storage.from(bucket)
+          .remove(objects.map((o) => `${user.id}/${o.name}`));
+        if (removeError) throw removeError;
+      }
     }
     // Explicit row cleanup; do not rely on FK cascades being set.
     for (const table of ['document_chunks', 'chats', 'file_uploads', 'ai_usage', 'session_registry']) {

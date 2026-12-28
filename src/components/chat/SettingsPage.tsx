@@ -17,6 +17,11 @@ import {
 } from '../../utils/theme';
 import { fetchFunction } from '../../utils/authHeaders';
 import { USERNAME_MAX_LENGTH, normalizeUsername, validateUsername } from '../../utils/username';
+import {
+  AVATAR_ACCEPT,
+  validateAvatarFile,
+  type AvatarChange,
+} from '../../utils/avatar';
 import { createSessionLimit, getCachedSessions, prefetchSessions, invalidateSessionsCache } from '../../utils/sessionLimit';
 import { formatSessionWhen } from '../DeviceLimit';
 import Turnstile, { TURNSTILE_SITE_KEY } from '../Turnstile';
@@ -70,6 +75,9 @@ const ICONS = {
   ),
   x: (
     <svg {...iconProps} data-icon="x"><path d="M18 6 6 18M6 6l12 12" /></svg>
+  ),
+  camera: (
+    <svg {...iconProps} data-icon="camera"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z" /><circle cx="12" cy="13" r="3" /></svg>
   ),
   loader: (
     <svg {...iconProps} data-icon="loader-circle" className="settings-spinner"><path d="M21 12a9 9 0 1 1-6.219-8.56" /></svg>
@@ -640,11 +648,297 @@ function ActiveSessions({ sessionClient = defaultSessionClient, onSignOut, captc
   );
 }
 
+
+interface AvatarPreviewDialogProps {
+  previewUrl: string;
+  busy: boolean;
+  error: string;
+  trigger: HTMLElement | null;
+  onCancel: () => void;
+  onSave: () => void;
+}
+
+// Preview before saving, matching the approved reference: 128px
+// circular photo, Cancel / Save photo. Focus starts on Save, Tab
+// stays inside, Escape cancels (unless saving), and closing returns
+// focus to the control that opened the file picker.
+function AvatarPreviewDialog({ previewUrl, busy, error, trigger, onCancel, onSave }: AvatarPreviewDialogProps) {
+  const saveRef = useRef<HTMLButtonElement>(null);
+  // The preview is always a canvas-encoded PNG data URL produced
+  // locally from the decoded file; anything else is never rendered.
+  const safePreviewUrl = previewUrl.startsWith('data:image/png;base64,')
+    ? previewUrl
+    : '';
+  const { dialogRef, close, onKeyDown, onOverlayMouseDown } =
+    useSettingsDialog({ onClose: onCancel, busy, trigger });
+  useEffect(() => { saveRef.current?.focus(); }, []);
+  return (
+    <div className="settings-dialog-overlay" onMouseDown={onOverlayMouseDown}>
+      <div
+        ref={dialogRef}
+        className="settings-dialog settings-avatar-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settings-avatar-title"
+        aria-describedby="settings-avatar-desc"
+        onKeyDown={onKeyDown}
+      >
+        <div className="settings-dialog-header">
+          <h2 id="settings-avatar-title">Preview profile photo</h2>
+          <button
+            type="button"
+            className="settings-dialog-close"
+            aria-label="Close dialog"
+            disabled={busy}
+            onClick={close}
+          >
+            <span className="settings-icon" aria-hidden="true">{ICONS.x}</span>
+          </button>
+        </div>
+        <p id="settings-avatar-desc" className="settings-dialog-desc">
+          Your photo will appear in settings and the sidebar.
+        </p>
+        <img className="settings-avatar-preview" src={safePreviewUrl} alt="Profile photo preview" />
+        {error && (
+          <p className="settings-error settings-avatar-dialog-error" role="alert">{error}</p>
+        )}
+        <div className="settings-dialog-footer">
+          <button
+            type="button"
+            className="settings-btn settings-btn-outline"
+            disabled={busy}
+            onClick={close}
+          >
+            Cancel
+          </button>
+          <button
+            ref={saveRef}
+            type="button"
+            className="settings-btn settings-btn-primary"
+            disabled={busy}
+            aria-busy={busy || undefined}
+            onClick={onSave}
+          >
+            {busy ? 'Saving' : 'Save photo'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface ProfilePhotoProps {
+  userDisplayName: string;
+  initials: string;
+  avatarUrl?: string | null;
+  hasCustomAvatar?: boolean;
+  onAvatarChange?: (change: AvatarChange) => void;
+  uploadAvatar: (file: File) => Promise<AvatarChange>;
+  removeAvatar: () => Promise<AvatarChange>;
+}
+
+// Identity row from the approved reference: 66px circular avatar
+// with a blue camera button, Upload/Change photo and (only for a
+// custom photo) red Remove actions on the right, format helper and
+// a polite status live region underneath.
+function ProfilePhoto({ userDisplayName, initials, avatarUrl, hasCustomAvatar, onAvatarChange, uploadAvatar, removeAvatar }: ProfilePhotoProps) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const uploadButtonRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
+  const [pending, setPending] = useState<{ file: File; previewUrl: string; trigger: HTMLElement | null } | null>(null);
+  const [busy, setBusy] = useState<'saving' | 'removing' | null>(null);
+  const [status, setStatus] = useState('');
+  const [error, setError] = useState('');
+  const [dialogError, setDialogError] = useState('');
+
+  // The saved photo is served from storage; the local preview data
+  // URL is dropped with the pending state on save, cancel or
+  // unmount.
+
+  const choose = (trigger: HTMLElement) => {
+    if (busy) return;
+    triggerRef.current = trigger;
+    if (fileRef.current) {
+      fileRef.current.value = '';
+      fileRef.current.click();
+    }
+  };
+
+  const onFile = (file: File | undefined) => {
+    if (!file) return;
+    setStatus('');
+    setError('');
+    setDialogError('');
+    const validationError = validateAvatarFile(file);
+    if (validationError) {
+      setError(validationError);
+      triggerRef.current?.focus();
+      return;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    // Decode before previewing so a corrupt or renamed file fails
+    // here with a clear message; the server re-validates content.
+    // The preview itself is re-encoded through a canvas (scaled to
+    // at most 512px), so only locally produced PNG data is rendered.
+    const probe = new Image();
+    probe.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const scale = Math.min(
+        1,
+        512 / Math.max(probe.naturalWidth || 1, probe.naturalHeight || 1)
+      );
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round((probe.naturalWidth || 1) * scale));
+      canvas.height = Math.max(1, Math.round((probe.naturalHeight || 1) * scale));
+      const context = canvas.getContext('2d');
+      if (!context) {
+        setError('This image could not be opened. Choose a JPEG, PNG or WebP image.');
+        triggerRef.current?.focus();
+        return;
+      }
+      context.drawImage(probe, 0, 0, canvas.width, canvas.height);
+      setPending({
+        file,
+        previewUrl: canvas.toDataURL('image/png'),
+        trigger: triggerRef.current,
+      });
+    };
+    probe.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      setError('This image could not be opened. Choose a JPEG, PNG or WebP image.');
+      triggerRef.current?.focus();
+    };
+    probe.src = objectUrl;
+  };
+
+  const save = async () => {
+    if (!pending || busy) return;
+    setBusy('saving');
+    setDialogError('');
+    try {
+      const change = await uploadAvatar(pending.file);
+      onAvatarChange?.(change);
+      setPending(null);
+      setStatus('Profile photo updated.');
+      // Controls are disabled while saving; return focus after the
+      // busy state clears and they re-enable.
+      const trigger = triggerRef.current || uploadButtonRef.current;
+      window.setTimeout(() => trigger?.focus(), 0);
+    } catch (err) {
+      setDialogError(errorMessage(err, 'Profile photo could not be saved. Please try again.'));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const remove = async () => {
+    if (busy) return;
+    setBusy('removing');
+    setStatus('');
+    setError('');
+    try {
+      const change = await removeAvatar();
+      onAvatarChange?.(change);
+      setStatus('Profile photo removed.');
+      // The Remove button unmounts with the custom photo; keep
+      // keyboard focus on the remaining photo control once it
+      // re-enables after the busy state clears.
+      window.setTimeout(() => uploadButtonRef.current?.focus(), 0);
+    } catch (err) {
+      setError(errorMessage(err, 'Profile photo could not be removed. Please try again.'));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const photoLabel = avatarUrl ? 'Change photo' : 'Upload photo';
+  return (
+    <>
+      <div className="settings-identity">
+        <span className="settings-avatar-wrap">
+          {avatarUrl ? (
+            <img className="settings-avatar" src={avatarUrl} alt="" />
+          ) : (
+            <span className="settings-avatar" aria-hidden="true">{initials}</span>
+          )}
+          <button
+            type="button"
+            className="settings-avatar-camera"
+            aria-label={avatarUrl ? 'Change profile photo' : 'Upload profile photo'}
+            title={avatarUrl ? 'Change profile photo' : 'Upload profile photo'}
+            disabled={Boolean(busy)}
+            onClick={(event) => choose(event.currentTarget)}
+          >
+            <span className="settings-icon" aria-hidden="true">{ICONS.camera}</span>
+          </button>
+        </span>
+        <span className="settings-identity-text">
+          <span className="settings-identity-name">{userDisplayName}</span>
+          <span className="settings-identity-sub">Personal account</span>
+        </span>
+        <span className="settings-avatar-actions">
+          <button
+            ref={uploadButtonRef}
+            type="button"
+            className="settings-btn settings-btn-outline settings-btn-nowrap"
+            disabled={Boolean(busy)}
+            aria-busy={busy === 'saving' || undefined}
+            onClick={(event) => choose(event.currentTarget)}
+          >
+            {photoLabel}
+          </button>
+          {hasCustomAvatar && (
+            <button
+              type="button"
+              className="settings-btn settings-btn-remove-photo settings-btn-nowrap"
+              disabled={Boolean(busy)}
+              aria-busy={busy === 'removing' || undefined}
+              onClick={remove}
+            >
+              {busy === 'removing' ? 'Removing' : 'Remove'}
+            </button>
+          )}
+        </span>
+      </div>
+      <p className="settings-avatar-helper">JPEG, PNG or WebP · Maximum 2 MB</p>
+      <p
+        className={`settings-avatar-status${error ? ' error' : ''}`}
+        role={error ? 'alert' : 'status'}
+        aria-live="polite"
+      >
+        {error || status}
+      </p>
+      <input
+        ref={fileRef}
+        type="file"
+        accept={AVATAR_ACCEPT}
+        aria-label="Choose profile photo"
+        hidden
+        onChange={(event) => onFile(event.target.files?.[0])}
+      />
+      {pending && (
+        <AvatarPreviewDialog
+          previewUrl={pending.previewUrl}
+          busy={busy === 'saving'}
+          error={dialogError}
+          trigger={pending.trigger}
+          onCancel={() => setPending(null)}
+          onSave={save}
+        />
+      )}
+    </>
+  );
+}
+
 interface AccountSectionProps {
   userDisplayName: string;
   username?: string;
   userEmail?: string;
   avatarUrl?: string | null;
+  hasCustomAvatar?: boolean;
+  onAvatarChange?: (change: AvatarChange) => void;
+  uploadAvatar: (file: File) => Promise<AvatarChange>;
+  removeAvatar: () => Promise<AvatarChange>;
   onSignOut?: () => Promise<void> | void;
   onUsernameChange?: (username: string) => void;
   updateUsername: (value: string) => Promise<string>;
@@ -652,7 +946,7 @@ interface AccountSectionProps {
   captchaSiteKey?: string;
 }
 
-function AccountSection({ userDisplayName, username, userEmail, avatarUrl, onSignOut, onUsernameChange, updateUsername, sessionClient, captchaSiteKey }: AccountSectionProps) {
+function AccountSection({ userDisplayName, username, userEmail, avatarUrl, hasCustomAvatar, onAvatarChange, uploadAvatar, removeAvatar, onSignOut, onUsernameChange, updateUsername, sessionClient, captchaSiteKey }: AccountSectionProps) {
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState('');
   const savedUsername = username || userDisplayName || '';
@@ -711,17 +1005,15 @@ function AccountSection({ userDisplayName, username, userEmail, avatarUrl, onSig
       <h2 id="settings-account-heading" className="settings-section-heading">Your account</h2>
       <p className="settings-section-desc">Manage your identity and active session.</p>
       <div className="settings-card">
-        <div className="settings-identity">
-          {avatarUrl ? (
-            <img className="settings-avatar" src={avatarUrl} alt="" />
-          ) : (
-            <span className="settings-avatar" aria-hidden="true">{initials}</span>
-          )}
-          <span className="settings-identity-text">
-            <span className="settings-identity-name">{userDisplayName}</span>
-            <span className="settings-identity-sub">Personal account</span>
-          </span>
-        </div>
+        <ProfilePhoto
+          userDisplayName={userDisplayName}
+          initials={initials}
+          avatarUrl={avatarUrl}
+          hasCustomAvatar={hasCustomAvatar}
+          onAvatarChange={onAvatarChange}
+          uploadAvatar={uploadAvatar}
+          removeAvatar={removeAvatar}
+        />
         <div className="settings-separator" role="separator" />
         <form className="settings-username-form" onSubmit={saveUsername} noValidate>
           <div className="settings-field settings-username-field">
@@ -1010,6 +1302,10 @@ export interface SettingsPageProps {
   username?: string;
   userEmail?: string;
   avatarUrl?: string | null;
+  hasCustomAvatar?: boolean;
+  onAvatarChange?: (change: AvatarChange) => void;
+  uploadAvatar?: (file: File) => Promise<AvatarChange>;
+  removeAvatar?: () => Promise<AvatarChange>;
   onSignOut?: () => Promise<void> | void;
   onAccountDeleted?: () => void;
   deleteAccount?: (password: string, captchaToken: string) => Promise<unknown>;
@@ -1026,6 +1322,10 @@ export default function SettingsPage({
   username,
   userEmail,
   avatarUrl,
+  hasCustomAvatar,
+  onAvatarChange,
+  uploadAvatar = (file) => authRepository.uploadAvatar(file),
+  removeAvatar = () => authRepository.removeAvatar(),
   onSignOut,
   onAccountDeleted,
   deleteAccount = (password, captchaToken) => authRepository.deleteAccount(password, captchaToken),
@@ -1111,6 +1411,10 @@ export default function SettingsPage({
             username={username}
             userEmail={userEmail}
             avatarUrl={avatarUrl}
+            hasCustomAvatar={hasCustomAvatar}
+            onAvatarChange={onAvatarChange}
+            uploadAvatar={uploadAvatar}
+            removeAvatar={removeAvatar}
             onSignOut={onSignOut}
             onUsernameChange={onUsernameChange}
             updateUsername={updateUsername}

@@ -6,13 +6,15 @@
 [functions]
   node_bundler = "esbuild"
 
-# Security headers. img-src 'self' data: blob: means model output can
-# never make the browser fetch an attacker-controlled image URL.
+# Security headers. img-src allows this site, data:/blob: previews and
+# signed profile-picture URLs from the project's own Supabase storage
+# host only, so model output still cannot make the browser fetch an
+# attacker-controlled image URL.
 # connect-src is limited to this site and Supabase (REST/Auth/Realtime).
 [[headers]]
   for = "/*"
   [headers.values]
-    Content-Security-Policy = "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    Content-Security-Policy = "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
     X-Frame-Options = "DENY"

@@ -343,7 +343,8 @@
 .proposed-layout .settings-identity {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 20px;
+  flex-wrap: wrap;
 }
 
 .proposed-layout .settings-avatar {
@@ -351,14 +352,124 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 46px;
-  height: 46px;
+  width: 66px;
+  height: 66px;
   border-radius: 50%;
   background: var(--avatar);
   color: var(--foreground);
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 25px;
+  font-weight: 650;
   object-fit: cover;
+}
+
+/* Profile picture controls (approved reference): camera button on
+   the avatar corner, actions on the right, helper + status aligned
+   under the identity text. */
+.proposed-layout .settings-avatar-wrap {
+  position: relative;
+  flex: none;
+  line-height: 0;
+}
+
+.proposed-layout .settings-avatar-camera {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 2px solid var(--card-surface);
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  cursor: pointer;
+  transition: background-color var(--motion-fast) var(--ease-standard);
+}
+
+.proposed-layout .settings-avatar-camera:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.proposed-layout .settings-avatar-camera:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.proposed-layout .settings-avatar-camera .settings-icon svg {
+  width: 13px;
+  height: 13px;
+}
+
+.proposed-layout .settings-avatar-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-left: auto;
+}
+
+.proposed-layout .settings-btn-remove-photo {
+  border: 1px solid var(--border);
+  background: var(--card-surface);
+  color: var(--destructive);
+}
+
+.proposed-layout .settings-btn-remove-photo:hover:not(:disabled) {
+  background: var(--sidebar-hover);
+}
+
+.proposed-layout .settings-avatar-helper {
+  margin: 12px 0 0 86px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.proposed-layout .settings-avatar-status {
+  min-height: 18px;
+  margin: 6px 0 0 86px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+
+.proposed-layout .settings-avatar-status.error {
+  color: var(--destructive);
+}
+
+.proposed-layout .settings-avatar-preview {
+  display: block;
+  width: 128px;
+  height: 128px;
+  margin: 22px auto 0;
+  border-radius: 50%;
+  background: var(--avatar);
+  object-fit: cover;
+}
+
+.proposed-layout .settings-avatar-dialog-error {
+  text-align: center;
+}
+
+.proposed-layout .settings-btn-primary {
+  border: 1px solid var(--primary);
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.proposed-layout .settings-btn-primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+@media (max-width: 640px) {
+  .proposed-layout .settings-avatar-actions {
+    margin-left: 86px;
+  }
+
+  .proposed-layout .settings-avatar-helper,
+  .proposed-layout .settings-avatar-status {
+    margin-left: 0;
+  }
 }
 
 .proposed-layout .settings-identity-text {
@@ -368,7 +479,7 @@
 }
 
 .proposed-layout .settings-identity-name {
-  font-size: 16px;
+  font-size: 19px;
   font-weight: 600;
   color: var(--foreground);
   overflow-wrap: anywhere;

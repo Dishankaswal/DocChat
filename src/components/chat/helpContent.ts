@@ -128,8 +128,8 @@ export const HELP_ARTICLES: HelpArticle[] = [
     category: 'account',
     question: 'How do I manage my account?',
     answer:
-      'Select your name at the bottom of the sidebar to open the account popover, with document context, Manage account, Data & privacy and Sign out. Manage account opens Settings on the Account tab, where you can see your account details and sign out.',
-    keywords: 'account manage popover profile sign out settings identity',
+      'Select your name at the bottom of the sidebar to open the account popover, with document context, Manage account, Data & privacy and Sign out. Manage account opens Settings on the Account tab, where you can upload, change or remove your profile photo (JPEG, PNG or WebP, maximum 2 MB), edit your username, see your account details and sign out.',
+    keywords: 'account manage popover profile photo picture avatar upload sign out settings identity',
   },
   {
     id: 'delete-account',

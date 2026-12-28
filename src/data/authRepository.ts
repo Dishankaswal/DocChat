@@ -5,6 +5,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import supabase from '../supabaseClient';
 import { validateUsername } from '../utils/username';
+import {
+  ownAvatarPath,
+  validateAvatarFile,
+  type AvatarChange,
+} from '../utils/avatar';
 import type { Database } from '../types/database';
 import type { DeleteAccountRequest, DeleteAccountResponse } from '../types/api';
 
@@ -65,6 +70,83 @@ export function createAuthRepository(client: SupabaseClient<Database> = supabase
       const result = await client.auth.updateUser({ data: { username } });
       if (result?.error) throw result.error;
       return username;
+    },
+
+    // Profile picture: the avatar function validates image content
+    // server-side and stores the object in the private avatars
+    // bucket; the client only sends the raw file with its session
+    // token. A 401 from a stale token is retried once after a
+    // refresh, matching fetchFunction.
+    uploadAvatar: async (file: File, fetchImpl: typeof fetch = fetch): Promise<AvatarChange> => {
+      const validationError = validateAvatarFile(file);
+      if (validationError) throw new Error(validationError);
+      const send = async (forceRefresh: boolean): Promise<Response> => {
+        let { data: { session } } = await client.auth.getSession();
+        if (forceRefresh) {
+          const refreshed = await client.auth.refreshSession();
+          if (!refreshed.error && refreshed.data.session) session = refreshed.data.session;
+        }
+        if (!session) throw new Error('Please sign in again to change your profile photo.');
+        return fetchImpl('/.netlify/functions/avatar', {
+          method: 'POST',
+          headers: {
+            'Content-Type': file.type,
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: file,
+        });
+      };
+      let response = await send(false);
+      if (response.status === 401) response = await send(true).catch(() => response);
+      const payload = (await response.json().catch(() => ({}))) as {
+        avatarPath?: unknown; avatarUrl?: unknown; error?: string;
+      };
+      if (!response.ok || typeof payload.avatarPath !== 'string') {
+        throw new Error(payload.error || 'Profile photo could not be saved. Please try again.');
+      }
+      return {
+        avatarPath: payload.avatarPath,
+        avatarUrl: typeof payload.avatarUrl === 'string' ? payload.avatarUrl : null,
+      };
+    },
+
+    removeAvatar: async (fetchImpl: typeof fetch = fetch): Promise<AvatarChange> => {
+      const send = async (forceRefresh: boolean): Promise<Response> => {
+        let { data: { session } } = await client.auth.getSession();
+        if (forceRefresh) {
+          const refreshed = await client.auth.refreshSession();
+          if (!refreshed.error && refreshed.data.session) session = refreshed.data.session;
+        }
+        if (!session) throw new Error('Please sign in again to change your profile photo.');
+        return fetchImpl('/.netlify/functions/avatar', {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        });
+      };
+      let response = await send(false);
+      if (response.status === 401) response = await send(true).catch(() => response);
+      const payload = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) {
+        throw new Error(payload.error || 'Profile photo could not be removed. Please try again.');
+      }
+      return { avatarPath: null, avatarUrl: null };
+    },
+
+    // Short-lived signed URL for the private avatar object, minted
+    // through owner-folder RLS (active session required). Returns
+    // null for a missing/tampered path or any storage failure so
+    // callers fall back to the OAuth picture or initials.
+    avatarSignedUrl: async (path: unknown, userId: string): Promise<string | null> => {
+      const own = ownAvatarPath(path, userId);
+      if (!own) return null;
+      try {
+        const { data, error } = await client.storage
+          .from('avatars').createSignedUrl(own, 3600);
+        if (error) return null;
+        return data?.signedUrl || null;
+      } catch {
+        return null;
+      }
     },
 
     // Server function verifies session + password and uses the

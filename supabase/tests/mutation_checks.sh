@@ -45,6 +45,7 @@
 #      (isolates the document_chunks half of breakage 2)
 #   16 RLS disabled on document_chunks alone
 #      (isolates the document_chunks half of breakage 1)
+#   17 avatars select policy checking only the bucket
 #
 # Run after bootstrap, setup SQL and all migrations, against a
 # throwaway database. Never run against production: the mutations
@@ -83,6 +84,7 @@ expected_assertion() {
     14_*) echo "anon/public can execute replace_chat_messages" ;;
     15_*) echo "inserted chunk for other user" ;;
     16_*) echo "document_chunks read isolation failed" ;;
+    17_*) echo "avatars read isolation failed" ;;
     *) echo "" ;;
   esac
 }
