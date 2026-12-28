@@ -97,7 +97,7 @@ async function recordUsage({ supabase, requestId, inputTokens, outputTokens, sta
   }
 }
 
-async function indexDocument({ supabase, ai, user, documentId, signal }) {
+async function indexDocument({ supabase, ai, user, documentId, signal, requestId }) {
   const { data: document, error: documentError } = await supabase
     .from('file_uploads')
     .select('id, file_name, extracted_info')
@@ -110,6 +110,17 @@ async function indexDocument({ supabase, ai, user, documentId, signal }) {
   if (chunks.length === 0) {
     return Response.json({ indexed: false, reason: 'no_text', chunks: 0, truncated: false });
   }
+
+  // Reserve quota before any embedding spend, scaled to the actual
+  // chunk volume: a fixed estimate let repeated re-indexing of a
+  // large document burn embedding quota far beyond its reservation,
+  // and a quota-denied request must not reach Gemini at all.
+  const estimatedTokens =
+    chunks.reduce((sum, chunk) => sum + estimateTokens(chunk.content), 0) + 256;
+  const quota = await reserveQuota({
+    supabase, userId: user.id, requestId, action: 'index-document', estimatedTokens,
+  });
+  if (!quota.allowed) return quotaError(quota);
 
   let embeddings;
   try {
@@ -478,6 +489,24 @@ async function chatAnswer({ supabase, ai, user, body, signal, requestId, started
     ? documents.filter((doc) => !indexed.includes(doc.id))
     : documents;
 
+  // Reserve the durable quota before semantic retrieval embeds the
+  // query: previously a quota-denied (or quota-exhausted) user still
+  // triggered a Gemini embedding call on every chat request. The
+  // estimate covers the question, history and the retrieved-context
+  // ceiling; actual usage is recorded afterwards and the quota sum
+  // uses the greater of estimate and actual, so under-estimating
+  // the context cannot under-count the day.
+  const historyTurns = (body.history || []).filter((turn) => turn.role === 'user');
+  const estimatedTokens =
+    estimateTokens(question) +
+    historyTurns.reduce((sum, turn) => sum + estimateTokens(turn.text), 0) +
+    (documents.length ? MAX_RETRIEVED_CHUNKS * 400 : 0) +
+    1024;
+  const quota = await reserveQuota({
+    supabase, userId: user.id, requestId, action: 'chat', estimatedTokens,
+  });
+  if (!quota.allowed) return quotaError(quota);
+
   let semantic = [];
   let mode = conversational ? 'conversation' : documents.length ? 'local' : 'none';
   if (indexed?.length) {
@@ -510,23 +539,13 @@ async function chatAnswer({ supabase, ai, user, body, signal, requestId, started
 
   // Client-sent assistant turns are never trusted as model turns:
   // only the user's own prior questions are carried as context.
-  const history = (body.history || [])
-    .filter((turn) => turn.role === 'user')
+  const history = historyTurns
     .map((turn) => ({ role: 'user', parts: [{ text: turn.text }] }));
   const prompt = chunks.length
     ? `${context}\n\nQuestion: ${question}`
     : documents.length
       ? `No relevant sources were found in the selected documents.\n\nQuestion: ${question}`
       : question;
-  const estimatedTokens =
-    estimateTokens(prompt) +
-    (body.history || []).reduce((sum, t) => sum + estimateTokens(t.text), 0) +
-    1024;
-
-  const quota = await reserveQuota({
-    supabase, userId: user.id, requestId, action: 'chat', estimatedTokens,
-  });
-  if (!quota.allowed) return quotaError(quota);
 
   if (documents.length && !chunks.length) {
     const fixed = 'I could not find that in the selected documents.';
@@ -760,13 +779,11 @@ export default async function handler(request) {
       return analyzeDocument({ supabase, ai, user, body, signal, requestId, startedAt });
     }
 
-    // index-document also spends embedding quota.
-    const quota = await reserveQuota({
-      supabase, userId: user.id, requestId, action: body.action,
-      estimatedTokens: 4096,
+    // index-document reserves its own quota after chunking, scaled
+    // to the document, before embedding (see indexDocument).
+    const response = await indexDocument({
+      supabase, ai, user, documentId: body.documentId, signal, requestId,
     });
-    if (!quota.allowed) return quotaError(quota);
-    const response = await indexDocument({ supabase, ai, user, documentId: body.documentId, signal });
     await recordUsage({
       supabase, requestId,
       inputTokens: 0,
@@ -775,7 +792,7 @@ export default async function handler(request) {
     });
     logInvocation({
       requestId, userId: user.id, action: body.action,
-      status: response.status, quotaDurable: quota.durable,
+      status: response.status,
       latencyMs: Date.now() - startedAt,
     });
     return response;

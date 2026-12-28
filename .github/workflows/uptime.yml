@@ -1,0 +1,29 @@
+name: uptime
+
+# Free monitoring on existing infrastructure: a daily check that the
+# production site answers and still serves its security headers.
+# A failed run notifies the repository owner through GitHub's
+# standard workflow-failure notifications. No new accounts, no
+# secrets, no third-party service. This checks availability only;
+# it does not replace error monitoring (see docs/MONITORING.md).
+
+on:
+  schedule:
+    - cron: '17 20 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: none
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Production site responds with security headers
+        run: |
+          headers="$(curl -fsSI --max-time 30 https://my-docchat.netlify.app/)"
+          echo "$headers"
+          echo "$headers" | grep -qi '^content-security-policy:'
+          echo "$headers" | grep -qi '^x-content-type-options: nosniff'
+          echo "$headers" | grep -qi '^x-frame-options: DENY'
